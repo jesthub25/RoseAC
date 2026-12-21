@@ -38,6 +38,7 @@ public final class MovementEngine {
     /** Degerlendirilen aday tike yerde mi basliyor. */
     private boolean evalGround;
     private boolean hopWall;
+    private double speedBefore;
     private MoveInput in;
 
     /** Hareketi degerlendirir ve durumu bir sonraki tike tasir. */
@@ -48,6 +49,7 @@ public final class MovementEngine {
         best = Double.MAX_VALUE;
         bestSlow = Double.MAX_VALUE;
         double x0 = s.x, y0 = s.y, z0 = s.z;
+        speedBefore = s.speed();
         dx = nx - x0;
         dy = ny - y0;
         dz = nz - z0;
@@ -78,7 +80,12 @@ public final class MovementEngine {
             tolH += s.carry;
             tolV += s.carry;
         }
+        double oldCarry = s.carry;
         s.carry = in.coarse && in.position && in.hidden ? 0.045 : 0;
+        if (in.sneakMaybe && oldCarry > 0 && s.carryTicks > 0) {
+            s.carryTicks--;
+            s.carry = Math.max(s.carry, oldCarry * 0.91);
+        }
         double edge = in.hidden && in.coarse ? 0.032 : 1.0E-6;
         downSure = env.floorBelow(x0, y0, z0, hw, -edge, true);
         downAny = env.floorBelow(x0, y0, z0, hw, edge, false);
@@ -374,6 +381,10 @@ public final class MovementEngine {
             v = 0;
             step = true;
         }
+        if (v > 1.0E-6 && by < 0 && Math.abs(dy - by) < 1.0E-4) {
+            // Basamak denemesi sirasinda destekten cikan oyuncu, tik basinda zemini olsa da serbest duser.
+            v = 0;
+        }
         v = Math.max(0, v - tolV);
         double ox = outside(dx, bx), oz = outside(dz, bz);
         double dist = Math.sqrt(ox * ox + oz * oz);
@@ -562,6 +573,11 @@ public final class MovementEngine {
             }
             double sy = clippedDown || clippedUp ? 0 : my;
             next(s, mx, sy, mz, hInertia[i], mode);
+            if (free < 0 && !clippedDown && wasGround && Math.abs(my - free) < 1.0E-4 && downAny < -free - 1.0E-4) {
+                // Basamak denemesiyle destekten cikis: kayan nokta farki istemcide "yere degdi" sayilabilir.
+                next(s, mx, 0, mz, hInertia[i], mode);
+                groundMaybe = true;
+            }
             if (clippedDown && (env.slime || env.bed)) {
                 if (env.slime) {
                     next(s, mx, -free, mz, hInertia[i], mode);
@@ -589,7 +605,8 @@ public final class MovementEngine {
         }
         if (in.sneakMaybe && (wasGround || s.groundMaybe) && env.edgeNear(nx, ny, nz, hw, in.stepHeight)) {
             // Kenarda egilirken konum kisalir ama hiz korunur.
-            s.carry = Math.max(s.carry, in.walkSpeed * 0.5);
+            s.carry = Math.max(s.carry, out.speed() < speedBefore * 0.6 ? Math.max(speedBefore, in.walkSpeed * 0.5) : in.walkSpeed * 0.5);
+            s.carryTicks = 3;
         }
         s.x = nx;
         s.y = ny;

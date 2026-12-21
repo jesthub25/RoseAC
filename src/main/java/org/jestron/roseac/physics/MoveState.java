@@ -19,6 +19,7 @@ public final class MoveState {
 
     /** Eski istemcide gizli hareketten sonra kalan bir tiklik belirsizlik. */
     double carry;
+    int carryTicks;
 
     final double[] vx = new double[MAX];
     final double[] vy = new double[MAX];

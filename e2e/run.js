@@ -169,12 +169,16 @@ async function main () {
     const bot = require('mineflayer').createBot({ host: '127.0.0.1', port, username, auth: 'offline', version })
     bots.push(bot)
     bot.on('error', e => console.log(`    ${username} hatasi: ${e.message}`))
+    bot.on('end', r => { console.log(`    ${username} baglantisi bitti: ${r}`) })
     bot.on('kicked', r => { bot.wasKicked = typeof r === 'string' ? r : JSON.stringify(r) })
     if (atLeast(21, 9)) {
       // mineflayer 4.39 yeni hiz paketini de 8000'e boluyor; botun geri tepmeyi gercekten almasi icin duzeltilir
       bot._client.on('entity_velocity', p => { const x = bot.entities[p.entityId]; if (x) process.nextTick(() => x.velocity.set(p.velocity.x, p.velocity.y, p.velocity.z)) })
     }
-    await Promise.race([once(bot, 'spawn'), sleep(30000).then(() => { bot.end(); throw new Error(username + ' baglanamadi') })])
+    let joined = false
+    await Promise.race([once(bot, 'spawn').then(() => { joined = true }), sleep(30000).then(() => {
+      if (!joined) { bot.end(); throw new Error(username + ' baglanamadi') }
+    })])
     return bot
   }
 
