@@ -32,6 +32,7 @@ public final class Combat {
     private int attacks;
     private int lastTarget = -1;
     private long lastAttackTime;
+    private int lastAttackAck;
     private int lastAttackTick = -1000;
     private boolean swung;
     private boolean attackedSinceMove;
@@ -108,11 +109,13 @@ public final class Combat {
 
     void onAttack(Pkt p) {
         attacks++;
-        boolean sameMoment = attackedSinceMove && p.id != lastTarget && p.time - lastAttackTime < 8_000_000L;
+        // Takilan baglantida birkac tik ust uste binebilir; aradaki islem onayi bunlari ayirir.
+        boolean sameMoment = attackedSinceMove && p.id != lastTarget && p.time - lastAttackTime < 8_000_000L && p.acked == lastAttackAck;
         long sinceMove = p.time - lastMoveTime;
         int previous = lastTarget;
         lastTarget = p.id;
         lastAttackTime = p.time;
+        lastAttackAck = p.acked;
         lastAttackTick = d.clientTick;
         attackedSinceMove = true;
         denied = -1;
@@ -138,7 +141,7 @@ public final class Combat {
         } else {
             useBuffer = Math.max(0, useBuffer - 0.1);
         }
-        if (d.misc.clickedThisTick()) {
+        if (d.misc.clickedAt(p.time)) {
             clickBuffer++;
             CheckConfig c = d.config(CheckType.KILLAURA_G);
             if (clickBuffer >= c.pick(4, 2, 1)) {
@@ -215,14 +218,22 @@ public final class Combat {
 
     private int strictUntil = -1;
 
+    private static final double[] STANDING = {1.62};
+    private static final double[] SNEAKING = {1.62, 1.27, 1.54};
+    private static final double[] LYING = {1.62, 1.27, 1.54, 0.4};
+
+    /** Istemcinin o an kullaniyor olabilecegi goz yukseklikleri. */
     double[] eyes() {
-        if (d.gliding.max() > 0 || d.movement.last.waterNear) {
-            return new double[]{1.62, 1.27, 1.54, 0.4};
+        double[] e = d.gliding.max() > 0 || d.movement.last.waterNear ? LYING
+                : d.sneaking || d.clientTick - d.sneakOff <= 4 ? SNEAKING : STANDING;
+        if (d.scale == 1) {
+            return e;
         }
-        if (d.sneaking || d.clientTick - d.sneakOff <= 4) {
-            return new double[]{1.62, 1.27, 1.54};
+        double[] scaled = new double[e.length];
+        for (int i = 0; i < e.length; i++) {
+            scaled[i] = e[i] * d.scale;
         }
-        return new double[]{1.62};
+        return scaled;
     }
 
     private boolean looksAt(Hit h, float yaw, float pitch, double grow) {
@@ -472,7 +483,7 @@ public final class Combat {
             onTargetTicks = 0;
             return;
         }
-        double ex = d.move.x, ey = d.move.y + 1.62, ez = d.move.z;
+        double ex = d.move.x, ez = d.move.z;
         double dx = c[0] - ex, dz = c[2] - ez;
         double flat = Math.sqrt(dx * dx + dz * dz);
         Hit h = new Hit();
@@ -559,7 +570,7 @@ public final class Combat {
             }
         }
         CheckConfig c = d.config(CheckType.AUTOCLICKER_A);
-        int limit = d.plugin.settings().maxCps;
+        int limit = d.plugin.checks().maxCps;
         if (cps > limit) {
             cpsBuffer++;
             if (c.enabled && c.block && !d.plugin.settings().onlyAlert) {

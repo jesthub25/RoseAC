@@ -1,0 +1,454 @@
+# /roseac help menüsündeki konular. Metinleri istediğin gibi değiştir, yeni konu ya da adım ekle, sonra /roseac yenile.
+#
+# kimlik: konunun kısa adı (/roseac help <kimlik> ile doğrudan açılır)
+# renk:   geçiş camlarının rengi: WHITE ORANGE MAGENTA LIGHT_BLUE YELLOW LIME PINK GRAY CYAN PURPLE BLUE BROWN GREEN RED
+# simge:  Minecraft eşya adı
+# komut:  adıma tıklayınca sohbete yazılmaya hazır gelen komut
+# ac:     adıma tıklayınca açılan yer: menu, duzey, oyuncular, hareket, savas, blok, envanter, paket, suphe ya da başka bir konunun kimliği
+
+konular:
+  - kimlik: baslangic
+    ad: "&#7dff9b&lİlk kurulum"
+    simge: NETHER_STAR
+    renk: LIME
+    ozet:
+      - "&7Eklentiyi kurduktan sonra"
+      - "&7sırayla yapacakların."
+    adimlar:
+      - ad: "&f1. Tek anticheat kullan"
+        simge: BARRIER
+        metin:
+          - "&7Sunucuda başka bir anticheat varsa kaldır."
+          - "&7İkisi birden geri çekerse oyuncular takılır."
+      - ad: "&f2. Koruma düzeyini seç"
+        simge: SHIELD
+        metin:
+          - "&7Hazır üç ayar var: &abasit&7, &eorta&7, &czor&7."
+          - "&7Emin değilsen &eorta &7kalsın."
+        ac: duzey
+      - ad: "&f3. Önce yalnızca izle"
+        simge: ENDER_EYE
+        metin:
+          - "&7config.yml içinde &fsadece-bildirim: true &7yap."
+          - "&7Böylece hiç kimse atılmaz, yalnızca log düşer."
+          - "&7Birkaç gün sonra loglar temizse &ffalse &7yap."
+        komut: "/roseac yenile"
+      - ad: "&f4. Logları aç"
+        simge: BELL
+        metin:
+          - "&7Hile logları sohbete düşer."
+          - "&7Yetkin varsa girişte kendiliğinden açıktır."
+        komut: "/roseac bildirim"
+      - ad: "&f5. Durumu kontrol et"
+        simge: CLOCK
+        metin:
+          - "&7TPS'i, eklentinin yükünü ve"
+          - "&7açık kontrol sayısını gösterir."
+        komut: "/roseac durum"
+
+  - kimlik: duzeyler
+    ad: "&#ffd166&lKoruma düzeyleri"
+    simge: SHIELD
+    renk: YELLOW
+    ozet:
+      - "&7Basit, orta ve zor hazır ayarlar."
+      - "&7Tek tıkla 60 korumanın hepsi değişir."
+    adimlar:
+      - ad: "&a&lBasit"
+        simge: LIME_DYE
+        metin:
+          - "&7Yalnızca bariz hileler, geç ceza."
+          - "&7Kötü internetli oyuncusu çok olan"
+          - "&7ya da eğlence sunucuları için."
+        ac: duzey
+      - ad: "&e&lOrta"
+        simge: YELLOW_DYE
+        metin:
+          - "&7Önerilen denge."
+          - "&7Çoğu sunucu için en iyi ayar."
+        ac: duzey
+      - ad: "&c&lZor"
+        simge: RED_DYE
+        metin:
+          - "&7Küçük hileleri de yakalar, ceza çabuk gelir."
+          - "&7PvP ve yarışma sunucuları için."
+        ac: duzey
+      - ad: "&fKomutla değiştir"
+        simge: NAME_TAG
+        metin:
+          - "&7Sunucuyu yeniden başlatmak gerekmez,"
+          - "&7değişiklik anında geçerli olur."
+        komut: "/roseac duzey orta"
+      - ad: "&fDosyalar nerede"
+        simge: WRITABLE_BOOK
+        metin:
+          - "&7plugins/RoseAC/&fduzeyler&7/ klasöründe:"
+          - "&fbasit.yml&7, &forta.yml&7, &fzor.yml"
+          - "&7Her koruma kendi satırlarıyla ayarlanır."
+          - "&7Dosyayı düzenledikten sonra yenile."
+        komut: "/roseac yenile"
+      - ad: "&fKendi düzeyini yap"
+        simge: ANVIL
+        metin:
+          - "&7Bir dosyayı kopyala: &fduzeyler/benim.yml"
+          - "&7Değerleri değiştir, yenile ve seç."
+        komut: "/roseac duzey benim"
+      - ad: "&fBozdum, geri al"
+        simge: STRUCTURE_VOID
+        metin:
+          - "&7Hazır bir düzeyi fabrika ayarına döndürür."
+          - "&7Eski dosyan &f.yedek &7adıyla durur."
+        komut: "/roseac duzey sifirla orta"
+
+  - kimlik: log
+    ad: "&#ff8fab&lHile logunu okuma"
+    simge: PAPER
+    renk: PINK
+    ozet:
+      - "&7Sohbete düşen log ne anlatıyor,"
+      - "&7üstüne gelince ve tıklayınca ne olur?"
+    adimlar:
+      - ad: "&fLog neye benzer"
+        simge: OAK_SIGN
+        metin:
+          - "&fAhmet &7şüpheli: &#ff8fabReach A &8[&c6&8/&712&8] &8| &742ms"
+          - "&7Sırayla: oyuncu, koruma, puan/sınır, ping."
+      - ad: "&fÜstüne gel"
+        simge: SPYGLASS
+        metin:
+          - "&7Ping, can, oyun modu, dünya, koordinat,"
+          - "&7sürüm ve hilenin ayrıntısı görünür."
+      - ad: "&fTıkla"
+        simge: ENDER_PEARL
+        metin:
+          - "&7Oyuncunun yanına ışınlanırsın."
+          - "&7Çıktıysa son işaretlendiği yere gidersin."
+        komut: "/roseac git "
+      - ad: "&fx5 ne demek"
+        simge: REPEATER
+        metin:
+          - "&7Aynı işaret kısa sürede 5 kez geldi demek."
+          - "&7Sohbet dolmasın diye toplanır."
+      - ad: "&fHer işareti gör"
+        simge: OBSERVER
+        metin:
+          - "&7Ayrıntılı mod, toplamadan her şeyi gösterir."
+          - "&7Tek oyuncuyu izlerken işe yarar."
+        komut: "/roseac ayrinti"
+
+  - kimlik: inceleme
+    ad: "&#8ecae6&lŞüpheli oyuncuya bakma"
+    simge: PLAYER_HEAD
+    renk: LIGHT_BLUE
+    ozet:
+      - "&7Log düşünce adım adım ne yapacaksın."
+    adimlar:
+      - ad: "&f1. Yanına git"
+        simge: ENDER_PEARL
+        metin:
+          - "&7Loga tıkla ya da komutu kullan."
+        komut: "/roseac git "
+      - ad: "&f2. Profiline bak"
+        simge: BOOK
+        metin:
+          - "&7Puanları, pingi, sürümü, istemcisi ve CPS'i."
+        ac: oyuncular
+      - ad: "&f3. Geçmişine bak"
+        simge: WRITABLE_BOOK
+        metin:
+          - "&7Daha önce hangi korumalara takılmış?"
+          - "&7Aynı korumadan çok kayıt varsa güçlü işarettir."
+        komut: "/roseac gecmis "
+      - ad: "&f4. Dondur"
+        simge: PACKED_ICE
+        metin:
+          - "&7Oyuncu yürüyemez, vuramaz, blok kıramaz."
+          - "&7Çıkıp girse de donuk kalır. Tekrar yaz, çözülür."
+        komut: "/roseac dondur "
+      - ad: "&f5. Karar ver"
+        simge: IRON_SWORD
+        metin:
+          - "&7Şüphe korumaları (XRay, TriggerBot...)"
+          - "&7tek başına ban sebebi değildir."
+
+  - kimlik: korumalar
+    ad: "&#c77dff&lBütün korumalar"
+    simge: DIAMOND_SWORD
+    renk: PURPLE
+    ozet:
+      - "&760 korumanın her biri ne yakalar,"
+      - "&7her düzeyde kaç VL'de ceza verir?"
+    adimlar:
+      - ad: "&bHareket"
+        simge: FEATHER
+        metin:
+          - "&7Fly, Speed, Step, Spider, Jesus, NoFall,"
+          - "&7Timer, Blink, Velocity, NoSlow..."
+        ac: yardim-hareket
+      - ad: "&cSavaş"
+        simge: DIAMOND_SWORD
+        metin:
+          - "&7Reach, Hitbox, KillAura, Criticals,"
+          - "&7Aim, AutoClicker"
+        ac: yardim-savas
+      - ad: "&6Blok"
+        simge: BRICKS
+        metin:
+          - "&7Scaffold, AirPlace, FastBreak, Nuker..."
+        ac: yardim-blok
+      - ad: "&eEnvanter"
+        simge: CHEST
+        metin:
+          - "&7InventoryMove, AutoTotem, ChestStealer"
+        ac: yardim-envanter
+      - ad: "&aPaket"
+        simge: REPEATER
+        metin:
+          - "&7BadPackets, PacketFlood, PingSpoof, Client..."
+        ac: yardim-paket
+      - ad: "&dŞüphe"
+        simge: ENDER_EYE
+        metin:
+          - "&7TriggerBot, XRay, AutoFish"
+          - "&7Yalnızca bildirir, kesin kanıt değildir."
+        ac: yardim-suphe
+
+  - kimlik: ayarlama
+    ad: "&#ffb703&lTek koruma ayarlama"
+    simge: COMPARATOR
+    renk: ORANGE
+    ozet:
+      - "&7Bir korumayı aç, kapat, sertleştir"
+      - "&7ya da cezasını değiştir."
+    adimlar:
+      - ad: "&fMenüden"
+        simge: CHEST
+        metin:
+          - "&7Kategoriye gir, korumanın üstünde:"
+          - "&eSol tık &7aç/kapat, &eSağ tık &7seviye"
+          - "&eShift+sol &7ceza türü, &eShift+sağ &7engelleme"
+          - "&eQ / Ctrl+Q &7ceza VL +5 / -5"
+        ac: menu
+      - ad: "&fAç / kapat"
+        simge: LEVER
+        metin:
+          - "&7Kapatmak için &ffalse&7, açmak için &ftrue&7."
+        komut: "/roseac kontrol Fly-A aktif true"
+      - ad: "&fSeviye"
+        simge: COMPARATOR
+        metin:
+          - "&fdusuk&7: çok toleranslı"
+          - "&forta&7: önerilen"
+          - "&fyuksek&7: küçük sapmaları da yakalar"
+        komut: "/roseac kontrol Fly-A seviye orta"
+      - ad: "&fCeza puanı"
+        simge: EXPERIENCE_BOTTLE
+        metin:
+          - "&7Kaç VL'de ceza verileceği."
+          - "&7Küçük sayı = daha çabuk ceza."
+        komut: "/roseac kontrol Fly-A ceza-vl 20"
+      - ad: "&fCeza türü"
+        simge: IRON_AXE
+        metin:
+          - "&fyok&7, &fkick&7, &fgecici-ban&7, &fban"
+          - "&7ya da cezalar.yml içine eklediğin bir ad."
+        komut: "/roseac kontrol Fly-A ceza kick"
+      - ad: "&fEngelleme"
+        simge: BARRIER
+        metin:
+          - "&7Açıksa hile o an boşa gider:"
+          - "&7geri çekilir, vuruş ya da blok iptal olur."
+        komut: "/roseac kontrol Fly-A engelle true"
+
+  - kimlik: vl
+    ad: "&#80ed99&lVL (puan) nedir?"
+    simge: EXPERIENCE_BOTTLE
+    renk: GREEN
+    ozet:
+      - "&7Kimin ne zaman ceza alacağını"
+      - "&7bu puan belirler."
+    adimlar:
+      - ad: "&fPuan nasıl artar"
+        simge: LIME_DYE
+        metin:
+          - "&7Her yakalanışta o korumanın puanı artar."
+          - "&7Büyük hile daha çok puan ekler."
+      - ad: "&fPuan nasıl düşer"
+        simge: CLOCK
+        metin:
+          - "&7Her dakika biraz azalır (dakikada-azalma)."
+          - "&7Tek seferlik takılma böylece unutulur."
+      - ad: "&fNe zaman log düşer"
+        simge: BELL
+        metin:
+          - "&7Puan &fbildirim-vl &7değerine ulaşınca."
+      - ad: "&fNe zaman ceza gelir"
+        simge: IRON_AXE
+        metin:
+          - "&7Puan &fceza-vl &7değerine ulaşınca."
+          - "&7Sonra o korumanın puanı sıfırlanır."
+      - ad: "&fÇıkıp girince"
+        simge: OAK_DOOR
+        metin:
+          - "&7Puan silinmez; dışarıda geçen süre kadar düşer."
+      - ad: "&fElle sıfırla"
+        simge: SPONGE
+        metin:
+          - "&7Oyuncunun bütün puanlarını siler."
+        komut: "/roseac sifirla "
+
+  - kimlik: cezalar
+    ad: "&#ff6b6b&lKick ve ban"
+    simge: IRON_AXE
+    renk: RED
+    ozet:
+      - "&7Hileciye ne olacağını seç."
+      - "&7Varsayılan ceza kick, ban kapalı."
+    adimlar:
+      - ad: "&fKick"
+        simge: LEATHER_BOOTS
+        metin:
+          - "&7Oyuncu atılır, hemen geri girebilir."
+          - "&7Kesin hilelerde varsayılan budur."
+      - ad: "&fGeçici ban"
+        simge: CLOCK
+        metin:
+          - "&7Hazır süre 7 gün. cezalar.yml içinde"
+          - "&fsure: 7d &7satırını değiştir (12h, 30d...)."
+        komut: "/roseac kontrol Reach-A ceza gecici-ban"
+      - ad: "&fKademeli ceza"
+        simge: LADDER
+        metin:
+          - "&7Örnek: 7 günde 3. kick yerine geçici ban."
+          - "&7cezalar.yml: &fkademeli.aktif: true"
+        komut: "/roseac yenile"
+      - ad: "&fBan dalgası"
+        simge: TNT
+        metin:
+          - "&7Banlar toplu ve gecikmeli uygulanır,"
+          - "&7hileci neyle yakalandığını anlamaz."
+          - "&7cezalar.yml: &fban-dalgasi.aktif: true"
+        komut: "/roseac bandalgasi"
+      - ad: "&fLiteBans kullanıyorsan"
+        simge: COMMAND_BLOCK
+        metin:
+          - "&7cezalar.yml içindeki &fkomutlar &7satırına"
+          - "&7kendi ban komutunu yaz."
+
+  - kimlik: discord
+    ad: "&#7289da&lDiscord logları"
+    simge: WRITABLE_BOOK
+    renk: BLUE
+    ozet:
+      - "&7Uyarılar ve cezalar Discord'a düşsün."
+    adimlar:
+      - ad: "&f1. Webhook oluştur"
+        simge: NAME_TAG
+        metin:
+          - "&7Discord kanal ayarları > Entegrasyonlar"
+          - "&7> Webhook > URL'yi kopyala."
+      - ad: "&f2. Ayara yapıştır"
+        simge: WRITABLE_BOOK
+        metin:
+          - "&7config.yml içinde &fdiscord.webhook &7satırına yaz,"
+          - "&fdiscord.aktif: true &7yap."
+      - ad: "&f3. Yenile"
+        simge: SUNFLOWER
+        metin:
+          - "&7Ayarlar sunucu kapanmadan yüklenir."
+        komut: "/roseac yenile"
+      - ad: "&f4. Dene"
+        simge: FIREWORK_ROCKET
+        metin:
+          - "&7Kanala deneme mesajı gider."
+        komut: "/roseac webhook"
+      - ad: "&fAyrı kanallar"
+        simge: HOPPER
+        metin:
+          - "&fuyari-webhook &7ve &fceza-webhook &7ile"
+          - "&7uyarılar ve banlar ayrı kanala gider."
+
+  - kimlik: komutlar
+    ad: "&#f1faee&lBütün komutlar"
+    simge: COMMAND_BLOCK
+    renk: WHITE
+    ozet:
+      - "&7Tıkla, komut sohbete hazır gelsin."
+      - "&7/roseac yerine /rac da yazabilirsin."
+    adimlar:
+      - { ad: "&f/roseac menu", simge: CHEST, metin: ["&7Yönetim menüsü"], ac: menu }
+      - { ad: "&f/roseac duzey", simge: SHIELD, metin: ["&7Basit / orta / zor seç"], ac: duzey }
+      - { ad: "&f/roseac bildirim", simge: BELL, metin: ["&7Logları aç / kapat"], komut: "/roseac bildirim" }
+      - { ad: "&f/roseac ayrinti", simge: OBSERVER, metin: ["&7Her işareti anında göster"], komut: "/roseac ayrinti" }
+      - { ad: "&f/roseac profil <oyuncu>", simge: PLAYER_HEAD, metin: ["&7Puan, ping, sürüm, CPS"], komut: "/roseac profil " }
+      - { ad: "&f/roseac gecmis <oyuncu>", simge: BOOK, metin: ["&7Kayıtlı ihlaller"], komut: "/roseac gecmis " }
+      - { ad: "&f/roseac git <oyuncu>", simge: ENDER_PEARL, metin: ["&7Yanına ışınlan"], komut: "/roseac git " }
+      - { ad: "&f/roseac dondur <oyuncu>", simge: PACKED_ICE, metin: ["&7Dondur / çöz"], komut: "/roseac dondur " }
+      - { ad: "&f/roseac muaf <oyuncu> <süre>", simge: MILK_BUCKET, metin: ["&7Geçici muafiyet: 10m, 1h, kapat"], komut: "/roseac muaf " }
+      - { ad: "&f/roseac sifirla <oyuncu>", simge: SPONGE, metin: ["&7Puanlarını sil"], komut: "/roseac sifirla " }
+      - { ad: "&f/roseac kontrol", simge: COMPARATOR, metin: ["&7Tek korumanın ayarı"], ac: ayarlama }
+      - { ad: "&f/roseac durum", simge: CLOCK, metin: ["&7TPS ve eklentinin yükü"], komut: "/roseac durum" }
+      - { ad: "&f/roseac webhook", simge: FIREWORK_ROCKET, metin: ["&7Discord denemesi"], komut: "/roseac webhook" }
+      - { ad: "&f/roseac yenile", simge: SUNFLOWER, metin: ["&7Dosyaları yeniden yükle"], komut: "/roseac yenile" }
+
+  - kimlik: izinler
+    ad: "&#ade8f4&lİzinler"
+    simge: TRIPWIRE_HOOK
+    renk: CYAN
+    ozet:
+      - "&7Kim neyi görebilir?"
+    adimlar:
+      - ad: "&froseac.admin"
+        simge: DIAMOND
+        metin:
+          - "&7Her şey: ayarlar, ceza, dondurma."
+          - "&7OP'ta açık."
+      - ad: "&froseac.izle"
+        simge: ENDER_EYE
+        metin:
+          - "&7Menüye bakma, profil, geçmiş, ışınlanma."
+          - "&7Ayar değiştiremez. Yeni rehberler için uygun."
+      - ad: "&froseac.bildirim"
+        simge: BELL
+        metin:
+          - "&7Hile loglarını görür."
+      - ad: "&c&lroseac.muaf"
+        simge: BARRIER
+        metin:
+          - "&7Bu izni olan &chiç kontrol edilmez&7."
+          - "&f* &7izni olanlar da buna girer, dikkat et."
+
+  - kimlik: yanlis
+    ad: "&#e0aaff&lYanlış işaret olursa"
+    simge: MILK_BUCKET
+    renk: MAGENTA
+    ozet:
+      - "&7Hile yapmayan biri loga düştüyse."
+    adimlar:
+      - ad: "&f1. Ayrıntıya bak"
+        simge: SPYGLASS
+        metin:
+          - "&7Logun üstüne gel: ping ve TPS nasıldı?"
+          - "&7Tek küçük işaret kendiliğinden silinir."
+      - ad: "&f2. Özel eklentin var mı"
+        simge: ELYTRA
+        metin:
+          - "&7Oyuncuyu fırlatan, hızlandıran eklentiler"
+          - "&7genelde tanınır. Tanınmıyorsa o anda muaf tut."
+        komut: "/roseac muaf "
+      - ad: "&f3. O korumayı yumuşat"
+        simge: COMPARATOR
+        metin:
+          - "&7Seviyesini &fdusuk &7yap ya da ceza VL'sini artır."
+        ac: ayarlama
+      - ad: "&f4. Bir dünyayı kapat"
+        simge: GRASS_BLOCK
+        metin:
+          - "&7config.yml: &fkapali-dunyalar: [\"parkur\"]"
+          - "&7Orada hiçbir kontrol yapılmaz."
+        komut: "/roseac yenile"
+      - ad: "&f5. Düzeyi indir"
+        simge: SHIELD
+        metin:
+          - "&7Çok oluyorsa düzeyi bir kademe indir."
+        ac: duzey

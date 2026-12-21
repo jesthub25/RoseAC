@@ -40,7 +40,7 @@ public final class Violations {
                 return false;
             }
         }
-        d.vl[i] = vl;
+        d.vl[i] = c.punishment.equals("yok") || plugin.settings().onlyAlert ? Math.min(vl, c.punishAt * 2) : vl;
         d.flags[i]++;
         total.incrementAndGet();
         Record r = new Record(d, t, vl, c, detail, plugin.health().tps());

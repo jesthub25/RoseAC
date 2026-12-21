@@ -1,6 +1,14 @@
 # RoseAC genel ayarları
-# Kontroller: kontroller.yml | Cezalar: cezalar.yml | Mesajlar: messages.yml
+# Kontroller: duzeyler/ klasörü | Cezalar: cezalar.yml | Mesajlar: messages.yml | Yardım menüsü: yardim.yml
 # Değişiklikten sonra: /roseac yenile
+
+# Koruma düzeyi: basit, orta veya zor. Her birinin bütün ayarları duzeyler/ klasöründeki aynı adlı dosyadadır
+# (hangi kontrol açık, ne kadar hassas, kaç VL'de hangi ceza). Oyun içinden: /roseac duzey
+#   basit: yalnızca bariz hileler, geç ceza
+#   orta:  önerilen denge
+#   zor:   PvP sunucuları için sıkı koruma, çabuk ceza
+# Kendi düzeyini yapmak için bir dosyayı kopyala (ör. duzeyler/benim.yml) ve buraya adını yaz.
+koruma-duzeyi: orta
 
 # true: hiçbir şeyi engellemez ve ceza vermez, yalnızca bildirir (ilk kurulumda denemek için)
 sadece-bildirim: false
@@ -17,22 +25,15 @@ kapali-dunyalar: []
 # Sunucu TPS değeri bunun altına düşerse ihlal sayılmaz
 en-dusuk-tps: 16.0
 
-# Bir saniyede izin verilen en fazla vuruş (AutoClicker-A). Fazlası iptal edilir
-en-yuksek-cps: 22
-
-# Bir saniyede konabilecek en fazla blok (FastPlace-A)
-saniyede-blok: 22
-
 # Bir oyuncudan saniyede kabul edilen en fazla paket (PacketFlood-A)
 paket-siniri: 800
 
-# Bağlantısı sağlam olduğu hâlde gecikme ölçümüne bu kadar saniye cevap vermeyen istemci atılır (0 = kapalı)
+# Hareket etmeyi sürdürdüğü hâlde gecikme ölçümüne bu kadar saniye cevap vermeyen istemci atılır (0 = kapalı).
+# Donan ya da yükleme ekranında kalan oyuncu sayılmaz
 gecikme-cevap-suresi: 40
 
 bildirim:
   konsol: true
-  # Aynı oyuncunun aynı kontrolü için iki bildirim arası en az süre. Aradakiler "x5" olarak toplanır
-  aralik-ms: 1500
   # Boş bırakılırsa ses çalmaz
   ses: "block.note_block.pling"
   # roseac.bildirim izni olanlarda bildirimler girişte açık olsun

@@ -30,7 +30,11 @@ final class ConfigFile {
             }
         }
         YamlConfiguration y = new YamlConfiguration();
-        y.loadFromString(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+        try {
+            y.loadFromString(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
+        } catch (InvalidConfigurationException e) {
+            throw new InvalidConfigurationException(name + ": " + e.getMessage(), e);
+        }
         try (InputStream in = plugin.getResource(name)) {
             if (in != null) {
                 y.setDefaults(YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8)));

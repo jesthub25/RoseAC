@@ -75,7 +75,9 @@ komut:
   kayit-kapali: "{onek}&cVeritabanı kapalı, geçmiş gösterilemiyor."
   yardim:
     - "&#ff5c8a&lRoseAC &7{surum} &8- &7Jestron"
+    - "&f/roseac help &8- &7Öğretici menü"
     - "&f/roseac menu &8- &7Yönetim menüsü"
+    - "&f/roseac duzey <basit|orta|zor> &8- &7Koruma düzeyini değiştir"
     - "&f/roseac bildirim &8- &7Bildirimleri aç/kapat"
     - "&f/roseac ayrinti &8- &7Her işareti anında göster"
     - "&f/roseac profil <oyuncu> &8- &7Oyuncunun durumu"
@@ -90,13 +92,98 @@ komut:
     - "&f/roseac yenile &8- &7Dosyaları yeniden yükle"
 
 dondurma:
+  cikti: "{onek}&c{oyuncu} dondurulmuşken çıktı. &7Geri girerse donuk kalır."
+  girdi: "{onek}&e{oyuncu} geri girdi, hâlâ donuk."
   mesaj: "&c&lDONDURULDUN &7- Yetkilinin talimatlarını bekle, çıkma."
 
+duzey:
+  baslik: "RoseAC - Koruma düzeyi"
+  ad-basit: "&a&lBasit"
+  ad-orta: "&e&lOrta"
+  ad-zor: "&c&lZor"
+  ad-ozel: "&d&l{ad}"
+  aciklama:
+    - "&7Bütün korumaların hassaslığı, kaç VL'de"
+    - "&7hangi cezayı vereceği tek tıkla değişir."
+  bilgi:
+    - "&7{aciklama}"
+    - ""
+    - "&7Açık koruma: &f{aktif} &8(&7ceza veren: &f{cezali}&8)"
+    - "&7En yüksek CPS: &f{cps}"
+    - "&7Ceza puanı (VL):"
+    - "&8 - &7Fly &f{fly} &8| &7Speed &f{speed} &8| &7Reach &f{reach}"
+    - "&8 - &7KillAura &f{killaura} &8| &7Scaffold &f{scaffold}"
+    - "&7Dosya: &8{dosya}"
+    - ""
+  secili:
+    - "&a✔ Şu an kullanılıyor"
+  sec:
+    - "&eTıkla: bu düzeye geç"
+  yetkisiz:
+    - "&8Değiştirmek için roseac.admin gerekir"
+  sifirla:
+    - "&8Shift + sağ: fabrika ayarına döndür"
+  degisti: "{onek}&7Koruma düzeyi artık {duzey}&7. &8({oyuncu})"
+  sifirlandi: "{onek}&7{duzey} &adüzeyi fabrika ayarına döndü. &8(eskisi .yedek olarak durur)"
+  yok: "{onek}&cBöyle bir düzey yok: {duzey}. &7Seçenekler: {duzeyler}"
+  satir: "&f{duzey} &8- &7{aciklama}"
+  satir-secili: "&a{duzey} &8- &7{aciklama} &a(kullanılıyor)"
+
+yardim:
+  baslik: "RoseAC - Yardım"
+  aciklama:
+    - "&7Öğrenmek istediğin konuya tıkla."
+    - "&7Adımlar sırayla açılır, üstlerine gelip oku."
+  konu:
+    - ""
+    - "&8{adim} adım"
+    - "&eTıkla: öğren"
+  ilerleme: "&7Adım &f{adim}&7/{toplam}"
+  menu: "&#ff8fab&lYönetim menüsü"
+  kapat: "&cKapat"
+  geri: "&cGeri"
+  onceki: "&7Önceki: {konu}"
+  sonraki: "&7Sonraki: {konu}"
+  canli: "&d&l▶ Canlı anlat"
+  canli-aciklama:
+    - "&7Konuyu ekranda yazıyla, adım adım anlatır."
+    - "&7Durdurmak için eğil (shift)."
+  canli-cubuk: "{cubuk} &7{adim}/{toplam} &8| &7Durdur: &feğil"
+  canli-durdu: "&7Anlatım durduruldu"
+  canli-bitti: "&aAnlatım bitti"
+  canli-son: "&#ff5c8a&lRoseAC &8»&7 {konu} &7bitti. &e[Yardıma dön]"
+  ac:
+    - ""
+    - "&eTıkla: aç"
+  komut:
+    - ""
+    - "&8{komut}"
+    - "&eTıkla: komutu sohbete getir"
+  yaz: " &e➜ &f{komut} &8(&etıkla, sohbet kutusuna gelsin&8)"
+  koruma:
+    - "&7{aciklama}"
+    - ""
+  koruma-ad: "&f&l{ad}"
+  koruma-baslik: "&#c77dff&l{kategori} korumaları"
+  koruma-ozet: "&7{adet} koruma. Üstüne gel, düzeylere göre cezasını gör."
+  koruma-satir: "{duzey}&7: {ne}"
+  koruma-ceza: "&f{ceza} &8(VL {vl})"
+  koruma-bildirir: "&7yalnızca bildirir"
+  koruma-kapali: "&8kapalı"
+
 menu:
+  duzey-ad: "&#ffd166&lKoruma düzeyi: {duzey}"
+  duzey:
+    - "&7{aciklama}"
+    - ""
+    - "&eTıkla: basit / orta / zor seç"
+  yardim-ad: "&#7dff9b&lYardım"
+  yardim:
+    - "&7Her şeyi adım adım öğren"
   ana: "RoseAC"
   oyuncular: "RoseAC - Oyuncular"
   profil: "RoseAC - {oyuncu}"
-  kategori: "RoseAC - {kategori}"
+  kategori: "RoseAC - {kategori} ({duzey})"
   geri: "&cGeri"
   sonraki: "&aSonraki sayfa"
   onceki: "&aÖnceki sayfa"
@@ -123,6 +210,7 @@ menu:
     - "&7Çevrimiçi oyuncular, en yüksek ihlal en önde"
   durum-ad: "&#ff8fab&lDurum"
   durum:
+    - "&7Koruma düzeyi: {duzey}"
     - "&7TPS: &f{tps}"
     - "&7Eklenti yükü: &f{yuk} ms/tik"
     - "&7İzlenen oyuncu: &f{oyuncu}"

@@ -1,0 +1,637 @@
+# RoseAC koruma düzeyi: ZOR
+# PvP ve yarışma sunucuları için sıkı koruma.
+# Küçük hileleri de yakalar, ceza çabuk gelir.
+# Kötü bağlantıya benzeyebilen kontroller bilerek orta seviyede bırakıldı.
+#
+# Bu düzeyi açmak için: /roseac duzey zor
+# Buradaki her değeri değiştirebilirsin. Sonra: /roseac yenile (ya da /roseac menu ile oyun içinden)
+# Fabrika ayarına dönmek için: /roseac duzey sifirla zor
+#
+# aktif:            kontrol çalışsın mı
+# engelle:          hile anında engellensin mi (geri çekme, vuruş veya blok iptali)
+# seviye:           dusuk, orta, yuksek. Yükseldikçe daha küçük sapmaları, daha çabuk yakalar
+# ceza:             yok, ya da cezalar.yml içindeki bir ad (kick, gecici-ban, ban ...)
+# ceza-vl:          bu ihlal puanına (VL) ulaşınca ceza uygulanır
+# bildirim-vl:      yetkililere bu puandan sonra bildirilir
+# dakikada-azalma:  puan her dakika bu kadar düşer
+
+genel:
+  aciklama: "PvP ve yarışma sunucuları için sıkı koruma"
+  # Bir saniyede izin verilen en fazla vuruş (AutoClicker-A). Fazlası iptal edilir
+  en-yuksek-cps: 18
+  # Bir saniyede konabilecek en fazla blok (FastPlace-A)
+  saniyede-blok: 18
+  # Aynı oyuncunun aynı kontrolü için iki bildirim arası en az süre (ms). Aradakiler "x5" olarak toplanır
+  bildirim-aralik-ms: 1000
+
+# ===== Hareket =====
+
+# Havada durma, süzülme, yükselme (fizik simülasyonu)
+Fly-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 15
+  bildirim-vl: 2
+  dakikada-azalma: 4.2
+
+# Sunucu izin vermeden uçuş açma
+Fly-B:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 10
+  bildirim-vl: 2
+  dakikada-azalma: 4.2
+
+# Mümkün olandan hızlı yatay hareket
+Speed-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 18
+  bildirim-vl: 2
+  dakikada-azalma: 4.2
+
+# Havada imkânsız yön değiştirme
+Strafe-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 18
+  bildirim-vl: 2
+  dakikada-azalma: 4.2
+
+# Normalden yüksek zıplama
+HighJump-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 12
+  bildirim-vl: 2
+  dakikada-azalma: 4.2
+
+# Zıplamadan blok çıkma
+Step-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 12
+  bildirim-vl: 2
+  dakikada-azalma: 4.2
+
+# Duvara tırmanma
+Spider-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 12
+  bildirim-vl: 2
+  dakikada-azalma: 4.2
+
+# Merdiven ve sarmaşıkta hızlı hareket
+FastClimb-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 15
+  bildirim-vl: 2
+  dakikada-azalma: 4.2
+
+# Su veya lav üstünde yürüme
+Jesus-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 15
+  bildirim-vl: 2
+  dakikada-azalma: 4.2
+
+# Sıvı içinde hızlı hareket
+WaterSpeed-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 18
+  bildirim-vl: 2
+  dakikada-azalma: 4.2
+
+# Örümcek ağında yavaşlamama
+NoWeb-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 15
+  bildirim-vl: 2
+  dakikada-azalma: 4.2
+
+# Yemek, yay, kalkan kullanırken yavaşlamama
+NoSlow-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 18
+  bildirim-vl: 2
+  dakikada-azalma: 4.2
+
+# Eğilirken yavaşlamama
+NoSlow-B:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 18
+  bildirim-vl: 2
+  dakikada-azalma: 4.2
+
+# Yana veya geriye koşma
+Sprint-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 24
+  bildirim-vl: 3
+  dakikada-azalma: 5.6
+
+# Açlık yetersizken koşma
+Sprint-B:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: yok
+  ceza-vl: 24
+  bildirim-vl: 3
+  dakikada-azalma: 5.6
+
+# Havadayken yerde olduğunu bildirme
+NoFall-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 12
+  bildirim-vl: 2
+  dakikada-azalma: 3.5
+
+# Dolu bloğun içinden geçme
+Phase-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 12
+  bildirim-vl: 2
+  dakikada-azalma: 3.5
+
+# Oyunu hızlandırma
+Timer-A:
+  aktif: true
+  engelle: true
+  seviye: orta
+  ceza: kick
+  ceza-vl: 20
+  bildirim-vl: 2
+  dakikada-azalma: 4.2
+
+# Hareket paketlerini biriktirip toplu gönderme
+Blink-A:
+  aktif: true
+  engelle: true
+  seviye: orta
+  ceza: kick
+  ceza-vl: 16
+  bildirim-vl: 2
+  dakikada-azalma: 3.5
+
+# Geri tepmeyi almama (AntiKnockback)
+Velocity-A:
+  aktif: true
+  engelle: false
+  seviye: orta
+  ceza: kick
+  ceza-vl: 9
+  bildirim-vl: 2
+  dakikada-azalma: 2.1
+
+# Elytra ile imkânsız hareket
+ElytraFly-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 15
+  bildirim-vl: 2
+  dakikada-azalma: 4.2
+
+# Tekne veya binekle uçma
+VehicleFly-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 12
+  bildirim-vl: 2
+  dakikada-azalma: 3.5
+
+# Tekne veya binekle aşırı hız
+VehicleSpeed-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 12
+  bildirim-vl: 2
+  dakikada-azalma: 3.5
+
+# ===== Savaş =====
+
+# Uzaktan vurma (gecikme telafili)
+Reach-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 7
+  bildirim-vl: 2
+  dakikada-azalma: 1.4
+
+# Bakmadığı oyuncuya vurma
+Hitbox-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 9
+  bildirim-vl: 2
+  dakikada-azalma: 2.1
+
+# Aynı anda birden fazla hedefe vurma
+KillAura-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 6
+  bildirim-vl: 2
+  dakikada-azalma: 1.4
+
+# Kol sallamadan vurma
+KillAura-B:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 7
+  bildirim-vl: 2
+  dakikada-azalma: 2.1
+
+# Duvar arkasından vurma
+KillAura-C:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 7
+  bildirim-vl: 2
+  dakikada-azalma: 2.1
+
+# Eşya kullanırken vurma
+KillAura-D:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 9
+  bildirim-vl: 2
+  dakikada-azalma: 2.1
+
+# Hareketten hemen sonra vurma (paket sırası)
+KillAura-E:
+  aktif: true
+  engelle: false
+  seviye: orta
+  ceza: kick
+  ceza-vl: 12
+  bildirim-vl: 2
+  dakikada-azalma: 2.1
+
+# Vuruş için ani dönüp geri bakma
+KillAura-F:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 7
+  bildirim-vl: 2
+  dakikada-azalma: 2.1
+
+# Envanter tıklarken vurma
+KillAura-G:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 7
+  bildirim-vl: 2
+  dakikada-azalma: 2.1
+
+# Sahte kritik (küçük zıplama paketleri)
+Criticals-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 7
+  bildirim-vl: 2
+  dakikada-azalma: 2.1
+
+# Fare hassasiyetine uymayan bakış
+Aim-A:
+  aktif: true
+  engelle: false
+  seviye: orta
+  ceza: yok
+  ceza-vl: 12
+  bildirim-vl: 2
+  dakikada-azalma: 2.1
+
+# İmkânsız bakış değişimi (360 derece sarması)
+Aim-B:
+  aktif: true
+  engelle: false
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 6
+  bildirim-vl: 2
+  dakikada-azalma: 1.4
+
+# Hedefin merkezine kilitlenen bakış
+Aim-C:
+  aktif: true
+  engelle: false
+  seviye: orta
+  ceza: yok
+  ceza-vl: 9
+  bildirim-vl: 2
+  dakikada-azalma: 2.1
+
+# CPS sınırı
+AutoClicker-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: yok
+  ceza-vl: 18
+  bildirim-vl: 2
+  dakikada-azalma: 4.2
+
+# İnsan dışı düzenli tıklama
+AutoClicker-B:
+  aktif: true
+  engelle: false
+  seviye: orta
+  ceza: yok
+  ceza-vl: 9
+  bildirim-vl: 2
+  dakikada-azalma: 1.4
+
+# ===== Blok =====
+
+# Bakmadığı yere blok koyma
+Scaffold-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 12
+  bildirim-vl: 2
+  dakikada-azalma: 2.8
+
+# Göremeyeceği yüze blok koyma
+Scaffold-B:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 9
+  bildirim-vl: 2
+  dakikada-azalma: 2.8
+
+# Geçersiz tıklama noktası
+Scaffold-C:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 6
+  bildirim-vl: 1
+  dakikada-azalma: 1.4
+
+# Havaya veya sıvıya blok koyma
+AirPlace-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 9
+  bildirim-vl: 2
+  dakikada-azalma: 2.8
+
+# Uzaktaki blokla etkileşim
+BlockReach-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 12
+  bildirim-vl: 2
+  dakikada-azalma: 2.8
+
+# Aşırı hızlı blok koyma
+FastPlace-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: yok
+  ceza-vl: 18
+  bildirim-vl: 3
+  dakikada-azalma: 5.6
+
+# Bloğu süresinden önce kırma
+FastBreak-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 12
+  bildirim-vl: 2
+  dakikada-azalma: 2.8
+
+# Aynı anda birden fazla blok kırma
+Nuker-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 9
+  bildirim-vl: 2
+  dakikada-azalma: 2.8
+
+# Bakmadığı bloğu kırma
+Nuker-B:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 12
+  bildirim-vl: 2
+  dakikada-azalma: 2.8
+
+# ===== Envanter =====
+
+# Envanter açıkken yürüme
+InventoryMove-A:
+  aktif: true
+  engelle: true
+  seviye: orta
+  ceza: kick
+  ceza-vl: 15
+  bildirim-vl: 2
+  dakikada-azalma: 2.8
+
+# Totemi insan dışı hızda yenileme
+AutoTotem-A:
+  aktif: true
+  engelle: false
+  seviye: orta
+  ceza: yok
+  ceza-vl: 4
+  bildirim-vl: 1
+  dakikada-azalma: 0.4
+
+# Sandığı sabit hızla boşaltma
+ChestStealer-A:
+  aktif: true
+  engelle: false
+  seviye: orta
+  ceza: yok
+  ceza-vl: 7
+  bildirim-vl: 2
+  dakikada-azalma: 1.4
+
+# ===== Paket =====
+
+# İmkânsız paket içeriği
+BadPackets-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 3
+  bildirim-vl: 1
+  dakikada-azalma: 0.7
+
+# İmkânsız bakış açısı
+BadPackets-B:
+  aktif: true
+  engelle: false
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 7
+  bildirim-vl: 2
+  dakikada-azalma: 1.4
+
+# Tekrarlanan yuva veya durum paketi
+BadPackets-C:
+  aktif: true
+  engelle: false
+  seviye: orta
+  ceza: yok
+  ceza-vl: 12
+  bildirim-vl: 2
+  dakikada-azalma: 2.8
+
+# Gecikme ölçüm paketlerini atlama veya engelleme
+Transaction-A:
+  aktif: true
+  engelle: false
+  seviye: orta
+  ceza: kick
+  ceza-vl: 8
+  bildirim-vl: 2
+  dakikada-azalma: 1.4
+
+# Ping değerini sahte gösterme
+PingSpoof-A:
+  aktif: true
+  engelle: false
+  seviye: orta
+  ceza: yok
+  ceza-vl: 12
+  bildirim-vl: 2
+  dakikada-azalma: 1.4
+
+# Saniyede aşırı paket (çökertme denemesi)
+PacketFlood-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 3
+  bildirim-vl: 1
+  dakikada-azalma: 0.7
+
+# Yasaklı istemci markası veya kanalı
+Client-A:
+  aktif: true
+  engelle: false
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 1
+  bildirim-vl: 0
+  dakikada-azalma: 0
+
+# ===== Şüphe =====
+
+# Hedef nişana girer girmez vurma alışkanlığı
+TriggerBot-A:
+  aktif: true
+  engelle: false
+  seviye: orta
+  ceza: yok
+  ceza-vl: 4
+  bildirim-vl: 1
+  dakikada-azalma: 0.2
+
+# Gömülü maden bulma oranı çok yüksek
+XRay-A:
+  aktif: true
+  engelle: false
+  seviye: orta
+  ceza: yok
+  ceza-vl: 6
+  bildirim-vl: 1
+  dakikada-azalma: 0.1
+
+# Oltayı insan dışı hızda çekme
+AutoFish-A:
+  aktif: true
+  engelle: false
+  seviye: orta
+  ceza: yok
+  ceza-vl: 5
+  bildirim-vl: 1
+  dakikada-azalma: 0.2

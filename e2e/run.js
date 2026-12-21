@@ -16,6 +16,10 @@ const dir = path.resolve('sunucu')
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const failures = []
 // SADECE='duvar|reach' gibi: yalnizca adi uyan testler calisir
+// DUZEY=basit|orta|zor: denenecek koruma duzeyi
+const level = process.env.DUZEY || 'orta'
+// YUK=30: test yerine 30 botla yuk olcumu
+const crowd = Number(process.env.YUK || 0)
 const only = process.env.SADECE ? new RegExp(process.env.SADECE) : null
 
 async function until (what, check, timeout = 10000) {
@@ -58,7 +62,7 @@ class Server {
   async start () {
     const args = ['-Xmx2G', '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dterminal.jline=false', '-Dterminal.ansi=false']
     if (process.env.TR_LOCALE === 'true') args.push('-Duser.language=tr', '-Duser.country=TR')
-    args.push('-Droseac.iz=Bot,Uzak')
+    args.push(crowd ? '-Droseac.olcum=true' : '-Droseac.iz=Bot,Uzak')
     args.push('-jar', 'server.jar', 'nogui')
     this.proc = spawn('java', args, { cwd: dir })
     let rest = ''
@@ -154,13 +158,13 @@ async function main () {
     req.on('data', d => { body += d }).on('end', () => { hooks.push([req.url, body]); res.writeHead(204); res.end() })
   }).listen(8199, '127.0.0.1')
   fs.writeFileSync(path.join(dir, 'plugins', 'RoseAC', 'config.yml'), [
-    'bildirim:', '  aralik-ms: 0', '  konsol: true',
+    `koruma-duzeyi: ${level}`, 'bildirim:', '  konsol: true',
     'discord:', '  aktif: true', '  uyari-webhook: "http://127.0.0.1:8199/uyari"', '  ceza-webhook: "http://127.0.0.1:8199/ceza"', '  en-az-vl: 2', '  ceza-etiket: "@here"'
   ].join('\n') + '\n')
   fs.writeFileSync(path.join(dir, 'eula.txt'), 'eula=true\n')
   fs.writeFileSync(path.join(dir, 'server.properties'), [
     'online-mode=false', 'server-port=25565', 'level-type=flat', 'spawn-protection=0', 'view-distance=5',
-    'allow-nether=false', 'spawn-monsters=false', 'spawn-animals=false', 'spawn-npcs=false', 'difficulty=easy', 'sync-chunk-writes=false',
+    `allow-nether=${!crowd}`, 'spawn-monsters=false', 'spawn-animals=false', 'spawn-npcs=false', 'difficulty=easy', 'sync-chunk-writes=false',
     'enforce-secure-profile=false', 'max-tick-time=-1', 'gamemode=survival', 'generate-structures=false', 'allow-flight=true'
   ].join('\n') + '\n')
   fs.writeFileSync(path.join(dir, 'bukkit.yml'), 'settings:\n  allow-end: false\n  connection-throttle: -1\n')
@@ -187,9 +191,11 @@ async function main () {
   try {
     console.log(`== ${software} ${version}: sunucu aciliyor`)
     await server.start()
-    ok(server.lines.some(l => /RoseAC etkin: \d+ kontrol/.test(l)), 'eklenti acildi')
+    ok(server.lines.some(l => new RegExp(`RoseAC etkin: 60 kontrol, düzey ${level}`).test(l)), `eklenti acildi, duzey ${level}`)
+    const levelFile = path.join(dir, 'plugins', 'RoseAC', 'duzeyler', level + '.yml')
     for (const rule of atLeast(21, 11) ? ['minecraft:advance_time', 'minecraft:advance_weather', 'minecraft:spawn_monsters', 'minecraft:spawn_mobs'] : ['doMobSpawning', 'doDaylightCycle', 'doWeatherCycle']) server.send(`gamerule ${rule} false`)
 
+    if (crowd) return await load(server, connect)
     const bot = await connect('Bot', 25565)
     const target = await connect('Hedef', 25565)
     await sleep(3000)
@@ -228,7 +234,9 @@ async function main () {
     run(`fill 36 ${F} -12 40 ${F + 4} -12 stone`)
     run(`fill 30 ${F} 5 34 ${F} 9 cobweb`)
     // Ceza bolumune kadar kimse atilmasin
-    for (const m of fs.readFileSync(path.join(dir, 'plugins', 'RoseAC', 'kontroller.yml'), 'utf8').matchAll(/^([A-Za-z]+-[A-Z]):/gm)) run(`roseac kontrol ${m[1]} ceza yok`)
+    // Kucuk isaretler de konsola dussun
+    fs.writeFileSync(levelFile, fs.readFileSync(levelFile, 'utf8').replace(/bildirim-aralik-ms: \d+/, 'bildirim-aralik-ms: 0').replace(/^( {2}ceza:) .*/gm, '$1 yok').replace(/^( {2}bildirim-vl:) .*/gm, '$1 0'))
+    await server.ask('roseac yenile', /Ayarlar yenilendi/)
     run('gamemode survival Bot')
     run('gamemode survival Hedef')
     for (const n of ['Bot', 'Hedef']) run(`effect give ${n} minecraft:saturation 99999 0`)
@@ -262,6 +270,7 @@ async function main () {
       if (!ok(Object.keys(f).length === 0, `yasal: ${name}` + (Object.keys(f).length ? ' -> ' + JSON.stringify(f) : ''))) console.log(server.details(who, from) + server.details('Uzak', from) + ('\n' + server.lines.slice(from).filter(l => / iz /.test(l)).filter((l, i, a) => a.slice(Math.max(0, i - 6), i + 4).some(k => !/yatay=0.000. dikey=0.000/.test(k))).slice(0, 60).join('\n')))
     }
     let current = bot
+    let waveCheck = null
     let seed = 12345
     const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff }
     const wander = async (b, ms, opt = {}) => {
@@ -432,6 +441,57 @@ async function main () {
     }
 
     console.log('== Yasal oyun: hic isaret olmamali')
+    await legit('olup yeniden dogma', async () => {
+      await tp(bot, 0.5, F, 0.5)
+      const w = wander(bot, 3000)
+      await sleep(1000)
+      const alive = once(bot, 'spawn')
+      run('kill Bot')
+      await alive
+      await w
+      await sleep(1500)
+      await tp(bot, 0.5, F, 0.5)
+      await wander(bot, 5000)
+    })
+    run('effect give Bot minecraft:saturation 99999 0')
+    if (software !== 'folia') {
+      await legit('dunya degistirme', async () => {
+        run('execute in minecraft:the_nether run forceload add 0 0')
+        await sleep(1500)
+        run('execute in minecraft:the_nether run fill -7 99 -7 15 99 15 stone')
+        run('execute in minecraft:the_nether run fill -7 100 -7 15 104 15 air')
+        await sleep(500)
+        bot.setControlState('forward', true)
+        bot.setControlState('sprint', true)
+        run('execute in minecraft:the_nether run tp Bot 4.5 100 4.5')
+        await until('nether', () => /nether/.test(bot.game.dimension) && bot.entity.position.y > 98, 15000)
+        await sleep(1000)
+        await wander(bot, 5000, { center: new Vec3(4, 100, 4), radius: 5 })
+        run(`execute in minecraft:overworld run tp Bot 0.5 ${F} 0.5`)
+        await until('overworld', () => /overworld/.test(bot.game.dimension), 15000)
+        await sleep(1500)
+        await wander(bot, 3000)
+      })
+    }
+    await legit('yaratici modda envanter, sonra vurma', async () => {
+      for (let i = 0; i < 4; i++) {
+        run('gamemode creative Bot')
+        await sleep(500)
+        bot.clickWindow(36 + i, 0, 0).catch(() => {})
+        await sleep(150)
+        bot._client.write('close_window', { windowId: 0 })
+        run('gamemode survival Bot')
+        await sleep(700)
+        await tp(target, bot.entity.position.x + 2, F, bot.entity.position.z)
+        const t = bot.players.Hedef.entity
+        await lookAt(bot, t.position.offset(0, 1.1, 0))
+        await sleep(150)
+        bot.attack(t)
+        await sleep(500)
+      }
+      run('effect give Hedef minecraft:instant_health 1 3')
+      await tp(target, -28.5, F, 28.5)
+    })
     for (let i = 0; i < (only ? 2 : 1); i++) await legitSuite(bot, '')
     if (only) { console.log('== Yalnizca secili testler: ' + process.env.SADECE) }
 
@@ -465,6 +525,19 @@ async function main () {
       const y = e().position.y
       await ticks(bot, 30, () => { e().position.y = y; e().velocity.y = 0; e().onGround = false })
     })
+    await cheat('yeniden dogduktan sonra asili kalma', ['Fly A'], async () => {
+      const alive = once(bot, 'spawn')
+      run('kill Bot')
+      await alive
+      await sleep(3000)
+      await tp(bot, 0.5, F, 0.5)
+      bot.setControlState('jump', true)
+      await sleep(250)
+      bot.setControlState('jump', false)
+      const y = e().position.y
+      await ticks(bot, 30, () => { e().position.y = y; e().velocity.y = 0; e().onGround = false })
+    })
+    run('effect give Bot minecraft:saturation 99999 0')
     await cheat('yavas suzulme', ['Fly A'], async () => {
       await tp(bot, 0.5, F, 0.5)
       run(`tp Bot 0.5 ${F + 6} 0.5`)
@@ -755,7 +828,7 @@ async function main () {
         return w
       }
       const click = async (slot, button = 0, mode = 0) => { await Promise.race([bot.clickWindow(slot, button, mode).catch(() => {}), sleep(1000)]); await sleep(700) }
-      const file = path.join(dir, 'plugins', 'RoseAC', 'kontroller.yml')
+      const file = levelFile
       const section = k => fs.readFileSync(file, 'utf8').split('\n' + k + ':')[1].split('\n').slice(1, 6).join(' ')
       try {
         await menu('/roseac menu', 'RoseAC')
@@ -766,10 +839,10 @@ async function main () {
         await click(0)
         ok(/aktif: true/.test(section('Fly-A')), 'sol tik yeniden acti')
         await click(0, 1)
-        ok(/seviye: yuksek/.test(section('Fly-A')), 'sag tik seviyeyi degistirdi')
+        ok(new RegExp('seviye: ' + { basit: 'orta', orta: 'yuksek', zor: 'dusuk' }[level]).test(section('Fly-A')), 'sag tik seviyeyi degistirdi')
         await click(0, 1)
         await click(0, 1)
-        ok(/seviye: orta/.test(section('Fly-A')), 'seviye orta degerine dondu')
+        ok(new RegExp('seviye: ' + { basit: 'dusuk', orta: 'orta', zor: 'yuksek' }[level]).test(section('Fly-A')), 'seviye eski degerine dondu')
         await click(0, 0, 1)
         ok(/ceza: kick/.test(section('Fly-A')), 'shift + sol ceza turunu degistirdi')
         const before = bot.inventory.items().length
@@ -781,6 +854,59 @@ async function main () {
         bot.closeWindow(bot.currentWindow)
         await menu('/roseac profil Hedef', 'Hedef')
         bot.closeWindow(bot.currentWindow)
+        // Duzey menusu
+        const other = level === 'zor' ? 'basit' : 'zor'
+        const config = () => fs.readFileSync(path.join(dir, 'plugins', 'RoseAC', 'config.yml'), 'utf8')
+        await menu('/roseac duzey', 'Koruma düzeyi')
+        await click({ basit: 20, zor: 24 }[other])
+        await sleep(1000)
+        ok(new RegExp('koruma-duzeyi: ' + other).test(config()), 'menuden duzey degisti: ' + other)
+        ok(bot.currentWindow && bot.currentWindow.slots[20] && bot.currentWindow.slots[22] && bot.currentWindow.slots[24], 'gecisten sonra duzey menusu eksiksiz')
+        bot.closeWindow(bot.currentWindow)
+        await server.ask('roseac duzey ' + level, /Koruma düzeyi artık/)
+        ok(new RegExp('koruma-duzeyi: ' + level).test(config()), 'komutla duzey geri alindi')
+        await server.ask('roseac duzey yokboyle', /Böyle bir düzey yok/)
+        await server.ask('roseac duzey sifirla ' + other, /fabrika ayarına döndü/)
+        // Yardim menusu
+        await menu('/roseac help', 'Yardım')
+        await sleep(700)
+        const names = () => bot.currentWindow.slots.slice(0, 54).map(i => i ? i.name : '-')
+        ok(names()[10] === 'nether_star' && names().slice(9, 36).filter(n => n !== '-').length === 12, 'yardim konulari geldi')
+        await click(10)
+        await sleep(1700)
+        ok(names().slice(18, 27).filter(n => n !== '-').length === 5, 'konunun adimlari sirayla acildi')
+        ok(names().slice(36, 45).every(n => n === 'lime_stained_glass_pane'), 'ilerleme cubugu doldu: ' + names()[44])
+        await click(51)
+        await sleep(1900)
+        ok(names()[4] === 'shield' && names().slice(36, 45).every(n => n === 'yellow_stained_glass_pane'), 'sonraki konuya gecildi')
+        await click(45)
+        await sleep(900)
+        ok(names()[10] === 'nether_star', 'konu listesine donuldu')
+        bot.closeWindow(bot.currentWindow)
+        await menu('/roseac help yardim-hareket', 'Yardım')
+        await sleep(2200)
+        ok(names().slice(9, 32).filter(n => n !== '-').length === 23, 'hareket korumalari listelendi')
+        bot.closeWindow(bot.currentWindow)
+        await menu('/roseac help log', 'Yardım')
+        await sleep(2000)
+        await click(names().indexOf('observer'))
+        await sleep(400)
+        ok(!bot.currentWindow && raw.some(m => /suggest_command/.test(JSON.stringify(m.json)) && /\/roseac ayrinti/.test(JSON.stringify(m.json))), 'komut sohbete yazilmaya hazir geldi')
+        const titles = []
+        const onTitle = t => titles.push(typeof t === 'string' ? t : JSON.stringify(t))
+        bot.on('title', onTitle)
+        await menu('/roseac help vl', 'Yardım')
+        await sleep(2000)
+        await click(49)
+        await sleep(2500)
+        ok(!bot.currentWindow && titles.length > 5, `canli anlatim ekrana yaziyor (${titles.length} kare)`)
+        bot.setControlState('sneak', true)
+        await sleep(600)
+        const stopped = titles.length
+        bot.setControlState('sneak', false)
+        await sleep(1500)
+        ok(titles.length <= stopped + 1, 'egilince anlatim durdu')
+        bot.removeListener('title', onTitle)
       } catch (x) { ok(false, 'menuler: ' + x.message) }
       bot.chat('/roseac ayrinti')
       await sleep(400)
@@ -794,6 +920,26 @@ async function main () {
       ok(target.entity.position.distanceTo(p) < 0.8, 'dondurulan oyuncu yuruyemiyor')
       run('roseac dondur Hedef')
       run('roseac kontrol Fly-A ceza yok')
+      // Puan ve dondurma cikip girince silinmez
+      const guest = await connect('Misafir', 25565)
+      await sleep(3000)
+      for (let i = 0; i < 5; i++) { guest._client.write('abilities', { flags: 2, flyingSpeed: 0.05, walkingSpeed: 0.1 }); await sleep(150) }
+      const had = await server.flags('Misafir')
+      run('roseac dondur Misafir')
+      await sleep(500)
+      guest.end()
+      await sleep(1500)
+      const again = await connect('Misafir', 25565)
+      await sleep(3000)
+      ok(had['Fly B'] > 0 && (await server.flags('Misafir'))['Fly B'] === had['Fly B'], 'puanlar cikip girince silinmiyor: ' + JSON.stringify(had))
+      const stand = again.entity.position.clone()
+      again.setControlState('forward', true)
+      await sleep(1500)
+      again.setControlState('forward', false)
+      ok(again.entity.position.distanceTo(stand) < 0.8, 'dondurulan oyuncu cikip girince de donuk')
+      run('roseac dondur Misafir')
+      again.end()
+      await sleep(500)
       await server.ask('roseac webhook', /Deneme mesajı gönderildi/).then(() => ok(true, '/roseac webhook'), x => ok(false, x.message))
       run('roseac muaf Bot 1m')
       run('roseac sifirla Bot')
@@ -854,8 +1000,29 @@ async function main () {
       const text = fs.existsSync(logs) ? fs.readdirSync(logs).map(f => fs.readFileSync(path.join(logs, f), 'utf8')).join('') : ''
       ok(/Bot \| Fly A \| VL/.test(text) && />>> CEZA Bot \| kick/.test(text), 'dosya kaydi yazildi')
       await server.ask('roseac gecmis Bot', /ihlal geçmişi/).then(() => ok(true, 'veritabani gecmisi okunuyor'), x => ok(false, x.message))
-      ok(/ceza-vl: 6/.test(fs.readFileSync(path.join(dir, 'plugins', 'RoseAC', 'kontroller.yml'), 'utf8')), 'komutla degisen ayar dosyaya yazildi')
+      ok(/ceza-vl: 6/.test(fs.readFileSync(levelFile, 'utf8')), 'komutla degisen ayar dosyaya yazildi')
       run('roseac kontrol Fly-A ceza-vl 25')
+      // Ban: once dogrudan, sonra ban dalgasi sirasinda sunucu kapanirken
+      const banned = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'banned-players.json'), 'utf8')).some(x => x.name === 'Banli') } catch (x) { return false } }
+      const hack = async () => {
+        const b = await connect('Banli', 25565)
+        await sleep(3000)
+        for (let i = 0; i < 8 && !b.wasKicked; i++) { b._client.write('abilities', { flags: 2, flyingSpeed: 0.05, walkingSpeed: 0.1 }); await sleep(200) }
+        await sleep(1500)
+        return b
+      }
+      run('roseac kontrol Fly-B ceza gecici-ban')
+      run('roseac kontrol Fly-B ceza-vl 4')
+      const first = await hack()
+      ok(!!first.wasKicked && /yasaklandın/.test(first.wasKicked) && banned(), 'gecici ban uygulandi: ' + String(first.wasKicked).slice(0, 80))
+      run('pardon Banli')
+      const punishFile = path.join(dir, 'plugins', 'RoseAC', 'cezalar.yml')
+      fs.writeFileSync(punishFile, fs.readFileSync(punishFile, 'utf8').replace(/ban-dalgasi:\n {2}aktif: false/, 'ban-dalgasi:\n  aktif: true'))
+      await server.ask('roseac yenile', /Ayarlar yenilendi/)
+      const second = await hack()
+      ok(!second.wasKicked && !banned(), 'ban dalgasinda ban bekletiliyor')
+      waveCheck = banned
+      second.end()
       await server.ask('roseac yenile', /Ayarlar yenilendi/).then(() => ok(true, '/roseac yenile'), x => ok(false, x.message))
     }
 
@@ -881,6 +1048,7 @@ async function main () {
     ok(bad.length === 0, 'konsolda eklenti hatasi yok' + (bad.length ? '\n' + bad.slice(0, 25).join('\n') : ''))
     for (const b of bots) b.end()
     await server.stop()
+    if (waveCheck) ok(waveCheck(), 'bekleyen ban sunucu kapanirken uygulandi')
     hook.close()
     if (failures.length) {
       console.log(`\n== ${software} ${version}: ${failures.length} HATA\n - ` + failures.join('\n - '))
@@ -900,6 +1068,36 @@ async function main () {
 }
 
 // Bot kutuphanesi giris sirasinda erken gelen paketlerde hata firlatabiliyor; bu eklentinin hatasi degildir
+/** Yuk: N bot dolasir, dovusur; eklentinin tik basina suresi yazilir. */
+async function load (server, connect) {
+  server.send('gamerule fallDamage false')
+  const all = []
+  for (let i = 0; i < crowd; i++) { all.push(await connect('Yuk' + i, 25565)); await sleep(150) }
+  await sleep(4000)
+  const p = all[0].entity.position
+  server.send(`fill ${Math.floor(p.x) - 20} ${Math.floor(p.y)} ${Math.floor(p.z) - 20} ${Math.floor(p.x) + 20} ${Math.floor(p.y) + 5} ${Math.floor(p.z) + 20} air`)
+  for (const b of all) {
+    const step = () => {
+      if (!b.entity) return
+      b.look(Math.random() * 6.28, Math.random() - 0.5, true)
+      b.setControlState('forward', Math.random() < 0.8)
+      b.setControlState('sprint', Math.random() < 0.6)
+      b.setControlState('jump', Math.random() < 0.4)
+      b.swingArm()
+    }
+    setInterval(step, 400 + Math.random() * 300)
+  }
+  for (let i = 0; i < 4; i++) {
+    await sleep(25000)
+    const from = server.lines.length
+    server.send('roseac durum')
+    await sleep(700)
+    console.log(`== Yuk, ${crowd} oyuncu: ` + server.lines.slice(from).filter(l => /yükü|olcum|TPS/.test(l)).map(l => l.replace(/^.*?\]: /, '')).join(' | '))
+  }
+  await server.stop()
+  process.exit(0)
+}
+
 process.on('uncaughtException', error => {
   if (/node_modules/.test(String(error.stack).split('\n').slice(1, 4).join(' '))) return console.log('    Bot kutuphanesi: ' + error.message)
   console.error(error)

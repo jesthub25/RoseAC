@@ -27,6 +27,8 @@ public final class Misc {
     private boolean released = true;
     private String used = "";
     private boolean clicked;
+    private long clickTime;
+    private int slotMismatch;
     private double moveBuffer;
     private double openBuffer;
     private int containerSeq = Integer.MAX_VALUE;
@@ -111,6 +113,18 @@ public final class Misc {
         released = true;
         repeated(p.id == d.slot, "yuva " + p.id);
         d.slot = p.id;
+        slotMismatch = 0;
+    }
+
+    /** Eldeki yuvayi sunucu (baska bir eklenti) degistirdiyse istemcinin geri donusu tekrar sayilmaz. */
+    private void followSlot() {
+        int held = d.player.getInventory().getHeldItemSlot();
+        if (held == d.slot) {
+            slotMismatch = 0;
+        } else if (++slotMismatch > 3) {
+            slotMismatch = 0;
+            d.slot = held;
+        }
     }
 
     void repeated(boolean same, String what) {
@@ -137,6 +151,7 @@ public final class Misc {
 
     void onClick(Pkt p) {
         clicked = true;
+        clickTime = p.time;
         if (p.slot < -999 || p.slot > 1000) {
             d.flag(CheckType.BADPACKETS_A, 2, "envanter yuvasi=" + p.slot);
         }
@@ -170,11 +185,18 @@ public final class Misc {
         }
     }
 
-    boolean clickedThisTick() {
-        return clicked;
+    /** Envanter tiklamasi vurusla ayni anda mi geldi (arada menu kapatilmadan). */
+    boolean clickedAt(long time) {
+        return clickTime != 0 && time - clickTime < 8_000_000L;
+    }
+
+    /** Hareket kontrol edilmeden gecildiginde (arac, yaratici mod, isinlanma) bekleyen tiklama unutulur. */
+    void skipMove() {
+        clicked = false;
     }
 
     void onClose() {
+        clickTime = 0;
         containerOpen = false;
         containerSeq = Integer.MAX_VALUE;
     }
@@ -269,6 +291,7 @@ public final class Misc {
 
     void serverTick() {
         d.building.serverTick();
+        followSlot();
         if (d.serverTick % 40 != 0 || d.bypassed()) {
             return;
         }
@@ -276,8 +299,9 @@ public final class Misc {
         long waiting = d.net.oldestWaiting;
         int limit = d.plugin.settings().transactionTimeout;
         if (limit > 0 && anyAck && Connection.canPing() && waiting != 0 && now - waiting > limit * 1_000_000_000L
-                && lastKeepAlive != 0 && now - lastKeepAlive < 20_000_000_000L && d.config(CheckType.TRANSACTION_A).enabled) {
-            // Baglanti saglam (keepalive geliyor) ama gecikme paketleri bilerek cevaplanmiyor.
+                && lastKeepAlive != 0 && now - lastKeepAlive < 20_000_000_000L
+                && d.movement.movingSince(waiting, limit * 1_000_000_000L) && d.config(CheckType.TRANSACTION_A).enabled) {
+            // Oyuncu hareket etmeyi surduruyor (donmus degil) ama gecikme paketleri bilerek cevaplanmiyor.
             String detail = "cevap yok: " + (now - waiting) / 1_000_000_000L + " sn";
             d.flag(CheckType.TRANSACTION_A, 2, detail);
             if (!d.plugin.settings().onlyAlert) {
@@ -322,9 +346,11 @@ public final class Misc {
             veins = 0;
         }
         String n = b.getType().name();
-        boolean diamond = n.endsWith("DIAMOND_ORE"), debris = n.equals("ANCIENT_DEBRIS"), emerald = n.endsWith("EMERALD_ORE");
+        // Yalnizca tas sayilan derinlikteki madenler: dagda zumrut kazan oyuncunun orani olculemez
+        boolean deep = b.getY() < 40;
+        boolean diamond = deep && n.endsWith("DIAMOND_ORE"), debris = deep && n.equals("ANCIENT_DEBRIS"), emerald = deep && n.endsWith("EMERALD_ORE");
         if (!diamond && !debris && !emerald) {
-            if (b.getY() < 40 && b.getType().isOccluding() && !n.contains("GRAVEL") && !n.contains("SAND") && !n.contains("DIRT")) {
+            if (deep && b.getType().isOccluding() && !n.contains("GRAVEL") && !n.contains("SAND") && !n.contains("DIRT")) {
                 stone++;
             }
             return;

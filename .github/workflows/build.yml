@@ -7,10 +7,13 @@ on:
   workflow_dispatch:
     inputs:
       surumler:
-        description: 'Boşlukla ayrılmış sürümler, "hepsi" ya da "hizli"'
+        description: 'Boşlukla ayrılmış sürümler (düzeyle: 1.21.11:zor), "hepsi" ya da "hizli"'
         default: 'hepsi'
       sadece:
         description: 'Yalnızca adı bu desene uyan testler (boş = hepsi)'
+        default: ''
+      yuk:
+        description: 'Test yerine bu kadar botla yük ölçümü (boş = kapalı)'
         default: ''
   workflow_call:
     inputs:
@@ -53,15 +56,16 @@ jobs:
           node -e '
             const all = [
               ["1.16.1", 8], ["1.16.5", 8], ["1.17.1", 17], ["1.18.2", 17, "purpur", true], ["1.19.4", 17], ["1.20.1", 17],
-              ["1.20.4", 17], ["1.20.6", 21], ["1.21.1", 21], ["1.21.4", 21], ["1.21.8", 21], ["1.21.11", 21], ["1.21.8", 21, "folia"]
-            ].map(([mc, java, yazilim = "paper", tr = false]) => ({ mc, java, yazilim, tr }))
+              ["1.20.4", 17], ["1.20.6", 21], ["1.21.1", 21], ["1.21.4", 21], ["1.21.8", 21], ["1.21.11", 21], ["1.21.8", 21, "folia"],
+              ["1.16.5", 8, "paper", false, "zor"], ["1.21.11", 21, "paper", false, "zor"], ["1.18.2", 17, "purpur", true, "basit"], ["1.21.11", 21, "paper", false, "basit"]
+            ].map(([mc, java, yazilim = "paper", tr = false, duzey = "orta"]) => ({ mc, java, yazilim, tr, duzey }))
             const s = process.env.SECIM.trim()
-            const pick = s === "hepsi" ? all : all.filter(x => (s === "hizli" ? ["1.16.5", "1.18.2", "1.21.11"] : s.split(/\s+/)).some(k => k === x.mc && x.yazilim !== "folia" || k === x.yazilim))
+            const pick = s === "hepsi" ? all : all.filter(x => (s === "hizli" ? ["1.16.5", "1.18.2", "1.21.11"] : s.split(/\s+/)).some(k => k === x.mc && x.yazilim !== "folia" && x.duzey === "orta" || k === x.yazilim && x.duzey === "orta" || k === x.mc + ":" + x.duzey))
             console.log("liste=" + JSON.stringify({ include: pick }))
           ' >> "$GITHUB_OUTPUT"
 
   sunucu-testi:
-    name: ${{ matrix.yazilim }} ${{ matrix.mc }} (Java ${{ matrix.java }}${{ matrix.tr && ', tr_TR' || '' }})
+    name: ${{ matrix.yazilim }} ${{ matrix.mc }} (Java ${{ matrix.java }}${{ matrix.tr && ', tr_TR' || '' }}, ${{ matrix.duzey }})
     needs: derle
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -86,6 +90,8 @@ jobs:
         env:
           TR_LOCALE: ${{ matrix.tr && 'true' || 'false' }}
           SADECE: ${{ inputs.sadece }}
+          DUZEY: ${{ matrix.duzey }}
+          YUK: ${{ inputs.yuk }}
         run: |
           npm install --no-audit --no-fund --loglevel=error
           node run.js "${{ matrix.mc }}" "${{ matrix.yazilim }}" ../jar/RoseAC-*.jar

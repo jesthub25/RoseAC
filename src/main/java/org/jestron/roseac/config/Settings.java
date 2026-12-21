@@ -4,7 +4,11 @@ import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.io.File;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -14,18 +18,17 @@ import java.util.Set;
 /** config.yml */
 public final class Settings {
 
+    /** duzeyler/ icindeki kullanilan dosyanin adi. */
+    public final String level;
     public final boolean onlyAlert;
     public final int joinGrace;
     public final boolean skipBedrock;
     public final Set<String> disabledWorlds;
     public final double minTps;
-    public final int maxCps;
-    public final int maxPlaces;
     public final int packetLimit;
     public final int transactionTimeout;
 
     public final boolean alertConsole;
-    public final long alertInterval;
     public final String alertSound;
     public final boolean alertsOnJoin;
 
@@ -53,17 +56,15 @@ public final class Settings {
     public final List<String> bannedChannels;
 
     private Settings(YamlConfiguration y) {
+        level = Checks.name(y.getString("koruma-duzeyi", "orta"));
         onlyAlert = y.getBoolean("sadece-bildirim");
         joinGrace = Math.max(10, y.getInt("giris-bekleme-tik"));
         skipBedrock = y.getBoolean("bedrock-atla");
         disabledWorlds = new HashSet<>(y.getStringList("kapali-dunyalar"));
         minTps = y.getDouble("en-dusuk-tps");
-        maxCps = Math.max(5, y.getInt("en-yuksek-cps"));
-        maxPlaces = Math.max(5, y.getInt("saniyede-blok"));
         packetLimit = Math.max(200, y.getInt("paket-siniri"));
         transactionTimeout = y.getInt("gecikme-cevap-suresi");
         alertConsole = y.getBoolean("bildirim.konsol");
-        alertInterval = Math.max(0, y.getLong("bildirim.aralik-ms"));
         alertSound = y.getString("bildirim.ses", "");
         alertsOnJoin = y.getBoolean("bildirim.giriste-acik");
         fileLog = y.getBoolean("kayit.dosya");
@@ -104,6 +105,19 @@ public final class Settings {
     }
 
     public static Settings load(JavaPlugin plugin) throws IOException, InvalidConfigurationException {
-        return new Settings(ConfigFile.load(plugin, "config.yml"));
+        YamlConfiguration y = ConfigFile.load(plugin, "config.yml");
+        String moved = Checks.migrate(plugin.getDataFolder(), y);
+        if (moved != null) {
+            saveLevel(plugin, moved);
+            y.set("koruma-duzeyi", moved);
+            plugin.getLogger().info("Eski kontroller.yml ayarların duzeyler/" + moved + ".yml olarak taşındı ve kullanılıyor.");
+        }
+        return new Settings(y);
+    }
+
+    /** Secilen koruma duzeyini config.yml dosyasina yazar; yorumlar korunur. */
+    public static void saveLevel(JavaPlugin plugin, String level) throws IOException {
+        Path f = new File(plugin.getDataFolder(), "config.yml").toPath();
+        Files.write(f, YamlEditor.setTop(Files.readAllLines(f, StandardCharsets.UTF_8), "koruma-duzeyi", level), StandardCharsets.UTF_8);
     }
 }

@@ -1,23 +1,29 @@
 package org.jestron.roseac.config;
 
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.Material;
+import org.jestron.roseac.check.Category;
 import org.jestron.roseac.check.CheckType;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
 import java.io.File;
+import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public class ConfigTest {
@@ -29,36 +35,142 @@ public class ConfigTest {
         return YamlConfiguration.loadConfiguration(new InputStreamReader(ConfigTest.class.getResourceAsStream("/" + name), StandardCharsets.UTF_8));
     }
 
+    private static InputStream jar(String name) {
+        return ConfigTest.class.getResourceAsStream("/" + name);
+    }
+
+    private Checks load(String level) throws Exception {
+        return Checks.load(folder.getRoot(), ConfigTest::jar, level);
+    }
+
     @Test
     public void checksFileIsWrittenAndEditedInPlace() throws Exception {
-        Checks c = Checks.load(folder.getRoot());
-        for (CheckType t : CheckType.values()) {
+        Checks c = load("orta");
+        for (CheckType t : CheckType.ALL) {
             assertTrue(t.key(), c.get(t).enabled);
             assertEquals(t.key(), t.punishAt, c.get(t).punishAt, 0);
             assertEquals(t, CheckType.find(t.key()));
         }
         c.save(CheckType.FLY_A, "ceza", "ban");
         c.save(CheckType.REACH_A, "seviye", "yuksek");
-        Checks again = Checks.load(folder.getRoot());
+        Checks again = load("orta");
         assertEquals("ban", again.get(CheckType.FLY_A).punishment);
         assertEquals(2, again.get(CheckType.REACH_A).level);
         assertEquals("kick", again.get(CheckType.SPEED_A).punishment);
-        List<String> lines = Files.readAllLines(new File(folder.getRoot(), "kontroller.yml").toPath(), StandardCharsets.UTF_8);
+        List<String> lines = Files.readAllLines(new File(folder.getRoot(), "duzeyler/orta.yml").toPath(), StandardCharsets.UTF_8);
         assertTrue(lines.contains("# " + CheckType.FLY_A.description));
     }
 
     @Test
     public void missingSectionIsAddedWithoutTouchingOthers() throws Exception {
-        File f = new File(folder.getRoot(), "kontroller.yml");
+        File f = new File(folder.getRoot(), "duzeyler/orta.yml");
+        assertTrue(f.getParentFile().mkdirs());
         Files.write(f.toPath(), Arrays.asList("# benim notum", "Fly-A:", "  aktif: false"), StandardCharsets.UTF_8);
-        Checks c = Checks.load(folder.getRoot());
+        Checks c = load("orta");
         assertFalse(c.get(CheckType.FLY_A).enabled);
         assertTrue(c.get(CheckType.SPEED_A).enabled);
         assertEquals("# benim notum", Files.readAllLines(f.toPath(), StandardCharsets.UTF_8).get(0));
     }
 
+    /** Uc hazir duzey: hepsi eksiksiz, gecerli ve basit > orta > zor sirasinda gittikce siki. */
+    @Test
+    public void presetsGetStricter() throws Exception {
+        YamlConfiguration punishments = resource("cezalar.yml");
+        for (String n : Checks.BUILTIN) {
+            YamlConfiguration y = resource("duzeyler/" + n + ".yml");
+            for (CheckType t : CheckType.ALL) {
+                for (String k : new String[]{"aktif", "engelle", "seviye", "ceza", "ceza-vl", "bildirim-vl", "dakikada-azalma"}) {
+                    assertTrue(n + " " + t.key() + "." + k, y.isSet(t.key() + "." + k));
+                }
+                String p = y.getString(t.key() + ".ceza");
+                assertTrue(n + " " + t.key() + " " + p, p.equals("yok") || punishments.isConfigurationSection("cezalar." + p));
+                assertTrue(y.getDouble(t.key() + ".bildirim-vl") <= y.getDouble(t.key() + ".ceza-vl") || p.equals("yok"));
+            }
+        }
+        Map<String, Checks> all = Checks.loadAll(folder.getRoot(), ConfigTest::jar);
+        assertEquals(Checks.BUILTIN, new ArrayList<>(all.keySet()));
+        Checks easy = all.get("basit"), mid = all.get("orta"), hard = all.get("zor");
+        for (CheckType t : CheckType.ALL) {
+            assertTrue(t.key(), easy.get(t).punishAt >= mid.get(t).punishAt && mid.get(t).punishAt >= hard.get(t).punishAt);
+            assertTrue(t.key(), easy.get(t).level <= mid.get(t).level && mid.get(t).level <= hard.get(t).level);
+            assertTrue(t.key(), easy.get(t).alertAt >= mid.get(t).alertAt && mid.get(t).alertAt >= hard.get(t).alertAt);
+            assertTrue(t.key(), easy.get(t).decay >= mid.get(t).decay && mid.get(t).decay >= hard.get(t).decay);
+        }
+        assertTrue(easy.maxCps > mid.maxCps && mid.maxCps > hard.maxCps);
+        assertEquals(60, mid.active());
+    }
+
+    @Test
+    public void customLevelIsFoundAndCompleted() throws Exception {
+        File f = new File(folder.getRoot(), "duzeyler/benim.yml");
+        assertTrue(f.getParentFile().mkdirs());
+        Files.write(f.toPath(), Arrays.asList("genel:", "  en-yuksek-cps: 15", "Reach-A:", "  ceza: ban"), StandardCharsets.UTF_8);
+        Checks c = Checks.loadAll(folder.getRoot(), ConfigTest::jar).get("benim");
+        assertEquals(15, c.maxCps);
+        assertEquals("ban", c.get(CheckType.REACH_A).punishment);
+        assertEquals(CheckType.REACH_A.punishAt, c.get(CheckType.REACH_A).punishAt, 0);
+        assertTrue(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8).contains("Fly-A:"));
+        assertEquals("", Checks.name("../config"));
+    }
+
+    @Test
+    public void factoryResetKeepsBackup() throws Exception {
+        load("zor").save(CheckType.FLY_A, "ceza-vl", "99");
+        assertEquals(99, load("zor").get(CheckType.FLY_A).punishAt, 0);
+        Checks.reset(folder.getRoot(), ConfigTest::jar, "zor");
+        assertTrue(load("zor").get(CheckType.FLY_A).punishAt < 99);
+        assertTrue(new File(folder.getRoot(), "duzeyler/zor.yml.yedek").exists());
+        assertEquals(3, Checks.loadAll(folder.getRoot(), ConfigTest::jar).size());
+    }
+
+    @Test
+    public void oldSettingsAreCarriedOver() throws Exception {
+        File old = new File(folder.getRoot(), "kontroller.yml");
+        assertNull(Checks.migrate(folder.getRoot(), new YamlConfiguration()));
+        Files.write(old.toPath(), Arrays.asList("Fly-A:", "  aktif: true", "  ceza-vl: 25"), StandardCharsets.UTF_8);
+        assertNull(Checks.migrate(folder.getRoot(), new YamlConfiguration()));
+        assertFalse(old.exists());
+        Files.write(old.toPath(), Arrays.asList("Fly-A:", "  aktif: true", "  ceza-vl: 33"), StandardCharsets.UTF_8);
+        YamlConfiguration config = new YamlConfiguration();
+        config.set("en-yuksek-cps", 19);
+        assertEquals("ozel", Checks.migrate(folder.getRoot(), config));
+        Checks c = load("ozel");
+        assertEquals(33, c.get(CheckType.FLY_A).punishAt, 0);
+        assertEquals(19, c.maxCps);
+        assertNull(Checks.migrate(folder.getRoot(), config));
+    }
+
+    /** Yardim menusundeki her simge, hedef ve komut gercekten var. */
+    @Test
+    public void guideIsComplete() throws Exception {
+        Guide g = Guide.of(resource("yardim.yml"));
+        assertTrue(g.topics.size() >= 10);
+        String command = new String(Files.readAllBytes(new File("src/main/java/org/jestron/roseac/command/RoseCommand.java").toPath()), StandardCharsets.UTF_8);
+        Set<String> places = new HashSet<>(Arrays.asList("menu", "duzey", "oyuncular", "hareket", "savas", "blok", "envanter", "paket", "suphe"));
+        for (Category c : Category.values()) {
+            places.add("yardim-" + c.name().toLowerCase(java.util.Locale.ROOT));
+        }
+        for (Guide.Topic t : g.topics) {
+            assertNotNull(t.icon, Material.getMaterial(t.icon));
+            assertNotNull(t.color, Material.getMaterial(t.color + "_STAINED_GLASS_PANE"));
+            assertTrue(t.id, t.steps.size() > 0 && t.steps.size() <= 14 && !t.about.isEmpty());
+            for (Guide.Step s : t.steps) {
+                assertTrue(t.id + " " + s.icon, Material.getMaterial(s.icon) != null || s.icon.equals("SPYGLASS"));
+                assertFalse(t.id + " " + s.title, s.title.isEmpty() || s.text.isEmpty());
+                assertTrue(s.open, s.open.isEmpty() || places.contains(s.open) || g.topic(s.open) != null);
+                if (!s.command.isEmpty()) {
+                    String sub = s.command.split(" ")[1];
+                    assertTrue(s.command, s.command.startsWith("/roseac ") && command.contains("case \"" + sub + "\""));
+                }
+            }
+        }
+    }
+
     @Test
     public void editorKeepsComments() {
+        List<String> top = YamlEditor.setTop(Arrays.asList("# a", "koruma-duzeyi: orta # not", "x: 1"), "koruma-duzeyi", "zor");
+        assertEquals("koruma-duzeyi: zor # not", top.get(1));
+        assertTrue(YamlEditor.setTop(Arrays.asList("x: 1"), "koruma-duzeyi", "zor").contains("koruma-duzeyi: zor"));
         List<String> out = YamlEditor.set(Arrays.asList("A:", "  x: 1 # not", "B:", "  x: 2"), "B", "x", "3");
         assertEquals(Arrays.asList("A:", "  x: 1 # not", "B:", "  x: 3"), out);
         out = YamlEditor.set(out, "A", "x", "9");
@@ -79,10 +191,10 @@ public class ConfigTest {
     public void everyUsedMessageExists() throws Exception {
         YamlConfiguration m = resource("messages.yml");
         Set<String> used = new HashSet<>();
-        java.util.regex.Pattern p = java.util.regex.Pattern.compile("\"((?:bildirim|kick|ban|komut|dondurma|menu)\\.[a-z-]+)\"");
+        java.util.regex.Pattern p = java.util.regex.Pattern.compile("\"((?:bildirim|kick|ban|komut|dondurma|menu|duzey|yardim)\\.[a-z-]*[a-z])\"");
         try (java.util.stream.Stream<java.nio.file.Path> s = Files.walk(new File("src/main/java").toPath())) {
             for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) s.filter(x -> x.toString().endsWith(".java"))::iterator) {
-                if (f.endsWith("Settings.java")) {
+                if (f.endsWith("Settings.java") || f.endsWith("Checks.java") || f.endsWith("Guide.java")) {
                     continue;
                 }
                 java.util.regex.Matcher x = p.matcher(new String(Files.readAllBytes(f), StandardCharsets.UTF_8));
@@ -96,7 +208,7 @@ public class ConfigTest {
             assertNotNull("messages.yml icinde yok: " + k, m.get(k));
         }
         YamlConfiguration c = resource("cezalar.yml");
-        for (CheckType t : CheckType.values()) {
+        for (CheckType t : CheckType.ALL) {
             assertTrue(t.punishment.equals("yok") || c.isConfigurationSection("cezalar." + t.punishment));
         }
         assertNotNull(resource("config.yml").getString("kayit.veritabani"));

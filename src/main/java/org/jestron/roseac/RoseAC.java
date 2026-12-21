@@ -11,10 +11,12 @@ import org.jestron.roseac.compat.ClientName;
 import org.jestron.roseac.compat.Sched;
 import org.jestron.roseac.compat.ServerVersion;
 import org.jestron.roseac.config.Checks;
+import org.jestron.roseac.config.Guide;
 import org.jestron.roseac.config.Messages;
 import org.jestron.roseac.config.Punishments;
 import org.jestron.roseac.config.Settings;
 import org.jestron.roseac.data.PlayerData;
+import org.jestron.roseac.data.Sessions;
 import org.jestron.roseac.gui.MenuListener;
 import org.jestron.roseac.listener.PlayerListener;
 import org.jestron.roseac.listener.WorldListener;
@@ -44,6 +46,9 @@ public final class RoseAC extends JavaPlugin {
 
     private volatile Settings settings;
     private volatile Checks checks;
+    private volatile Map<String, Checks> levels;
+    private volatile Guide guide;
+    private volatile Sessions sessions;
     private volatile Punishments punishments;
     private volatile Messages messages;
     private volatile Log log;
@@ -72,6 +77,7 @@ public final class RoseAC extends JavaPlugin {
             return;
         }
         health = new Health(settings.minTps);
+        sessions = new Sessions();
         log = new Log(this, settings);
         discord = new Discord(this, settings);
         violations = new Violations(this);
@@ -96,12 +102,17 @@ public final class RoseAC extends JavaPlugin {
         }
         Sched.timer(this, this::tick, 1, 1);
         int active = activeChecks();
-        getLogger().info("RoseAC etkin: " + active + " kontrol, sunucu " + ClientName.of(ServerVersion.protocol())
+        getLogger().info("RoseAC etkin: " + active + " kontrol, düzey " + checks.level + ", sunucu " + ClientName.of(ServerVersion.protocol())
                 + (Sched.FOLIA ? ", Folia" : "") + (settings.onlyAlert ? ", yalnızca bildirim modu" : ""));
     }
 
     @Override
     public void onDisable() {
+        if (punisher != null) {
+            // Bekleyen ban dalgasi yeniden baslatmayla kaybolmasin
+            punisher.close();
+        }
+        MenuListener.closeAll();
         for (PlayerData d : players.values()) {
             d.closed = true;
             d.net.detach();
@@ -122,14 +133,22 @@ public final class RoseAC extends JavaPlugin {
         Settings s = Settings.load(this);
         Messages m = Messages.load(this);
         Punishments p = Punishments.load(this);
-        Checks k = Checks.load(getDataFolder());
-        for (CheckType t : CheckType.values()) {
+        Guide g = Guide.load(this);
+        Map<String, Checks> all = Checks.loadAll(getDataFolder(), this::getResource);
+        Checks k = all.get(s.level);
+        if (k == null) {
+            getLogger().warning("config.yml: koruma-duzeyi bulunamadı, orta kullanılıyor: duzeyler/" + s.level + ".yml");
+            k = all.get("orta");
+        }
+        for (CheckType t : CheckType.ALL) {
             String name = k.get(t).punishment;
             if (!name.equals("yok") && p.get(name) == null) {
-                getLogger().warning("kontroller.yml: " + t.key() + " için tanımsız ceza: " + name);
+                getLogger().warning("duzeyler/" + k.level + ".yml: " + t.key() + " için tanımsız ceza: " + name);
             }
         }
         settings = s;
+        levels = all;
+        guide = g;
         messages = m;
         punishments = p;
         checks = k;
@@ -160,13 +179,25 @@ public final class RoseAC extends JavaPlugin {
     }
 
     public int activeChecks() {
-        int n = 0;
-        for (CheckType t : CheckType.values()) {
-            if (checks.get(t).enabled) {
-                n++;
-            }
+        return checks.active();
+    }
+
+    /** Koruma duzeyini degistirir ve config.yml dosyasina yazar. */
+    public void level(String name) throws IOException {
+        Checks k = levels.get(name);
+        if (k == null) {
+            throw new IOException("Böyle bir düzey yok: " + name);
         }
-        return n;
+        Settings.saveLevel(this, name);
+        checks = k;
+    }
+
+    /** Hazir bir duzeyi fabrika ayarina dondurur. */
+    public void resetLevel(String name) throws IOException, InvalidConfigurationException {
+        Checks.reset(getDataFolder(), this::getResource, name);
+        Map<String, Checks> all = Checks.loadAll(getDataFolder(), this::getResource);
+        checks = all.getOrDefault(checks.level, all.get("orta"));
+        levels = all;
     }
 
     // ------------------------------------------------------------------ oyuncular
@@ -176,6 +207,9 @@ public final class RoseAC extends JavaPlugin {
         if (old != null) {
             old.closed = true;
             old.net.detach();
+            if (old.task != null) {
+                old.task.cancel();
+            }
         }
         try {
             entities.put(p.getEntityId(), p);
@@ -184,6 +218,7 @@ public final class RoseAC extends JavaPlugin {
             net.packetLimit = settings.packetLimit;
             PlayerData d = new PlayerData(this, p, net);
             players.put(p.getUniqueId(), d);
+            sessions.restore(this, d);
             if (Sched.FOLIA) {
                 d.task = Sched.playerTimer(this, p, () -> {
                     long start = System.nanoTime();
@@ -199,9 +234,17 @@ public final class RoseAC extends JavaPlugin {
 
     public void remove(Player p) {
         PlayerData d = players.remove(p.getUniqueId());
-        entities.values().removeIf(x -> x.getUniqueId().equals(p.getUniqueId()));
+        entities.entrySet().removeIf(e -> {
+            if (!e.getValue().getUniqueId().equals(p.getUniqueId())) {
+                return false;
+            }
+            // Dogma sonrasi numara degisebilir: eskileri de silinir
+            Connection.PLAYERS.remove(e.getKey());
+            return true;
+        });
         Connection.PLAYERS.remove(p.getEntityId());
         if (d != null) {
+            sessions.save(d);
             d.closed = true;
             d.net.detach();
             if (d.task != null) {
@@ -220,6 +263,7 @@ public final class RoseAC extends JavaPlugin {
         health.tick();
         if (++ticks % 1200 == 0) {
             punisher.tickWave();
+            sessions.clean();
         }
         if (Sched.FOLIA) {
             health.spent(work.getAndSet(0));
@@ -276,6 +320,15 @@ public final class RoseAC extends JavaPlugin {
 
     public Checks checks() {
         return checks;
+    }
+
+    /** Butun duzeyler, ad sirasiyla: basit, orta, zor ve sunucu sahibinin ekledikleri. */
+    public Map<String, Checks> levels() {
+        return levels;
+    }
+
+    public Guide guide() {
+        return guide;
     }
 
     public Punishments punishments() {

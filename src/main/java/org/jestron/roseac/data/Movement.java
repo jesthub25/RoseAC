@@ -17,6 +17,7 @@ import org.jestron.roseac.world.BlockInfo;
 import org.jestron.roseac.world.Traits;
 
 import java.util.Arrays;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
@@ -27,10 +28,12 @@ import java.util.Locale;
 public final class Movement {
 
     private static final long TICK = 50_000_000L;
-    /** -Droseac.iz=OyuncuAdi: o oyuncunun her hareketini konsola yazar (gelistirme). */
+    /** -Droseac.iz=OyuncuAdi: o oyuncu isaretlenince son hareketlerini konsola yazar (gelistirme). */
     private static final List<String> TRACE = Arrays.asList(System.getProperty("roseac.iz", "").split(","));
 
     private final PlayerData d;
+    private final ArrayDeque<Object[]> ring;
+    private int dumpIn;
     private final MovementEngine engine = new MovementEngine();
     private final MoveInput in = new MoveInput();
     public final List<Knock> knocks = new ArrayList<>();
@@ -47,6 +50,7 @@ public final class Movement {
 
     // Paket akisi
     private long lastMove;
+    private long lastArrival;
     private boolean lastPosition = true;
     private int packetsSinceAck;
     private int emptyAcks;
@@ -86,6 +90,7 @@ public final class Movement {
 
     Movement(PlayerData d) {
         this.d = d;
+        ring = TRACE.contains(d.name) ? new ArrayDeque<>() : null;
         long now = System.nanoTime();
         balance = now - 5_000_000_000L;
         clockNow = clockMove = clockBefore = now;
@@ -256,11 +261,14 @@ public final class Movement {
         d.combat.beforeMove(p);
         d.building.beforeMove(p);
         rotate(p);
+        lastArrival = p.time;
         if (waitingTeleports > 0 || ownTeleport) {
+            d.misc.skipMove();
             follow(nx, ny, nz, p);
             return;
         }
         if (d.consumeExempt() || d.bypassed() || d.inVehicle || d.player.isDead()) {
+            d.misc.skipMove();
             follow(nx, ny, nz, p);
             if (d.player.isOnGround()) {
                 remember(nx, ny, nz);
@@ -271,12 +279,13 @@ public final class Movement {
         speedBefore = d.move.speed();
         MoveResult r = engine.move(d.move, in, d.view, nx, ny, nz, knocks);
         last = r;
-        if (TRACE.contains(d.name)) {
+        if (ring != null) {
             trace(p, r);
         }
         lastPosition = p.hasPos;
         lastMove = p.time;
         if (r.skipped) {
+            d.misc.skipMove();
             advantage = 0;
             knocks.clear();
             return;
@@ -304,11 +313,28 @@ public final class Movement {
         }
     }
 
+    /** Son hareketler bellekte tutulur, yalnizca bir isaretten sonra yazilir (gelistirme). */
     private void trace(Pkt p, MoveResult r) {
-        d.plugin.getLogger().info(String.format(Locale.ROOT, "iz %d %.3f %.3f %.3f %s%s%s d=(%.4f %.4f %.4f) yatay=%.4f dikey=%.4f bek=%.4f mod=%s yerdeydi=%s zemin=%.3f itme=%d/%d %s",
-                d.clientTick, d.move.x, d.move.y, d.move.z, p.hasPos ? "K" : "-", p.hasRot ? "B" : "-", p.ground ? "Y" : "-", r.dx, r.dy, r.dz, r.h, r.v,
-                r.expectedY, r.mode, r.wasGround, Math.min(99, r.floorEnd), r.knocksUsed, knocks.size(), knocks.isEmpty() ? "" : String.format(Locale.ROOT,
-                        "(%.3f %.3f %.3f) olasi=%s kesin=%s", knocks.get(0).x, knocks.get(0).y, knocks.get(0).z, knocks.get(0).possible, knocks.get(0).certain)));
+        Knock k = knocks.isEmpty() ? null : knocks.get(0);
+        ring.add(new Object[]{d.clientTick, d.move.x, d.move.y, d.move.z, p.hasPos ? "K" : "-", p.hasRot ? "B" : "-", p.ground ? "Y" : "-", r.dx, r.dy, r.dz,
+                r.h, r.v, r.expectedY, r.mode, r.wasGround, Math.min(99, r.floorEnd), r.knocksUsed, knocks.size(),
+                k == null ? "" : k.x + " " + k.y + " " + k.z + " olasi=" + k.possible + " kesin=" + k.certain});
+        if (ring.size() > 16) {
+            ring.poll();
+        }
+        if (dumpIn > 0 && --dumpIn == 0) {
+            for (Object[] o : ring) {
+                d.plugin.getLogger().info(String.format(Locale.ROOT, "iz %d %.3f %.3f %.3f %s%s%s d=(%.4f %.4f %.4f) yatay=%.4f dikey=%.4f bek=%.4f mod=%s "
+                        + "yerdeydi=%s zemin=%.3f itme=%d/%d %s", o));
+            }
+            ring.clear();
+        }
+    }
+
+    void flagged() {
+        if (ring != null && dumpIn == 0) {
+            dumpIn = 5;
+        }
     }
 
     private void remember(double x, double y, double z) {
@@ -814,6 +840,11 @@ public final class Movement {
 
     public int airTicks() {
         return airTicks;
+    }
+
+    /** Istemci verilen andan beri istenen sure boyunca hareket paketi gondermeyi surdurdu mu. */
+    boolean movingSince(long since, long duration) {
+        return lastArrival - since > duration * 0.9 && System.nanoTime() - lastArrival < 3_000_000_000L;
     }
 
     boolean hidden() {

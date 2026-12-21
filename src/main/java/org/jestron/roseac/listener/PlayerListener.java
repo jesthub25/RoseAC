@@ -62,6 +62,11 @@ public final class PlayerListener implements Listener {
         Player p = e.getPlayer();
         plugin.add(p);
         plugin.alerts().join(p);
+        PlayerData joined = plugin.data(p);
+        if (joined != null && joined.frozen) {
+            plugin.messages().send(p, "dondurma.mesaj");
+            plugin.alerts().staff(plugin.messages().text("dondurma.girdi", "oyuncu", p.getName()));
+        }
         Sched.later(plugin, () -> {
             if (p.isOnline()) {
                 Sched.player(plugin, p, () -> brand(p));
@@ -105,6 +110,10 @@ public final class PlayerListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent e) {
+        PlayerData d = plugin.data(e.getPlayer());
+        if (d != null && d.frozen) {
+            plugin.alerts().staff(plugin.messages().text("dondurma.cikti", "oyuncu", d.name));
+        }
         plugin.remove(e.getPlayer());
         plugin.alerts().quit(e.getPlayer());
     }
@@ -112,6 +121,10 @@ public final class PlayerListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onRespawn(PlayerRespawnEvent e) {
         exempt(e.getPlayer(), 20);
+        PlayerData d = plugin.data(e.getPlayer());
+        if (d != null) {
+            d.respawned();
+        }
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

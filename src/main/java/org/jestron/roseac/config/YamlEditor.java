@@ -9,6 +9,22 @@ public final class YamlEditor {
     private YamlEditor() {
     }
 
+    /** En ustteki tek satirlik bir degeri degistirir; yoksa sona ekler. */
+    public static List<String> setTop(List<String> source, String key, String value) {
+        List<String> lines = new ArrayList<>(source);
+        for (int i = 0; i < lines.size(); i++) {
+            String line = lines.get(i);
+            if (line.startsWith(key + ":")) {
+                int hash = line.indexOf(" #");
+                lines.set(i, key + ": " + value + (hash < 0 ? "" : line.substring(hash)));
+                return lines;
+            }
+        }
+        lines.add("");
+        lines.add(key + ": " + value);
+        return lines;
+    }
+
     public static List<String> set(List<String> source, String section, String key, String value) {
         List<String> lines = new ArrayList<>(source);
         int head = -1;

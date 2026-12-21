@@ -19,14 +19,14 @@ final class CategoryMenu extends Menu {
     private final Category category;
 
     CategoryMenu(RoseAC plugin, Category category) {
-        super(plugin, 54, plugin.messages().text("menu.kategori", "kategori", category.title));
+        super(plugin, 54, plugin.messages().text("menu.kategori", "kategori", category.title, "duzey", plugin.checks().level));
         this.category = category;
     }
 
     @Override
     void draw(Player viewer) {
         int slot = 0;
-        for (CheckType t : CheckType.values()) {
+        for (CheckType t : CheckType.ALL) {
             if (t.category != category || slot >= 45) {
                 continue;
             }

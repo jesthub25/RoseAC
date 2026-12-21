@@ -55,6 +55,10 @@ public final class Alerts {
         verbose.remove(p.getUniqueId());
     }
 
+    public boolean enabled(Player p) {
+        return on.contains(p.getUniqueId());
+    }
+
     /** @return yeni durum */
     public boolean toggle(Player p) {
         if (on.remove(p.getUniqueId())) {
@@ -95,7 +99,7 @@ public final class Alerts {
             return;
         }
         d.muted[i]++;
-        if (now - d.lastAlert[i] < plugin.settings().alertInterval) {
+        if (now - d.lastAlert[i] < plugin.checks().alertInterval) {
             return;
         }
         d.lastAlert[i] = now;
@@ -152,6 +156,17 @@ public final class Alerts {
                 }
             }
         }
+    }
+
+    /** Bildirimleri acik yetkililere ve konsola duz ileti. */
+    public void staff(String message) {
+        for (UUID id : on) {
+            Player p = Bukkit.getPlayer(id);
+            if (p != null) {
+                p.sendMessage(message);
+            }
+        }
+        plugin.getLogger().info(ChatColor.stripColor(message));
     }
 
     void broadcast(String message, Violations.Record r) {

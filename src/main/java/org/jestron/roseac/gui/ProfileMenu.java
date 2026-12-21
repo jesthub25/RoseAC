@@ -35,7 +35,7 @@ public final class ProfileMenu extends Menu {
                 "ping", d.ping(), "gercek", Math.round(Math.max(0, d.transactionPing)), "surum", ClientName.of(d.protocol),
                 "marka", d.brand == null ? "?" : ChatColor.stripColor(d.brand), "cps", d.combat.cps(),
                 "oturum", Punishments.format(System.currentTimeMillis() - d.joined))), k -> redraw(viewer));
-        List<CheckType> types = new ArrayList<>(Arrays.asList(CheckType.values()));
+        List<CheckType> types = new ArrayList<>(Arrays.asList(CheckType.ALL));
         types.removeIf(t -> d.flags[t.ordinal()] == 0);
         types.sort(Comparator.comparingDouble(t -> -d.vl[t.ordinal()]));
         List<String> lore = new ArrayList<>();

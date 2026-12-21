@@ -24,9 +24,14 @@ import java.util.Map;
 import java.util.Queue;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.LongAdder;
 
 /** Bir oyuncu hakkinda bilinen her sey. Yalnizca oyuncunun kendi is parcaciginda (normal sunucuda ana) kullanilir. */
 public final class PlayerData {
+
+    /** -Droseac.olcum=true: /roseac durum surenin nereye gittigini de yazar (gelistirme). */
+    private static final boolean MEASURE = Boolean.getBoolean("roseac.olcum");
+    private static final LongAdder[] SPENT = {new LongAdder(), new LongAdder(), new LongAdder(), new LongAdder(), new LongAdder(), new LongAdder()};
 
     public final RoseAC plugin;
     public final Player player;
@@ -41,10 +46,10 @@ public final class PlayerData {
     public final Building building;
     public final Misc misc;
 
-    public final double[] vl = new double[CheckType.values().length];
-    public final int[] flags = new int[CheckType.values().length];
-    public final long[] lastAlert = new long[CheckType.values().length];
-    public final int[] muted = new int[CheckType.values().length];
+    public final double[] vl = new double[CheckType.ALL.length];
+    public final int[] flags = new int[CheckType.ALL.length];
+    public final long[] lastAlert = new long[CheckType.ALL.length];
+    public final int[] muted = new int[CheckType.ALL.length];
 
     /** Istemcinin protokol numarasi. */
     public int protocol;
@@ -87,6 +92,8 @@ public final class PlayerData {
     public final Lagged height = new Lagged(1.8);
     public final Lagged serverSprint = new Lagged(0);
     public double width = 0.6;
+    /** Boyut niteligi (1.20.5+); goz yuksekligini etkiler. */
+    public double scale = 1;
     public boolean flightAllowed;
     public boolean inVehicle;
     public int handRaised;
@@ -168,9 +175,19 @@ public final class PlayerData {
         }
         serverTick++;
         net.entityId = player.getEntityId();
+        long a = MEASURE ? System.nanoTime() : 0;
         sample();
+        long b = MEASURE ? System.nanoTime() : 0;
         net.tick();
+        long c = MEASURE ? System.nanoTime() : 0;
         drain();
+        if (MEASURE) {
+            long e = System.nanoTime();
+            SPENT[0].add(b - a);
+            SPENT[1].add(c - b);
+            SPENT[2].add(e - c);
+            SPENT[3].increment();
+        }
         misc.serverTick();
         movement.serverTick();
         Integer gone;
@@ -182,8 +199,15 @@ public final class PlayerData {
         }
     }
 
+    /** Oyuncu ve tik basina ortalama sureler (mikrosaniye); olcum kapaliysa null. */
+    public static String measured() {
+        double n = Math.max(1, SPENT[3].sum()) * 1000.0;
+        return !MEASURE ? null : String.format(java.util.Locale.ROOT, "olcum: ornek=%.2f ping=%.2f paket=%.2f us/oyuncu/tik, hareket=%.2f us/adet",
+                SPENT[0].sum() / n, SPENT[1].sum() / n, SPENT[2].sum() / n, SPENT[4].sum() / 1000.0 / Math.max(1, SPENT[5].sum()));
+    }
+
     private void second() {
-        for (CheckType t : CheckType.values()) {
+        for (CheckType t : CheckType.ALL) {
             int i = t.ordinal();
             if (vl[i] > 0) {
                 vl[i] = Math.max(0, vl[i] - plugin.checks().get(t).decay / 60.0);
@@ -241,9 +265,15 @@ public final class PlayerData {
         acked = p.acked;
         now = p.time;
         switch (p.type) {
-            case MOVE:
+            case MOVE: {
+                long a = MEASURE ? System.nanoTime() : 0;
                 movement.onMove(p);
+                if (MEASURE) {
+                    SPENT[4].add(System.nanoTime() - a);
+                    SPENT[5].increment();
+                }
                 break;
+            }
             case TELEPORT_ACK:
                 movement.onTeleportAck();
                 break;
@@ -456,6 +486,7 @@ public final class PlayerData {
     private void sampleSlow(int s) {
         jumpPower.set(Compat.attribute(player, Compat.JUMP, 0.42f), s);
         gravity.set(Compat.attribute(player, Compat.GRAVITY, 0.08), s);
+        scale = Compat.attribute(player, Compat.SCALE, 1);
         step.set(Compat.attribute(player, Compat.STEP, 0.6), s);
         double water = Compat.WATER == null ? Compat.enchantLevel(player.getInventory().getBoots(), Compat.DEPTH_STRIDER)
                 : Compat.attribute(player, Compat.WATER, 0) * 3;
@@ -504,7 +535,15 @@ public final class PlayerData {
         safe = l.clone();
         lastGood = l.clone();
         movement.reset();
+        building.worldChanged();
+        respawned();
         exempt(20);
+    }
+
+    /** Istemci yeni bir oyuncu nesnesiyle baslar: kosma bilgisi sifirlanir ve yeniden bildirilir. */
+    public void respawned() {
+        sprinting = false;
+        sprintOff = clientTick;
     }
 
     /** Cikan oyuncunun izini baglantinin kendi sirasinda siler. */
@@ -600,6 +639,7 @@ public final class PlayerData {
     }
 
     public boolean flag(CheckType t, double weight, String detail) {
+        movement.flagged();
         return plugin.violations().flag(this, t, weight, detail);
     }
 

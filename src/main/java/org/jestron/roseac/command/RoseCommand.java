@@ -6,6 +6,7 @@ import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.entity.Player;
 import org.jestron.roseac.RoseAC;
 import org.jestron.roseac.check.CheckConfig;
@@ -14,8 +15,11 @@ import org.jestron.roseac.compat.ClientName;
 import org.jestron.roseac.compat.Compat;
 import org.jestron.roseac.compat.Sched;
 import org.jestron.roseac.config.Checks;
+import org.jestron.roseac.config.Guide;
 import org.jestron.roseac.config.Punishments;
 import org.jestron.roseac.data.PlayerData;
+import org.jestron.roseac.gui.HelpMenu;
+import org.jestron.roseac.gui.LevelMenu;
 import org.jestron.roseac.gui.MainMenu;
 import org.jestron.roseac.gui.ProfileMenu;
 import org.jestron.roseac.violation.Alerts;
@@ -33,9 +37,9 @@ import java.util.Locale;
 /** /roseac */
 public final class RoseCommand implements CommandExecutor, TabCompleter {
 
-    private static final List<String> SUBS = Arrays.asList("menu", "bildirim", "ayrinti", "profil", "gecmis", "git", "dondur", "muaf", "sifirla",
-            "kontrol", "durum", "yenile", "webhook", "bandalgasi", "yardim");
-    private static final List<String> WATCH = Arrays.asList("menu", "bildirim", "ayrinti", "profil", "gecmis", "git", "durum", "yardim");
+    private static final List<String> SUBS = Arrays.asList("help", "menu", "duzey", "bildirim", "ayrinti", "profil", "gecmis", "git", "dondur", "muaf",
+            "sifirla", "kontrol", "durum", "yenile", "webhook", "bandalgasi", "komutlar");
+    private static final List<String> WATCH = Arrays.asList("help", "menu", "duzey", "bildirim", "ayrinti", "profil", "gecmis", "git", "durum", "komutlar");
 
     private final RoseAC plugin;
 
@@ -49,6 +53,18 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
             case "gui":
             case "menü":
                 return "menu";
+            case "yardim":
+            case "yardım":
+            case "?":
+                return "help";
+            case "commands":
+                return "komutlar";
+            case "düzey":
+            case "level":
+            case "seviye":
+            case "mod":
+            case "preset":
+                return "duzey";
             case "alerts":
                 return "bildirim";
             case "verbose":
@@ -95,14 +111,27 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
             say(s, "komut.izin-yok");
             return true;
         }
-        String sub = a.length == 0 ? "yardim" : name(a[0]);
+        String sub = a.length == 0 ? "help" : name(a[0]);
         boolean needsAdmin = SUBS.contains(sub) && !WATCH.contains(sub);
         String need = needsAdmin ? "roseac.admin" : sub.equals("bildirim") || sub.equals("ayrinti") ? "roseac.bildirim" : "roseac.izle";
-        if (!sub.equals("yardim") && !s.hasPermission(need)) {
+        if (!SUBS.contains(sub)) {
+            sub = "komutlar";
+        }
+        if (!sub.equals("help") && !sub.equals("komutlar") && !s.hasPermission(need)) {
             say(s, "komut.izin-yok");
             return true;
         }
         switch (sub) {
+            case "help":
+                if (s instanceof Player) {
+                    HelpMenu.show(plugin, (Player) s, a.length > 1 ? a[1] : null);
+                } else {
+                    say(s, "komut.yardim", "surum", plugin.getDescription().getVersion());
+                }
+                break;
+            case "duzey":
+                level(s, a);
+                break;
             case "menu":
                 if (player(s)) {
                     MainMenu.show(plugin, (Player) s);
@@ -146,10 +175,13 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
                 check(s, a);
                 break;
             case "durum":
-                for (String l : plugin.messages().lines("menu.durum", "tps", String.format(Locale.ROOT, "%.1f", plugin.health().tps()),
+                for (String l : plugin.messages().lines("menu.durum", "duzey", LevelMenu.title(plugin, plugin.checks().level), "tps", String.format(Locale.ROOT, "%.1f", plugin.health().tps()),
                         "yuk", String.format(Locale.ROOT, "%.3f", plugin.health().load()), "oyuncu", plugin.all().size(),
                         "isaret", plugin.violations().total.get(), "ceza", plugin.punisher().total.get())) {
                     s.sendMessage(l);
+                }
+                if (PlayerData.measured() != null) {
+                    s.sendMessage(PlayerData.measured());
                 }
                 break;
             case "yenile":
@@ -170,6 +202,45 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
                 break;
         }
         return true;
+    }
+
+    private void level(CommandSender s, String[] a) {
+        if (a.length < 2) {
+            if (s instanceof Player) {
+                LevelMenu.show(plugin, (Player) s);
+                return;
+            }
+            for (Checks c : plugin.levels().values()) {
+                say(s, c.level.equals(plugin.checks().level) ? "duzey.satir-secili" : "duzey.satir", "duzey", c.level, "aciklama", c.about);
+            }
+            return;
+        }
+        if (!s.hasPermission("roseac.admin")) {
+            say(s, "komut.izin-yok");
+            return;
+        }
+        boolean reset = a[1].equalsIgnoreCase("sifirla") || a[1].equalsIgnoreCase("sıfırla") || a[1].equalsIgnoreCase("reset");
+        String n = Checks.name(reset ? a.length > 2 ? a[2] : plugin.checks().level : a[1]);
+        if (reset ? !Checks.BUILTIN.contains(n) : !plugin.levels().containsKey(n)) {
+            say(s, "duzey.yok", "duzey", reset && a.length > 2 ? a[2] : a[1], "duzeyler", String.join(", ", reset ? Checks.BUILTIN : plugin.levels().keySet()));
+            return;
+        }
+        try {
+            if (reset) {
+                plugin.resetLevel(n);
+                say(s, "duzey.sifirlandi", "duzey", LevelMenu.title(plugin, n));
+            } else {
+                plugin.level(n);
+                String text = plugin.messages().text("duzey.degisti", "duzey", LevelMenu.title(plugin, n), "oyuncu", s.getName());
+                plugin.alerts().staff(text);
+                if (s instanceof Player && !plugin.alerts().enabled((Player) s)) {
+                    s.sendMessage(text);
+                }
+            }
+        } catch (IOException | InvalidConfigurationException e) {
+            plugin.getLogger().warning("Düzey değiştirilemedi: " + e.getMessage());
+            say(s, "komut.hata");
+        }
     }
 
     private boolean player(CommandSender s) {
@@ -207,7 +278,7 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
         }
         s.sendMessage(d.name + " | VL " + Alerts.number(d.totalVl()) + " | ping " + d.ping() + " (" + Math.round(Math.max(0, d.transactionPing)) + ") | "
                 + ClientName.of(d.protocol) + " | " + d.brand);
-        for (CheckType t : CheckType.values()) {
+        for (CheckType t : CheckType.ALL) {
             if (d.flags[t.ordinal()] > 0) {
                 s.sendMessage(plugin.messages().text("menu.profil-ihlal", "kontrol", t.display(), "vl", Alerts.number(d.vl[t.ordinal()]), "adet", d.flags[t.ordinal()]));
             }
@@ -276,7 +347,9 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
         if (d == null) {
             return;
         }
-        d.frozenAt = d.player.getLocation();
+        // Havada dondurulan oyuncuyu sunucu "ucuyor" diye atmasin: son durdugu zemine alinir
+        Location at = d.player.getLocation();
+        d.frozenAt = !d.player.isOnGround() && d.safe != null && d.safe.getWorld() == at.getWorld() && d.safe.distanceSquared(at) < 400 ? d.safe.clone() : at;
         d.frozen = !d.frozen;
         say(s, d.frozen ? "komut.donduruldu" : "komut.cozuldu", "oyuncu", d.name);
         if (d.frozen) {
@@ -377,7 +450,7 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
             String sub = name(a[0]);
             if (sub.equals("kontrol")) {
                 if (a.length == 2) {
-                    for (CheckType t : CheckType.values()) {
+                    for (CheckType t : CheckType.ALL) {
                         out.add(t.key());
                     }
                 } else if (a.length == 3) {
@@ -391,6 +464,17 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
                     } else if (k.equals("ceza")) {
                         out.addAll(plugin.punishments().names());
                     }
+                }
+            } else if (sub.equals("duzey")) {
+                if (a.length == 2) {
+                    out.addAll(plugin.levels().keySet());
+                    out.add("sifirla");
+                } else if (a.length == 3 && a[1].equalsIgnoreCase("sifirla")) {
+                    out.addAll(Checks.BUILTIN);
+                }
+            } else if (sub.equals("help") && a.length == 2) {
+                for (Guide.Topic t : plugin.guide().topics) {
+                    out.add(t.id);
                 }
             } else if (a.length == 2 && Arrays.asList("profil", "gecmis", "git", "dondur", "muaf", "sifirla").contains(sub)) {
                 for (Player p : Bukkit.getOnlinePlayers()) {

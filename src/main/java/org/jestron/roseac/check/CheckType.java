@@ -4,7 +4,7 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/** Butun kontroller ve varsayilan ayarlari. Ayar dosyasindaki anahtar: Fly-A. */
+/** Butun kontroller. Sayilar temel degerlerdir; gecerli degerler duzeyler/*.yml icindedir. Ayar dosyasindaki anahtar: Fly-A. */
 public enum CheckType {
 
     // ad, tur, kategori, engelle, ceza, ceza-vl, bildirim-vl, dakikada azalma, aciklama
@@ -26,7 +26,7 @@ public enum CheckType {
     NOFALL_A("NoFall", "A", Category.HAREKET, true, "kick", 20, 2, 5, "Havadayken yerde olduğunu bildirme"),
     PHASE_A("Phase", "A", Category.HAREKET, true, "kick", 20, 2, 5, "Dolu bloğun içinden geçme"),
     TIMER_A("Timer", "A", Category.HAREKET, true, "kick", 25, 3, 6, "Oyunu hızlandırma"),
-    TIMER_B("Blink", "A", Category.HAREKET, true, "kick", 20, 2, 5, "Hareket paketlerini biriktirip toplu gonderme"),
+    TIMER_B("Blink", "A", Category.HAREKET, true, "kick", 20, 2, 5, "Hareket paketlerini biriktirip toplu gönderme"),
     VELOCITY_A("Velocity", "A", Category.HAREKET, false, "kick", 15, 2, 3, "Geri tepmeyi almama (AntiKnockback)"),
     ELYTRA_A("ElytraFly", "A", Category.HAREKET, true, "kick", 25, 2, 6, "Elytra ile imkânsız hareket"),
     VEHICLE_A("VehicleFly", "A", Category.HAREKET, true, "kick", 20, 2, 5, "Tekne veya binekle uçma"),
@@ -74,10 +74,12 @@ public enum CheckType {
     XRAY_A("XRay", "A", Category.SUPHE, false, "yok", 10, 1, 0.1, "Gömülü maden bulma oranı çok yüksek"),
     AUTOFISH_A("AutoFish", "A", Category.SUPHE, false, "yok", 8, 1, 0.3, "Oltayı insan dışı hızda çekme");
 
+    /** values() her cagrida kopya uretir; sik yollarda bu kullanilir. */
+    public static final CheckType[] ALL = values();
     private static final Map<String, CheckType> BY_KEY = new HashMap<>();
 
     static {
-        for (CheckType t : values()) {
+        for (CheckType t : ALL) {
             BY_KEY.put(t.key().toLowerCase(Locale.ROOT), t);
         }
     }
@@ -85,6 +87,8 @@ public enum CheckType {
     public final String title;
     public final String letter;
     public final Category category;
+    private final String key;
+    private final String display;
     public final boolean block;
     public final String punishment;
     public final double punishAt;
@@ -97,6 +101,8 @@ public enum CheckType {
         this.title = title;
         this.letter = letter;
         this.category = category;
+        this.key = title + "-" + letter;
+        this.display = title + " " + letter;
         this.block = block;
         this.punishment = punishment;
         this.punishAt = punishAt;
@@ -106,11 +112,11 @@ public enum CheckType {
     }
 
     public String key() {
-        return title + "-" + letter;
+        return key;
     }
 
     public String display() {
-        return title + " " + letter;
+        return display;
     }
 
     public static CheckType find(String key) {

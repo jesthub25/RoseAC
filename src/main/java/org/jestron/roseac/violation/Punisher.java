@@ -84,7 +84,10 @@ public final class Punisher {
             q.punishment = p;
             q.record = r;
             synchronized (wave) {
-                wave.put(id, q);
+                if (wave.putIfAbsent(id, q) != null) {
+                    // Zaten sirada: her yakalanista yeniden duyurulmaz
+                    return;
+                }
             }
             report(p, r);
             return;
@@ -111,18 +114,11 @@ public final class Punisher {
     private void execute(Punishment p, Violations.Record r) {
         String duration = Punishments.format(p.duration);
         if (!p.commands.isEmpty() || p.kind == Kind.KOMUT) {
-            Sched.later(plugin, () -> {
-                for (String c : p.commands) {
-                    Bukkit.dispatchCommand(Bukkit.getConsoleSender(), c.replaceFirst("^/", "")
-                            .replace("{oyuncu}", r.player).replace("{uuid}", r.uuid).replace("{kontrol}", r.check).replace("{vl}", Alerts.number(r.vl))
-                            .replace("{sebep}", p.reason).replace("{sure}", duration).replace("{ping}", String.valueOf(r.ping)));
-                }
-            }, 1);
+            Sched.later(plugin, () -> dispatch(p, r), 1);
         } else {
             String text;
             if (p.kind == Kind.BAN) {
-                Date until = p.duration > 0 ? new Date(System.currentTimeMillis() + p.duration) : null;
-                Bukkit.getBanList(BanList.Type.NAME).addBan(r.player, p.reason, until, "RoseAC");
+                ban(p, r);
                 text = plugin.messages().text("ban.mesaj", "sebep", p.reason, "sure", duration, "kontrol", r.check, "oyuncu", r.player);
             } else {
                 text = plugin.messages().text("kick.mesaj", "sebep", p.reason, "kontrol", r.check, "oyuncu", r.player);
@@ -143,6 +139,39 @@ public final class Punisher {
             return;
         }
         flushWave();
+    }
+
+    /** Sunucu kapanirken bekleyen banlar uygulanir; zamanlayici artik calismadigi icin dogrudan. */
+    public void close() {
+        List<Queued> list;
+        synchronized (wave) {
+            list = new ArrayList<>(wave.values());
+            wave.clear();
+        }
+        for (Queued q : list) {
+            try {
+                if (q.punishment.commands.isEmpty()) {
+                    ban(q.punishment, q.record);
+                } else {
+                    dispatch(q.punishment, q.record);
+                }
+            } catch (RuntimeException e) {
+                plugin.getLogger().warning("Bekleyen ban uygulanamadı: " + q.record.player + " (" + e.getMessage() + ")");
+            }
+        }
+    }
+
+    private static void ban(Punishment p, Violations.Record r) {
+        Date until = p.duration > 0 ? new Date(System.currentTimeMillis() + p.duration) : null;
+        Bukkit.getBanList(BanList.Type.NAME).addBan(r.player, p.reason, until, "RoseAC");
+    }
+
+    private static void dispatch(Punishment p, Violations.Record r) {
+        for (String c : p.commands) {
+            Bukkit.dispatchCommand(Bukkit.getConsoleSender(), c.replaceFirst("^/", "")
+                    .replace("{oyuncu}", r.player).replace("{uuid}", r.uuid).replace("{kontrol}", r.check).replace("{vl}", Alerts.number(r.vl))
+                    .replace("{sebep}", p.reason).replace("{sure}", Punishments.format(p.duration)).replace("{ping}", String.valueOf(r.ping)));
+        }
     }
 
     /** Bekleyen banlari hemen uygular. */

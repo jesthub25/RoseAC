@@ -304,7 +304,7 @@ public final class Building {
                 count++;
             }
         }
-        int limit = d.plugin.settings().maxPlaces;
+        int limit = d.plugin.checks().maxPlaces;
         if (d.player.getGameMode() != GameMode.CREATIVE && count > limit) {
             placeBuffer++;
             if (placeBuffer >= d.config(CheckType.FASTPLACE_A).pick(12, 6, 3)) {
@@ -383,9 +383,21 @@ public final class Building {
         look(p.bx, p.by, p.bz, true);
     }
 
+    void worldChanged() {
+        digging = false;
+        digKnown = false;
+        looks.clear();
+    }
+
     /** Kazma sirasinda hiz artabilir (etki, yere inme); en yuksek hiz esas alinir. */
     void serverTick() {
         if (digging && digKnown && digSpeed >= 0 && digSpeed < 1) {
+            if (Math.abs(digX - d.move.x) > 12 || Math.abs(digZ - d.move.z) > 12 || !d.view.loaded(digX, digZ)) {
+                // Kazarken isinlandi: uzaktaki parca yuklenmemeli
+                digging = false;
+                digKnown = false;
+                return;
+            }
             Block b = d.player.getWorld().getBlockAt(digX, digY, digZ);
             digSpeed = Math.max(digSpeed, Compat.breakSpeed(b, d.player));
         }

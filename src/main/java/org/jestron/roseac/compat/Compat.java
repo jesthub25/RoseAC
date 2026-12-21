@@ -23,6 +23,7 @@ public final class Compat {
     public static final Attribute GRAVITY = attribute("GRAVITY", "GENERIC_GRAVITY");
     public static final Attribute STEP = attribute("STEP_HEIGHT", "GENERIC_STEP_HEIGHT");
     public static final Attribute SNEAK = attribute("SNEAKING_SPEED", "PLAYER_SNEAKING_SPEED");
+    public static final Attribute SCALE = attribute("SCALE", "GENERIC_SCALE");
     public static final Attribute WATER = attribute("WATER_MOVEMENT_EFFICIENCY", "GENERIC_WATER_MOVEMENT_EFFICIENCY");
     public static final Attribute ENTITY_RANGE = attribute("ENTITY_INTERACTION_RANGE", "PLAYER_ENTITY_INTERACTION_RANGE");
     public static final Attribute BLOCK_RANGE = attribute("BLOCK_INTERACTION_RANGE", "PLAYER_BLOCK_INTERACTION_RANGE");
@@ -111,6 +112,9 @@ public final class Compat {
         if (t == null) {
             return 0;
         }
+        if (!p.hasPotionEffect(t)) {
+            return 0;
+        }
         PotionEffect e = p.getPotionEffect(t);
         return e == null ? 0 : e.getAmplifier() + 1;
     }
@@ -172,6 +176,9 @@ public final class Compat {
         }
         p.teleport(to);
     }
+
+    /** Parlayan esya icin zararsiz bir buyu; adi 1.20.5'te degisti. */
+    public static final Enchantment GLOW = enchant("unbreaking");
 
     public static void sound(Player p, String key, float volume, float pitch) {
         if (key == null || key.isEmpty()) {

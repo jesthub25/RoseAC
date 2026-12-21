@@ -8,91 +8,195 @@ import org.jestron.roseac.check.CheckType;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.function.Function;
 
-/** kontroller.yml: her kontrolun durumu, seviyesi ve cezasi. */
+/** Bir koruma duzeyi: duzeyler/basit.yml, orta.yml, zor.yml ya da sunucu sahibinin ekledigi baska bir dosya. */
 public final class Checks {
 
-    private final File file;
-    private final CheckConfig[] configs = new CheckConfig[CheckType.values().length];
+    public static final String FOLDER = "duzeyler";
+    public static final List<String> BUILTIN = Arrays.asList("basit", "orta", "zor");
+    private static final String FALLBACK = "orta";
 
-    private Checks(File file) {
+    public final String level;
+    public final String about;
+    /** Bir saniyede izin verilen en fazla vurus ve blok koyma. */
+    public final int maxCps;
+    public final int maxPlaces;
+    public final long alertInterval;
+    private final File file;
+    private final CheckConfig[] configs = new CheckConfig[CheckType.ALL.length];
+
+    private Checks(String level, File file, YamlConfiguration y) {
+        this.level = level;
         this.file = file;
+        about = y.getString("genel.aciklama", "");
+        maxCps = Math.max(5, y.getInt("genel.en-yuksek-cps", 22));
+        maxPlaces = Math.max(5, y.getInt("genel.saniyede-blok", 22));
+        alertInterval = Math.max(0, y.getLong("genel.bildirim-aralik-ms", 1500));
+        for (CheckType t : CheckType.ALL) {
+            CheckConfig k = new CheckConfig();
+            String p = t.key() + ".";
+            k.enabled = y.getBoolean(p + "aktif", true);
+            k.block = y.getBoolean(p + "engelle", t.block);
+            k.level = CheckConfig.levelOf(y.getString(p + "seviye", "orta"));
+            k.punishment = String.valueOf(y.getString(p + "ceza", t.punishment)).toLowerCase(Locale.ROOT);
+            k.punishAt = Math.max(1, y.getDouble(p + "ceza-vl", t.punishAt));
+            k.alertAt = y.getDouble(p + "bildirim-vl", t.alertAt);
+            k.decay = Math.max(0, y.getDouble(p + "dakikada-azalma", t.decay));
+            configs[t.ordinal()] = k;
+        }
     }
 
-    public static Checks load(File folder) throws IOException, InvalidConfigurationException {
-        Checks c = new Checks(new File(folder, "kontroller.yml"));
-        List<String> lines;
-        if (c.file.exists()) {
-            lines = Files.readAllLines(c.file.toPath(), StandardCharsets.UTF_8);
-        } else {
-            Files.createDirectories(folder.toPath());
-            lines = new ArrayList<>(header());
+    /** Dosya adinda kullanilabilecek duzey adi. */
+    public static String name(String s) {
+        String n = s.trim().toLowerCase(Locale.ROOT).replace('\u0131', 'i');
+        return n.matches("[a-z0-9_-]{1,24}") ? n : "";
+    }
+
+    /** Hazir uc duzeyi (yoksa cikararak) ve klasordeki diger dosyalari okur. */
+    public static Map<String, Checks> loadAll(File folder, Function<String, InputStream> jar) throws IOException, InvalidConfigurationException {
+        File dir = new File(folder, FOLDER);
+        Files.createDirectories(dir.toPath());
+        List<String> names = new ArrayList<>(BUILTIN);
+        String[] found = dir.list();
+        if (found != null) {
+            Arrays.sort(found);
+            for (String f : found) {
+                String n = f.endsWith(".yml") ? name(f.substring(0, f.length() - 4)) : "";
+                if (!n.isEmpty() && f.equals(n + ".yml") && !names.contains(n)) {
+                    names.add(n);
+                }
+            }
         }
+        Map<String, Checks> out = new LinkedHashMap<>();
+        for (String n : names) {
+            out.put(n, load(folder, jar, n));
+        }
+        return out;
+    }
+
+    public static Checks load(File folder, Function<String, InputStream> jar, String level) throws IOException, InvalidConfigurationException {
+        File file = new File(folder, FOLDER + "/" + level + ".yml");
+        String source = FOLDER + "/" + (BUILTIN.contains(level) ? level : FALLBACK) + ".yml";
+        if (!file.exists()) {
+            Files.createDirectories(file.getParentFile().toPath());
+            try (InputStream in = open(jar, source)) {
+                Files.copy(in, file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+            }
+        }
+        YamlConfiguration factory;
+        try (InputStream in = open(jar, source)) {
+            factory = YamlConfiguration.loadConfiguration(new InputStreamReader(in, StandardCharsets.UTF_8));
+        }
+        List<String> lines = Files.readAllLines(file.toPath(), StandardCharsets.UTF_8);
         YamlConfiguration y = new YamlConfiguration();
-        y.loadFromString(String.join("\n", lines));
-        boolean changed = false;
+        try {
+            y.loadFromString(String.join("\n", lines));
+        } catch (InvalidConfigurationException e) {
+            throw new InvalidConfigurationException(FOLDER + "/" + file.getName() + ": " + e.getMessage(), e);
+        }
+        // Guncellemeyle gelen yeni kontroller dosyanin sonuna eklenir; var olan satirlara dokunulmaz.
         Category last = null;
-        for (CheckType t : CheckType.values()) {
+        boolean changed = false;
+        for (CheckType t : CheckType.ALL) {
             if (!y.isConfigurationSection(t.key())) {
                 if (t.category != last) {
                     lines.add("");
                     lines.add("# ===== " + t.category.title + " =====");
                     last = t.category;
                 }
-                lines.addAll(section(t));
+                lines.addAll(section(t, factory));
                 changed = true;
             }
         }
         if (changed) {
-            Files.write(c.file.toPath(), lines, StandardCharsets.UTF_8);
+            Files.write(file.toPath(), lines, StandardCharsets.UTF_8);
             y.loadFromString(String.join("\n", lines));
         }
-        for (CheckType t : CheckType.values()) {
-            CheckConfig k = new CheckConfig();
-            String p = t.key() + ".";
-            k.enabled = y.getBoolean(p + "aktif", true);
-            k.block = y.getBoolean(p + "engelle", t.block);
-            k.level = CheckConfig.levelOf(y.getString(p + "seviye", "orta"));
-            k.punishment = y.getString(p + "ceza", t.punishment).toLowerCase(Locale.ROOT);
-            k.punishAt = Math.max(1, y.getDouble(p + "ceza-vl", t.punishAt));
-            k.alertAt = y.getDouble(p + "bildirim-vl", t.alertAt);
-            k.decay = Math.max(0, y.getDouble(p + "dakikada-azalma", t.decay));
-            c.configs[t.ordinal()] = k;
+        y.setDefaults(factory);
+        return new Checks(level, file, y);
+    }
+
+    private static InputStream open(Function<String, InputStream> jar, String name) throws IOException {
+        InputStream in = jar.apply(name);
+        if (in == null) {
+            throw new IOException(name + " jar icinde yok");
         }
-        return c;
+        return in;
     }
 
-    private static List<String> header() {
-        return Arrays.asList(
-                "# RoseAC kontrolleri. Değişiklikten sonra: /roseac yenile  (menüden değiştirmek için: /roseac menu)",
-                "#",
-                "# aktif:            kontrol çalışsın mı",
-                "# engelle:          hile anında engellensin mi (geri çekme, vuruş veya blok iptali)",
-                "# seviye:           dusuk, orta, yuksek. Yükseldikçe daha çabuk yakalar, düşük en toleranslı olanıdır",
-                "# ceza:             yok, ya da cezalar.yml içindeki bir ad (kick, gecici-ban, ban ...)",
-                "# ceza-vl:          bu ihlal seviyesine (VL) ulaşınca ceza uygulanır",
-                "# bildirim-vl:      yetkililere bu seviyeden sonra bildirilir",
-                "# dakikada-azalma:  VL her dakika bu kadar düşer");
+    /** Hazir duzeyi fabrika ayarina dondurur; eski hali .yedek olarak kalir. */
+    public static void reset(File folder, Function<String, InputStream> jar, String level) throws IOException {
+        File file = new File(folder, FOLDER + "/" + level + ".yml");
+        if (file.exists()) {
+            Files.copy(file.toPath(), new File(folder, FOLDER + "/" + level + ".yml.yedek").toPath(), StandardCopyOption.REPLACE_EXISTING);
+        }
+        try (InputStream in = open(jar, FOLDER + "/" + level + ".yml")) {
+            Files.copy(in, file.toPath(), StandardCopyOption.REPLACE_EXISTING);
+        }
     }
 
-    private static List<String> section(CheckType t) {
+    /**
+     * 1.0.0'dan gecis: tek kontroller.yml, sahibi degistirdiyse duzeyler/ozel.yml olur, degistirmediyse yedege ayrilir.
+     *
+     * @return kullanilmasi gereken duzey; gecis yoksa ya da dosya degistirilmemisse null
+     */
+    public static String migrate(File folder, YamlConfiguration config) throws IOException, InvalidConfigurationException {
+        File old = new File(folder, "kontroller.yml");
+        if (!old.exists()) {
+            return null;
+        }
+        List<String> lines = Files.readAllLines(old.toPath(), StandardCharsets.UTF_8);
+        YamlConfiguration y = new YamlConfiguration();
+        y.loadFromString(String.join("\n", lines));
+        boolean touched = false;
+        for (CheckType t : CheckType.ALL) {
+            String p = t.key() + ".";
+            touched |= !y.getBoolean(p + "aktif", true) || y.getBoolean(p + "engelle", t.block) != t.block
+                    || !y.getString(p + "seviye", "orta").equals("orta") || !y.getString(p + "ceza", t.punishment).equals(t.punishment)
+                    || y.getDouble(p + "ceza-vl", t.punishAt) != t.punishAt || y.getDouble(p + "bildirim-vl", t.alertAt) != t.alertAt
+                    || y.getDouble(p + "dakikada-azalma", t.decay) != t.decay;
+        }
+        int cps = config.getInt("en-yuksek-cps", 22), places = config.getInt("saniyede-blok", 22);
+        touched |= cps != 22 || places != 22;
+        if (!touched) {
+            Files.move(old.toPath(), new File(folder, "kontroller.yml.yedek").toPath(), StandardCopyOption.REPLACE_EXISTING);
+            return null;
+        }
+        List<String> out = new ArrayList<>(Arrays.asList("genel:", "  aciklama: \"Senin eski ayarların\"", "  en-yuksek-cps: " + cps,
+                "  saniyede-blok: " + places, "  bildirim-aralik-ms: " + config.getLong("bildirim.aralik-ms", 1500), ""));
+        out.addAll(lines);
+        File target = new File(folder, FOLDER + "/ozel.yml");
+        Files.createDirectories(target.getParentFile().toPath());
+        Files.write(target.toPath(), out, StandardCharsets.UTF_8);
+        Files.move(old.toPath(), new File(folder, "kontroller.yml.yedek").toPath(), StandardCopyOption.REPLACE_EXISTING);
+        return "ozel";
+    }
+
+    private static List<String> section(CheckType t, YamlConfiguration f) {
+        String p = t.key() + ".";
         return Arrays.asList(
                 "",
                 "# " + t.description,
                 t.key() + ":",
                 "  aktif: true",
-                "  engelle: " + t.block,
-                "  seviye: orta",
-                "  ceza: " + t.punishment,
-                "  ceza-vl: " + number(t.punishAt),
-                "  bildirim-vl: " + number(t.alertAt),
-                "  dakikada-azalma: " + number(t.decay));
+                "  engelle: " + f.getBoolean(p + "engelle", t.block),
+                "  seviye: " + f.getString(p + "seviye", "orta"),
+                "  ceza: " + f.getString(p + "ceza", t.punishment),
+                "  ceza-vl: " + number(f.getDouble(p + "ceza-vl", t.punishAt)),
+                "  bildirim-vl: " + number(f.getDouble(p + "bildirim-vl", t.alertAt)),
+                "  dakikada-azalma: " + number(f.getDouble(p + "dakikada-azalma", t.decay)));
     }
 
     public static String number(double v) {
@@ -101,6 +205,23 @@ public final class Checks {
 
     public CheckConfig get(CheckType t) {
         return configs[t.ordinal()];
+    }
+
+    public int active() {
+        int n = 0;
+        for (CheckConfig c : configs) {
+            n += c.enabled ? 1 : 0;
+        }
+        return n;
+    }
+
+    /** Ceza veren acik kontrollerin sayisi. */
+    public int punishing() {
+        int n = 0;
+        for (CheckConfig c : configs) {
+            n += c.enabled && !c.punishment.equals("yok") ? 1 : 0;
+        }
+        return n;
     }
 
     /** Tek bir ayari dosyada degistirir (yorumlar korunur). Bellekteki deger cagiran tarafindan guncellenir. */

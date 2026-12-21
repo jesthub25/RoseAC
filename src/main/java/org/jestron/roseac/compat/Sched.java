@@ -65,13 +65,25 @@ public final class Sched {
 
     /** Oyuncunun bulundugu is parcaciginda her tik calisir. */
     public static Task playerTimer(Plugin plugin, Player p, Runnable r) {
+        return playerTimer(plugin, p, r, 1);
+    }
+
+    private static Task playerTimer(Plugin plugin, Player p, Runnable r, long period) {
         try {
             Object s = Player.class.getMethod("getScheduler").invoke(p);
             Method m = Class.forName(PKG + "EntityScheduler").getMethod("runAtFixedRate", Plugin.class, Consumer.class, Runnable.class, long.class, long.class);
-            return wrapFolia(m.invoke(s, plugin, (Consumer<Object>) t -> r.run(), null, 1L, 1L));
+            return wrapFolia(m.invoke(s, plugin, (Consumer<Object>) t -> r.run(), null, 1L, period));
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** Oyuncunun is parcaciginda verilen aralikla calisir; iptal edilene kadar surer. */
+    public static Task repeat(Plugin plugin, Player p, Runnable r, long period) {
+        if (!FOLIA) {
+            return wrap(Bukkit.getScheduler().runTaskTimer(plugin, r, 1, period));
+        }
+        return playerTimer(plugin, p, r, period);
     }
 
     /** Oyuncuya dokunan isi dogru is parcaciginda calistirir. */
