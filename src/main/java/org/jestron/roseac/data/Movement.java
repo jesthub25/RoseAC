@@ -16,6 +16,7 @@ import org.jestron.roseac.physics.MovementEngine;
 import org.jestron.roseac.world.BlockInfo;
 import org.jestron.roseac.world.Traits;
 
+import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Iterator;
@@ -27,7 +28,7 @@ public final class Movement {
 
     private static final long TICK = 50_000_000L;
     /** -Droseac.iz=OyuncuAdi: o oyuncunun her hareketini konsola yazar (gelistirme). */
-    private static final String TRACE = System.getProperty("roseac.iz", "");
+    private static final List<String> TRACE = Arrays.asList(System.getProperty("roseac.iz", "").split(","));
 
     private final PlayerData d;
     private final MovementEngine engine = new MovementEngine();
@@ -270,7 +271,7 @@ public final class Movement {
         speedBefore = d.move.speed();
         MoveResult r = engine.move(d.move, in, d.view, nx, ny, nz, knocks);
         last = r;
-        if (d.name.equals(TRACE)) {
+        if (TRACE.contains(d.name)) {
             trace(p, r);
         }
         lastPosition = p.hasPos;

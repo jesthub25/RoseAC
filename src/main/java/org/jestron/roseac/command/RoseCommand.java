@@ -185,7 +185,10 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
             say(s, "komut.kullanim", "kullanim", usage);
             return null;
         }
-        Player p = Bukkit.getPlayer(a[1]);
+        Player p = Bukkit.getPlayerExact(a[1]);
+        if (p == null) {
+            p = Bukkit.getPlayer(a[1]);
+        }
         PlayerData d = p == null ? null : plugin.data(p);
         if (d == null) {
             say(s, "komut.oyuncu-yok", "oyuncu", a[1]);
@@ -249,11 +252,23 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
         if (!player(s)) {
             return;
         }
-        PlayerData d = target(s, a, "/roseac git <oyuncu>");
-        if (d != null) {
-            Location l = d.player.getLocation();
-            Compat.teleport((Player) s, l);
+        if (a.length < 2) {
+            say(s, "komut.kullanim", "kullanim", "/roseac git <oyuncu>");
+            return;
         }
+        Player p = Bukkit.getPlayerExact(a[1]);
+        Location last = p == null ? plugin.alerts().lastPlace(a[1]) : null;
+        if (p == null && last == null) {
+            p = Bukkit.getPlayer(a[1]);
+        }
+        Location to = p != null ? p.getLocation() : last;
+        if (to == null || to.getWorld() == null) {
+            say(s, "komut.oyuncu-yok", "oyuncu", a[1]);
+            return;
+        }
+        Compat.teleport((Player) s, to);
+        say(s, p != null ? "komut.gidildi" : "komut.son-konum", "oyuncu", p != null ? p.getName() : a[1], "dunya", to.getWorld().getName(),
+                "x", to.getBlockX(), "y", to.getBlockY(), "z", to.getBlockZ(), "ping", p != null && plugin.data(p) != null ? plugin.data(p).ping() : 0);
     }
 
     private void freeze(CommandSender s, String[] a) {

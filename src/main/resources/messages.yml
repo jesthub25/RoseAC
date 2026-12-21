@@ -4,21 +4,32 @@ onek: "&#ff5c8a&lRoseAC &8»&7 "
 bildirim:
   mesaj: "{onek}&f{oyuncu} &7şüpheli: &#ff8fab{kontrol} &8[&c{vl}&8/&7{sinir}&8]&7{tekrar} &8| &7{ping}ms"
   tekrar: " &8x{adet}"
+  # Bildirimin üstüne gelince görünen bilgiler (işaret anındaki değerler). Tıklayınca oyuncunun o anki yerine ışınlanılır.
   ustune-gelince:
-    - "&#ff5c8a&l{kontrol} &8- &7{aciklama}"
+    - "&#ff5c8a&l{oyuncu}"
+    - "&7Ping: &f{ping} ms &8| &7Can: &f{can} &8| &7Mod: &f{mod}"
+    - "&7Dünya: &f{dunya}"
+    - "&7Konum: &fX {tam-x} &8| &fY {tam-y} &8| &fZ {tam-z}"
+    - "&7Sürüm: &f{surum} &8(&7{marka}&8)"
     - ""
+    - "&#ff8fab{kontrol} &8- &7{aciklama}"
     - "&7Ayrıntı: &f{detay}"
-    - "&7İhlal: &c{vl} &8/ &7{sinir} &8(&7ceza: {ceza}&8)"
-    - "&7Ping: &f{ping} ms &8| &7TPS: &f{tps} &8| &7Sürüm: &f{surum}"
-    - "&7Konum: &f{dunya} {x} {y} {z}"
+    - "&7İhlal: &c{vl}&8/&7{sinir} &8| &7Ceza: &f{ceza} &8| &7Toplam işaret: &f{toplam}"
+    - "&7TPS: &f{tps} &8| &7Saat: &f{saat}"
     - ""
-    - "&eTıkla: oyuncuya ışınlan"
+    - "&eTıkla: &f{oyuncu} &eyanına ışınlan"
   konsol: "{oyuncu} -> {kontrol} VL {vl}/{sinir}{tekrar} | {detay} | ping={ping} tps={tps}"
   ceza: "{onek}&f{oyuncu} &7cezalandırıldı: &c{ceza} &8(&#ff8fab{kontrol}&8, VL {vl})"
   acildi: "{onek}&aBildirimler açıldı."
   kapandi: "{onek}&cBildirimler kapandı."
   ayrinti-acildi: "{onek}&aAyrıntılı mod açıldı: her işaret anında gösterilir."
   ayrinti-kapandi: "{onek}&cAyrıntılı mod kapandı."
+
+oyun-modu:
+  survival: "Hayatta kalma"
+  creative: "Yaratıcı"
+  adventure: "Macera"
+  spectator: "İzleyici"
 
 kick:
   mesaj:
@@ -42,6 +53,8 @@ ban:
 komut:
   izin-yok: "{onek}&cBunun için iznin yok."
   oyuncu-yok: "{onek}&c{oyuncu} çevrimiçi değil."
+  gidildi: "{onek}&f{oyuncu} &ayanına ışınlandın. &8(&7{dunya} {x} {y} {z}&8, &7{ping}ms&8)"
+  son-konum: "{onek}&f{oyuncu} &eçevrimiçi değil, son işaretlendiği yere ışınlandın. &8(&7{dunya} {x} {y} {z}&8)"
   yalniz-oyuncu: "{onek}&cBu komut yalnızca oyun içinden kullanılır."
   kontrol-yok: "{onek}&cBöyle bir kontrol yok: {kontrol}"
   kullanim: "{onek}&cKullanım: {kullanim}"

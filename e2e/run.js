@@ -58,7 +58,7 @@ class Server {
   async start () {
     const args = ['-Xmx2G', '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dterminal.jline=false', '-Dterminal.ansi=false']
     if (process.env.TR_LOCALE === 'true') args.push('-Duser.language=tr', '-Duser.country=TR')
-    args.push('-Droseac.iz=Bot')
+    args.push('-Droseac.iz=Bot,Uzak')
     args.push('-jar', 'server.jar', 'nogui')
     this.proc = spawn('java', args, { cwd: dir })
     let rest = ''
@@ -257,7 +257,7 @@ async function main () {
       b.clearControlStates()
       await sleep(400)
       const f = await server.flags(who)
-      if (!ok(Object.keys(f).length === 0, `yasal: ${name}` + (Object.keys(f).length ? ' -> ' + JSON.stringify(f) : ''))) console.log(server.details(who, from) + ('\n' + server.lines.slice(from).filter(l => / iz /.test(l)).filter((l, i, a) => a.slice(Math.max(0, i - 6), i + 4).some(k => !/yatay=0.000. dikey=0.000/.test(k))).slice(0, 60).join('\n')))
+      if (!ok(Object.keys(f).length === 0, `yasal: ${name}` + (Object.keys(f).length ? ' -> ' + JSON.stringify(f) : ''))) console.log(server.details(who, from) + server.details('Uzak', from) + ('\n' + server.lines.slice(from).filter(l => / iz /.test(l)).filter((l, i, a) => a.slice(Math.max(0, i - 6), i + 4).some(k => !/yatay=0.000. dikey=0.000/.test(k))).slice(0, 60).join('\n')))
     }
     let current = bot
     let seed = 12345
@@ -731,13 +731,19 @@ async function main () {
       await sleep(400)
     })
 
+    const cardOk = (json, name) => {
+      const missing = [/hover_?event/i, /click_?event/i, /Ping: /, /Can: /, /Dünya: /, /X -?\d+\.\d/, /Y -?\d+\.\d/, /Z -?\d+\.\d/, /yanına ışınlan/].filter(r => !r.test(json))
+      ok(missing.length === 0, name + (missing.length ? ' eksik: ' + missing.join(' ') + '\n' + json.slice(0, 1500) : ''))
+    }
     console.log('== Yetkili araclari')
     {
       await tp(bot, 0.5, F, 0.5)
       run('op Bot')
       await sleep(500)
       const chat = []
+      const raw = []
       bot.on('messagestr', m => chat.push(m))
+      bot.on('message', m => raw.push(m))
       const menu = async (c, title) => {
         const opened = once(bot, 'windowOpen')
         bot.chat(c)
@@ -799,12 +805,27 @@ async function main () {
       await ticks(bot, 40, i => { if (i > 5) { bot.entity.position.y = y + 1.5 + (i % 2) * 0.01; bot.entity.velocity.y = 0; bot.entity.onGround = false } })
       await sleep(500)
       ok(chat.some(m => /Bot şüpheli: Fly A/.test(m)), 'oyun ici bildirim geldi')
+      const alert = raw.filter(m => /şüpheli/.test(m.toString())).map(m => JSON.stringify(m.json)).pop() || ''
+      cardOk(alert, 'bildirimin ustune gelince oyuncu bilgileri gorunuyor')
+      await tp(target, 60.5, F, 60.5)
+      const link = (alert.match(/"(\/roseac git [^"]+)"/) || [])[1]
+      ok(link === '/roseac git Bot', 'bildirime tiklayinca calisan komut: ' + link)
+      bot.chat('/roseac git Hedef')
+      await sleep(1500)
+      ok(bot.entity.position.distanceTo(target.entity.position) < 1.5, 'tiklayinca oyuncunun yanina gidiliyor')
+      ok(chat.some(m => /Hedef yanına ışınlandın/.test(m)), 'isinlanma mesaji geldi')
       bot.chat('/roseac ayrinti')
       run('deop Bot')
     }
 
     console.log('== Ceza, kayit ve Discord')
     {
+      await tp(target, 60.5, F, 60.5)
+      const seen = []
+      target.on('message', m => seen.push(m))
+      run('op Hedef')
+      await sleep(500)
+      target.chat('/roseac bildirim')
       await tp(bot, 0.5, F, 0.5)
       run('roseac kontrol Fly-A ceza kick')
       run('roseac kontrol Fly-A ceza-vl 6')
@@ -817,7 +838,13 @@ async function main () {
       await until('atilma', () => bot.wasKicked || Date.now() > end, 26000)
       bot.removeListener('physicsTick', h)
       ok(!!bot.wasKicked && /RoseAC/.test(bot.wasKicked), 'hileci atildi: ' + String(bot.wasKicked).slice(0, 90))
-      await sleep(4500)
+      await sleep(1000)
+      cardOk(seen.filter(m => /cezalandırıldı/.test(m.toString())).map(m => JSON.stringify(m.json)).pop() || '', 'ceza bildiriminin ustune gelince bilgiler gorunuyor')
+      target.chat('/roseac git Bot')
+      await sleep(3500)
+      ok(target.entity.position.distanceTo(new Vec3(0.5, F, 0.5)) < 8 && seen.some(m => /son işaretlendiği yere/.test(m.toString())), 'cikmis oyuncunun son yerine gidiliyor')
+      target.chat('/roseac bildirim')
+      run('deop Hedef')
       ok(hooks.some(([u, b]) => u === '/uyari' && /Bot \| Fly A/.test(b)), `Discord uyari kanalina dustu (${hooks.filter(x => x[0] === '/uyari').length} istek)`)
       ok(hooks.some(([u, b]) => u === '/ceza' && /Bot \| kick/.test(b) && /@here/.test(b)), 'atilma Discord ceza kanalina dustu')
       ok(hooks.every(([, b]) => { try { return Array.isArray(JSON.parse(b).embeds) } catch (x) { return false } }), 'Discord govdeleri gecerli JSON')
@@ -844,7 +871,7 @@ async function main () {
     server.flags = n => realLegit(n === 'Bot' ? 'Uzak' : n)
     const realSend = server.send.bind(server)
     server.send = c => realSend(c.replace(/^roseac sifirla Bot$/, 'roseac sifirla Uzak'))
-    await legitSuite(far, 'gecikmeli: ')
+    for (let i = 0; i < (only ? 8 : 1); i++) await legitSuite(far, 'gecikmeli: ')
 
     const status = await server.ask('roseac durum', /yükü: ([\d.]+) ms/).catch(() => null)
     console.log('== Eklenti yuku: ' + (status ? status[1] + ' ms/tik' : '?'))

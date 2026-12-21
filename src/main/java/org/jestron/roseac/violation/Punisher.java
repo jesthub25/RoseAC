@@ -101,7 +101,7 @@ public final class Punisher {
         total.incrementAndGet();
         plugin.log().punishment(r, name, reason);
         String text = plugin.messages().text("bildirim.ceza", "oyuncu", r.player, "ceza", name, "kontrol", r.check, "vl", Alerts.number(r.vl));
-        plugin.alerts().broadcast(text);
+        plugin.alerts().broadcast(text, r);
         plugin.getLogger().info(org.bukkit.ChatColor.stripColor(text) + " | " + r.detail);
         if (plugin.settings().discordPunishments) {
             plugin.discord().punishment(r, name, reason);

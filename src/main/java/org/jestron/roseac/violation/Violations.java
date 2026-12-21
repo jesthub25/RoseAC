@@ -1,6 +1,8 @@
 package org.jestron.roseac.violation;
 
 import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.jestron.roseac.RoseAC;
 import org.jestron.roseac.api.RoseFlagEvent;
@@ -72,6 +74,13 @@ public final class Violations {
         public final int x;
         public final int y;
         public final int z;
+        /** Isaret anindaki kesin konum. */
+        public final Location place;
+        public final double health;
+        public final GameMode mode;
+        public final String brand;
+        /** Oyuncunun bu oturumdaki butun isaretleri. */
+        public final int flags;
 
         Record(PlayerData d, CheckType t, double vl, CheckConfig c, String detail, double tps) {
             this.player = d.name;
@@ -90,6 +99,15 @@ public final class Violations {
             this.x = l.getBlockX();
             this.y = l.getBlockY();
             this.z = l.getBlockZ();
+            this.place = l.clone();
+            this.health = d.player.getHealth();
+            this.mode = d.player.getGameMode();
+            this.brand = d.brand == null ? "?" : ChatColor.stripColor(d.brand);
+            int n = 0;
+            for (int f : d.flags) {
+                n += f;
+            }
+            this.flags = n;
         }
     }
 }

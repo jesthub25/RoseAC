@@ -40,11 +40,11 @@ Aynı anda ikinci bir anticheat çalıştırma; ikisi de geri çekerse oyuncular
 | Komut | Açıklama |
 |---|---|
 | `/roseac menu` | Yönetim menüsü: kontroller, seviyeler, cezalar, oyuncular |
-| `/roseac bildirim` | Bildirimleri aç/kapat |
+| `/roseac bildirim` | Bildirimleri aç/kapat. Bildirimin üstüne gelince oyuncunun adı, pingi, canı, dünyası ve koordinatı görünür; tıklayınca yanına ışınlanırsın |
 | `/roseac ayrinti` | Her işareti anında göster |
 | `/roseac profil <oyuncu>` | Oyuncunun ihlalleri, pingi, sürümü, CPS değeri |
 | `/roseac gecmis <oyuncu> [sayfa]` | Kayıtlı ihlaller |
-| `/roseac git <oyuncu>` | Işınlan |
+| `/roseac git <oyuncu>` | Oyuncunun yanına ışınlan (çıkmışsa son işaretlendiği yere) |
 | `/roseac dondur <oyuncu>` | Kontrol için dondur / çöz |
 | `/roseac muaf <oyuncu> <10m\|1h\|kapat>` | Geçici muafiyet |
 | `/roseac sifirla <oyuncu>` | İhlalleri sıfırla |
