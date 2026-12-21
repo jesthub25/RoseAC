@@ -32,6 +32,7 @@ import java.util.Collection;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
 
 /** Eklentinin giris noktasi: ayarlar, oyuncu verileri ve ana dongu. */
@@ -184,7 +185,11 @@ public final class RoseAC extends JavaPlugin {
             PlayerData d = new PlayerData(this, p, net);
             players.put(p.getUniqueId(), d);
             if (Sched.FOLIA) {
-                d.task = Sched.playerTimer(this, p, () -> run(d));
+                d.task = Sched.playerTimer(this, p, () -> {
+                    long start = System.nanoTime();
+                    run(d);
+                    work.addAndGet(System.nanoTime() - start);
+                });
             }
         } catch (ReflectiveOperationException | RuntimeException e) {
             // NPC gibi gercek baglantisi olmayan oyuncular
@@ -208,12 +213,16 @@ public final class RoseAC extends JavaPlugin {
         }
     }
 
+    /** Folia: bolgelerin bu tikte harcadigi toplam sure. */
+    private final AtomicLong work = new AtomicLong();
+
     private void tick() {
         health.tick();
         if (++ticks % 1200 == 0) {
             punisher.tickWave();
         }
         if (Sched.FOLIA) {
+            health.spent(work.getAndSet(0));
             return;
         }
         long start = System.nanoTime();

@@ -124,10 +124,12 @@ function laggyProxy (port, target, ping, jitter) {
     const b = net.connect(target, '127.0.0.1')
     for (const [from, to] of [[a, b], [b, a]]) {
       let last = 0
+      const queue = [] // zamanlayicilar yer degistirse de veri sirasi bozulmaz
       from.on('data', data => {
         const at = Math.max(last, Date.now() + ping / 2 + Math.random() * jitter)
         last = at
-        setTimeout(() => { if (!to.destroyed) to.write(data) }, at - Date.now())
+        queue.push(data)
+        setTimeout(() => { const next = queue.shift(); if (!to.destroyed) to.write(next) }, at - Date.now())
       })
       from.on('error', () => {})
       from.on('close', () => to.destroy())
