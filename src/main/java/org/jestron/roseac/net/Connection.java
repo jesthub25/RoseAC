@@ -290,6 +290,7 @@ public final class Connection extends ChannelDuplexHandler {
                 }
                 return false;
             case O_POSITION:
+            case O_LOOK:
             case O_BLOCK:
             case O_BLOCKS:
                 push(p);

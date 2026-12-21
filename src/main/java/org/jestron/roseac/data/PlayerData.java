@@ -249,6 +249,10 @@ public final class PlayerData {
                 break;
             case O_POSITION:
                 movement.onTeleport(p);
+                combat.turned();
+                break;
+            case O_LOOK:
+                combat.turned();
                 break;
             case ACK:
                 transactionPing = transactionPing < 0 ? p.latency : transactionPing * 0.9 + p.latency * 0.1;

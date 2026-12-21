@@ -60,6 +60,8 @@ public final class Combat {
     private double lockBuffer;
     private double snapYaw;
     private int snapTick = -100;
+    private int turnedUntil = -1;
+    private int turnedTick = -100;
 
     // Tiklama
     private final int[] intervals = new int[100];
@@ -378,6 +380,12 @@ public final class Combat {
 
     // ------------------------------------------------------------------ bakis
 
+    /** Sunucu oyuncunun bakisini degistirdi: yaw 360 derece sarilabilir. */
+    void turned() {
+        turnedUntil = d.serverTick + 20 + d.ping() / 50;
+        turnedTick = d.clientTick;
+    }
+
     private void look(float yaw, float pitch) {
         if (d.bypassed()) {
             return;
@@ -389,7 +397,7 @@ public final class Combat {
         float dy = yaw - d.move.yaw, dp = pitch - d.move.pitch;
         float ay = Math.abs(dy), ap = Math.abs(dp);
         boolean fighting = recentAttack(40);
-        if (d.isExempt() || d.inVehicle) {
+        if (d.isExempt() || d.inVehicle || d.serverTick <= turnedUntil || d.clientTick - turnedTick < 15) {
             lastDeltaYaw = 0;
             lastDeltaPitch = 0;
             return;

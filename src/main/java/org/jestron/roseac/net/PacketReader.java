@@ -56,6 +56,7 @@ public final class PacketReader {
         put(PacketReader::velocity, "PacketPlayOutEntityVelocity", "ClientboundSetEntityMotionPacket");
         put(PacketReader::explosion, "PacketPlayOutExplosion", "ClientboundExplodePacket");
         put(PacketReader::position, "PacketPlayOutPosition", "ClientboundPlayerPositionPacket");
+        put(p -> new Pkt(Type.O_LOOK), "ClientboundPlayerRotationPacket", "PacketPlayOutLookAt", "ClientboundPlayerLookAtPacket");
         put(PacketReader::entityMove, "PacketPlayOutEntity", "ClientboundMoveEntityPacket");
         put(PacketReader::entityPos, "PacketPlayOutEntityTeleport", "ClientboundTeleportEntityPacket", "ClientboundEntityPositionSyncPacket",
                 "PacketPlayOutNamedEntitySpawn", "ClientboundAddPlayerPacket", "PacketPlayOutSpawnEntity", "ClientboundAddEntityPacket");

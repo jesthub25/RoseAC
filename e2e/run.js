@@ -58,7 +58,7 @@ class Server {
   async start () {
     const args = ['-Xmx2G', '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dterminal.jline=false', '-Dterminal.ansi=false']
     if (process.env.TR_LOCALE === 'true') args.push('-Duser.language=tr', '-Duser.country=TR')
-    if (only) args.push('-Droseac.iz=Bot')
+    args.push('-Droseac.iz=Bot')
     args.push('-jar', 'server.jar', 'nogui')
     this.proc = spawn('java', args, { cwd: dir })
     let rest = ''
@@ -257,7 +257,7 @@ async function main () {
       b.clearControlStates()
       await sleep(400)
       const f = await server.flags(who)
-      if (!ok(Object.keys(f).length === 0, `yasal: ${name}` + (Object.keys(f).length ? ' -> ' + JSON.stringify(f) : ''))) console.log(server.details(who, from) + (only ? '\n' + server.lines.slice(from).filter(l => / iz /.test(l)).filter((l, i, a) => a.slice(Math.max(0, i - 6), i + 4).some(k => !/yatay=0.000. dikey=0.000/.test(k))).slice(0, 60).join('\n') : ''))
+      if (!ok(Object.keys(f).length === 0, `yasal: ${name}` + (Object.keys(f).length ? ' -> ' + JSON.stringify(f) : ''))) console.log(server.details(who, from) + ('\n' + server.lines.slice(from).filter(l => / iz /.test(l)).filter((l, i, a) => a.slice(Math.max(0, i - 6), i + 4).some(k => !/yatay=0.000. dikey=0.000/.test(k))).slice(0, 60).join('\n')))
     }
     let current = bot
     let seed = 12345
@@ -450,7 +450,7 @@ async function main () {
       const at = bot.entity.position
       await sleep(400)
       const f = await server.flags('Bot')
-      if (!ok(expected.some(k => f[k]), `hile: ${name} -> ${JSON.stringify(f)}${error}`)) console.log('      beklenen: ' + expected.join(' / ') + `, bot: ${at.x.toFixed(2)} ${(at.y - F).toFixed(2)} ${at.z.toFixed(2)}\n` + server.details('Bot', from) + '\n' + server.lines.slice(from).slice(only ? -90 : -14).map(l => '      | ' + l).join('\n'))
+      if (!ok(expected.some(k => f[k]), `hile: ${name} -> ${JSON.stringify(f)}${error}`)) console.log('      beklenen: ' + expected.join(' / ') + `, bot: ${at.x.toFixed(2)} ${(at.y - F).toFixed(2)} ${at.z.toFixed(2)}\n` + server.details('Bot', from) + '\n' + server.lines.slice(from).filter(l => only || !/ iz /.test(l)).slice(only ? -90 : -14).map(l => '      | ' + l).join('\n'))
       run('roseac sifirla Bot')
       run('effect give Bot minecraft:instant_health 1 3')
     }
@@ -864,7 +864,7 @@ async function main () {
   } catch (error) {
     console.log('\n' + (error.stack || error))
     if (failures.length) console.log('Onceki hatalar:\n - ' + failures.join('\n - '))
-    console.log('\n--- Sunucu konsolu (son 60 satir) ---\n' + server.lines.slice(-60).join('\n'))
+    console.log('\n--- Sunucu konsolu (son 60 satir) ---\n' + server.lines.filter(l => !/ iz /.test(l)).slice(-60).join('\n'))
     if (server.proc) server.proc.kill('SIGKILL')
     process.exit(1)
   }
