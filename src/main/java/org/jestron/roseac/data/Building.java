@@ -1,6 +1,7 @@
 package org.jestron.roseac.data;
 
 import org.bukkit.GameMode;
+import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.jestron.roseac.check.CheckConfig;
 import org.jestron.roseac.check.CheckType;
@@ -30,6 +31,10 @@ public final class Building {
     private final List<Look> looks = new ArrayList<>(4);
     private Float extraYaw;
     private Float extraPitch;
+
+    /** BlockPlaceEvent sirasinda blok dunyaya coktan yazilmistir; yerinde ne oldugu burada tutulur. */
+    private Block placing;
+    private Material replaced;
 
     private int denyPlaceUntil = -1;
     private int denyBreakUntil = -1;
@@ -88,6 +93,9 @@ public final class Building {
             return;
         }
         BlockInfo clicked = d.view.at(p.bx, p.by, p.bz);
+        if (placing != null && placing.getX() == p.bx && placing.getY() == p.by && placing.getZ() == p.bz) {
+            clicked = new BlockInfo(new Traits(replaced.name()), BlockInfo.EMPTY, replaced == Material.WATER || replaced == Material.LAVA ? 1 : 0, false);
+        }
         boolean known = !d.isUncertain(p.bx, p.by, p.bz);
         // Istemci bloku sunucudan once koyar; sonuc kesinlesene kadar iki ihtimal de gecerlidir.
         d.changed(p.bx + dx, p.by + dy, p.bz + dz, until, 6);
@@ -107,7 +115,7 @@ public final class Building {
             denyPlace(1);
             return;
         }
-        if (known && !clicked.solid() && (clicked == BlockInfo.AIR || clicked.fluid > 0 && clicked.traits.is(Traits.WATER | Traits.LAVA)
+        if (known && !clicked.solid() && (clicked.traits.name.endsWith("air") || clicked.fluid > 0 && clicked.traits.is(Traits.WATER | Traits.LAVA)
                 && !clicked.traits.name.contains("kelp") && !clicked.traits.name.contains("seagrass"))) {
             airBuffer++;
             CheckConfig c = d.config(CheckType.AIRPLACE_A);
@@ -273,6 +281,11 @@ public final class Building {
             }
         }
         return false;
+    }
+
+    public void placing(Block block, Material before) {
+        placing = block;
+        replaced = before;
     }
 
     /** BlockPlaceEvent icinde: yerlestirme iptal edilmeli mi. */

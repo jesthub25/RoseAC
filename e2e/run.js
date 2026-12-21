@@ -167,6 +167,10 @@ async function main () {
     bots.push(bot)
     bot.on('error', e => console.log(`    ${username} hatasi: ${e.message}`))
     bot.on('kicked', r => { bot.wasKicked = typeof r === 'string' ? r : JSON.stringify(r) })
+    if (atLeast(21, 9)) {
+      // mineflayer 4.39 yeni hiz paketini de 8000'e boluyor; botun geri tepmeyi gercekten almasi icin duzeltilir
+      bot._client.on('entity_velocity', p => { const x = bot.entities[p.entityId]; if (x) x.velocity.set(p.velocity.x, p.velocity.y, p.velocity.z) })
+    }
     await Promise.race([once(bot, 'spawn'), sleep(60000).then(() => { throw new Error(username + ' baglanamadi') })])
     return bot
   }
@@ -175,7 +179,7 @@ async function main () {
     console.log(`== ${software} ${version}: sunucu aciliyor`)
     await server.start()
     ok(server.lines.some(l => /RoseAC etkin: \d+ kontrol/.test(l)), 'eklenti acildi')
-    for (const rule of atLeast(21, 11) ? ['minecraft:advance_time', 'minecraft:advance_weather'] : ['doDaylightCycle', 'doWeatherCycle']) server.send(`gamerule ${rule} false`)
+    for (const rule of atLeast(21, 11) ? ['minecraft:advance_time', 'minecraft:advance_weather', 'minecraft:spawn_monsters', 'minecraft:spawn_mobs'] : ['doMobSpawning', 'doDaylightCycle', 'doWeatherCycle']) server.send(`gamerule ${rule} false`)
 
     const bot = await connect('Bot', 25565)
     const target = await connect('Hedef', 25565)
@@ -422,9 +426,10 @@ async function main () {
       let error = ''
       try { await fn() } catch (e) { error = ' (' + e.message + ')' }
       bot.clearControlStates()
+      const at = bot.entity.position
       await sleep(400)
       const f = await server.flags('Bot')
-      if (!ok(expected.some(k => f[k]), `hile: ${name} -> ${JSON.stringify(f)}${error}`)) console.log('      beklenen: ' + expected.join(' / ') + '\n' + server.details('Bot', from))
+      if (!ok(expected.some(k => f[k]), `hile: ${name} -> ${JSON.stringify(f)}${error}`)) console.log('      beklenen: ' + expected.join(' / ') + `, bot: ${at.x.toFixed(2)} ${(at.y - F).toFixed(2)} ${at.z.toFixed(2)}\n` + server.details('Bot', from))
       run('roseac sifirla Bot')
       run('effect give Bot minecraft:instant_health 1 3')
     }
@@ -462,6 +467,7 @@ async function main () {
     })
     await cheat('adim (step)', ['Step A', 'HighJump A', 'Fly A'], async () => {
       let steps = 0
+      console.log('      duvar: ' + bot.blockAt(new Vec3(-20, F, 13)).name)
       for (let r = 0; r < 3; r++) {
         await tp(bot, -21.5, F, 13.5, -90)
         face(bot, -90)
@@ -551,7 +557,7 @@ async function main () {
       await lookAt(bot, t.position.offset(0, 1.2, 0))
       const h = target.health
       for (let i = 0; i < 6; i++) { bot.attack(t); await sleep(650) }
-      ok(target.health >= h, 'uzaktan vuruslar hasar vermedi')
+      ok(target.health >= h, `uzaktan vuruslar hasar vermedi (${h} -> ${target.health})`)
     })
     await cheat('az uzaktan vurma (reach 3.4)', ['Reach A'], async () => {
       const t = await near(3.75)
@@ -572,7 +578,7 @@ async function main () {
       const t = await near(2)
       run(`summon armor_stand 1.5 ${F} 21.5`)
       await sleep(900)
-      const stand = Object.values(bot.entities).find(x => x.name === 'armor_stand')
+      const stand = Object.values(bot.entities).find(x => x !== bot.entity && !x.username && x.position.distanceTo(bot.entity.position) < 3)
       await lookAt(bot, t.position.offset(0, 1, 0))
       for (let i = 0; i < 8; i++) { bot.attack(t); bot.attack(stand); await sleep(500) }
       run('kill @e[type=armor_stand]')
@@ -654,7 +660,7 @@ async function main () {
       run('clear Bot')
       run(`fill 2 ${F} -3 2 ${F} 4 oak_log`)
       await sleep(700)
-      for (let i = 0; i < 6; i++) { await lookAt(bot, new Vec3(2.5, F + 0.9, i - 2.5)); dig(0, 2, F, i - 3); await sleep(150); dig(2, 2, F, i - 3); await sleep(1900) }
+      for (let i = 0; i < 6; i++) { await lookAt(bot, new Vec3(2.5, F + 0.9, i - 2.5)); dig(0, 2, F, i - 3); await sleep(2250); dig(2, 2, F, i - 3); await sleep(500) }
       run(`fill 2 ${F} -3 2 ${F} 4 air`)
     })
     await cheat('ayni anda cok blok kirma', ['Nuker A', 'Nuker B'], async () => {

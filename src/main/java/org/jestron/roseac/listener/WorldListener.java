@@ -28,9 +28,11 @@ public final class WorldListener implements Listener {
             return;
         }
         Block a = e.getBlockAgainst(), b = e.getBlockPlaced();
+        d.building.placing(b, e.getBlockReplacedState().getType());
         if (!d.drainUntil(Pkt.Type.PLACE, a.getX(), a.getY(), a.getZ())) {
             d.drainUntil(Pkt.Type.PLACE, b.getX(), b.getY(), b.getZ());
         }
+        d.building.placing(null, null);
         if (d.frozen || d.building.placeDenied(b.getX(), b.getY(), b.getZ())) {
             e.setCancelled(true);
         }
