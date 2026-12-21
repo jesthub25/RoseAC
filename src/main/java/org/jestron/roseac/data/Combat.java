@@ -163,7 +163,8 @@ public final class Combat {
         if (target == null || target.isInsideVehicle() || target.isSleeping()) {
             return;
         }
-        Box feet = t.possible(d.acked, d.clientTick, d.coarse || p.time - lastMoveTime > 65_000_000L);
+        t.advance(d.acked, d.clientTick, p.time);
+        Box feet = t.possible(d.acked, d.clientTick, p.time);
         if (feet == null) {
             return;
         }

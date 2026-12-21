@@ -246,7 +246,7 @@ public final class Movement {
         double nx = p.hasPos ? p.x : d.move.x, ny = p.hasPos ? p.y : d.move.y, nz = p.hasPos ? p.z : d.move.z;
         boolean gap = p.time - lastMove > 75_000_000L;
         for (Tracked t : d.tracked.values()) {
-            t.advance(d.acked, d.clientTick, d.coarse && gap);
+            t.advance(d.acked, d.clientTick, p.time);
         }
         d.combat.beforeMove(p);
         d.building.beforeMove(p);

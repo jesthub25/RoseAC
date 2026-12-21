@@ -393,10 +393,23 @@ public final class PacketReader {
         for (Field o : Fields.of(p).objects) {
             Object v = o.get(p);
             if (v instanceof Set) {
-                k.flag = !((Set<?>) v).isEmpty();
+                k.flag = relative((Set<?>) v);
             }
         }
         return k;
+    }
+
+    /** Konum mutlak mi goreli mi; bakis ve hiz bayraklari (DELTA_X, Y_ROT ...) onemsizdir. */
+    private static boolean relative(Set<?> flags) {
+        if (flags != null) {
+            for (Object f : flags) {
+                String n = f instanceof Enum ? ((Enum<?>) f).name() : "";
+                if (n.equals("X") || n.equals("Y") || n.equals("Z")) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private static Pkt entityMove(Object p) throws ReflectiveOperationException {
@@ -420,8 +433,7 @@ public final class PacketReader {
         k.hasPos = readPosition(k, p);
         for (Field o : Fields.of(p).objects) {
             if (Set.class.isAssignableFrom(o.getType())) {
-                Object v = o.get(p);
-                k.flag = v != null && !((Set<?>) v).isEmpty();
+                k.flag = relative((Set<?>) o.get(p));
             }
         }
         return k.hasPos ? k : null;

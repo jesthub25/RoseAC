@@ -15,6 +15,8 @@ const atLeast = (m, p = 0) => minor > m || (minor === m && patch >= p)
 const dir = path.resolve('sunucu')
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
 const failures = []
+// SADECE='duvar|reach' gibi: yalnizca adi uyan testler calisir
+const only = process.env.SADECE ? new RegExp(process.env.SADECE) : null
 
 async function until (what, check, timeout = 10000) {
   const end = Date.now() + timeout
@@ -169,7 +171,7 @@ async function main () {
     bot.on('kicked', r => { bot.wasKicked = typeof r === 'string' ? r : JSON.stringify(r) })
     if (atLeast(21, 9)) {
       // mineflayer 4.39 yeni hiz paketini de 8000'e boluyor; botun geri tepmeyi gercekten almasi icin duzeltilir
-      bot._client.on('entity_velocity', p => { const x = bot.entities[p.entityId]; if (x) x.velocity.set(p.velocity.x, p.velocity.y, p.velocity.z) })
+      bot._client.on('entity_velocity', p => { const x = bot.entities[p.entityId]; if (x) process.nextTick(() => x.velocity.set(p.velocity.x, p.velocity.y, p.velocity.z)) })
     }
     await Promise.race([once(bot, 'spawn'), sleep(60000).then(() => { throw new Error(username + ' baglanamadi') })])
     return bot
@@ -225,11 +227,23 @@ async function main () {
     for (const n of ['Bot', 'Hedef']) run(`effect give ${n} minecraft:saturation 99999 0`)
     await tp(target, -28.5, F, 28.5)
     await tp(bot, 0.5, F, 0.5)
+    for (const [x, y, z, name, fix] of [
+      [-20, F, 13, 'stone', `fill -20 ${F} 10 -20 ${F} 16 stone`], [-12, F, 13, 'oak_stairs', `fill -12 ${F} 10 -12 ${F} 16 oak_stairs[facing=west]`],
+      [-14, F - 1, -14, 'ice', `fill -20 ${F - 1} -20 -8 ${F - 1} -8 ice`], [-3, F - 1, -14, 'soul_sand', `fill -6 ${F - 1} -20 0 ${F - 1} -8 soul_sand`],
+      [5, F - 1, -14, 'slime_block', `fill 2 ${F - 1} -20 8 ${F - 1} -8 slime_block`], [18, F - 1, -14, 'water', `fill 12 ${F - 4} -20 24 ${F - 1} -8 water`],
+      [30, F + 3, -9, 'ladder', `fill 30 ${F} -9 30 ${F + 8} -9 ladder[facing=south]`], [38, F + 2, -12, 'stone', `fill 36 ${F} -12 40 ${F + 4} -12 stone`],
+      [32, F, 7, 'cobweb', `fill 30 ${F} 5 34 ${F} 9 cobweb`], [0, F - 1, 0, 'stone', `fill -14 ${F - 1} -7 14 ${F - 1} 9 stone`]
+    ]) {
+      const there = () => { const b = bot.blockAt(new Vec3(x, y, z)); return b && b.name === name }
+      for (let i = 0; i < 6 && !there(); i++) { run(fix); await sleep(900) }
+      if (!there()) ok(false, `alan kurulamadi: ${name} yerine ${(bot.blockAt(new Vec3(x, y, z)) || {}).name}`)
+    }
     run('roseac sifirla Bot')
     await sleep(500)
 
     // ------------------------------------------------------------------ yasal oyun
     const legit = async (name, fn, who = 'Bot') => {
+      if (only && !only.test(name)) return
       const from = server.lines.length
       run('roseac sifirla ' + who)
       await sleep(150)
@@ -412,6 +426,7 @@ async function main () {
 
     console.log('== Yasal oyun: hic isaret olmamali')
     await legitSuite(bot, '')
+    if (only) { console.log('== Yalnizca secili testler: ' + process.env.SADECE) }
 
     // ------------------------------------------------------------------ hileler
     console.log('== Hileler: hepsi yakalanmali')
@@ -419,6 +434,7 @@ async function main () {
     const resist = n => run(`attribute Hedef minecraft:${atLeast(21, 2) ? '' : 'generic.'}knockback_resistance base set ${n}`)
     resist(1)
     const cheat = async (name, expected, fn) => {
+      if (only && !only.test(name)) return
       const from = server.lines.length
       if (bot.wasKicked) throw new Error('bot beklenmedik sekilde atildi: ' + bot.wasKicked)
       run('roseac sifirla Bot')
@@ -429,7 +445,7 @@ async function main () {
       const at = bot.entity.position
       await sleep(400)
       const f = await server.flags('Bot')
-      if (!ok(expected.some(k => f[k]), `hile: ${name} -> ${JSON.stringify(f)}${error}`)) console.log('      beklenen: ' + expected.join(' / ') + `, bot: ${at.x.toFixed(2)} ${(at.y - F).toFixed(2)} ${at.z.toFixed(2)}\n` + server.details('Bot', from))
+      if (!ok(expected.some(k => f[k]), `hile: ${name} -> ${JSON.stringify(f)}${error}`)) console.log('      beklenen: ' + expected.join(' / ') + `, bot: ${at.x.toFixed(2)} ${(at.y - F).toFixed(2)} ${at.z.toFixed(2)}\n` + server.details('Bot', from) + '\n' + server.lines.slice(from).slice(-14).map(l => '      | ' + l).join('\n'))
       run('roseac sifirla Bot')
       run('effect give Bot minecraft:instant_health 1 3')
     }
@@ -480,7 +496,9 @@ async function main () {
       await tp(bot, 38.5, F, -9.5, 180)
       face(bot, 180)
       bot.setControlState('forward', true)
-      await ticks(bot, 50, i => { if (i > 12) { e().position.y += 0.2 - e().velocity.y; e().velocity.y = 0.2 } })
+      const trace = []
+      await ticks(bot, 50, i => { if (i > 12) { e().position.y += 0.2 - e().velocity.y; e().velocity.y = 0.2 } trace.push((e().position.y - F).toFixed(2)) })
+      if (only) console.log('      iz: ' + trace.join(' '))
     })
     await cheat('havada yon degistirme (strafe)', ['Strafe A', 'Speed A'], async () => {
       await tp(bot, 0.5, F, 0.5)
@@ -673,11 +691,112 @@ async function main () {
       }
       run(`fill 2 ${F} -3 3 ${F} 4 air`)
     })
+    await cheat('paket biriktirme (blink)', ['Blink A', 'Fly A'], async () => {
+      const real = bot._client.write.bind(bot._client)
+      for (let r = 0; r < 4; r++) {
+        await tp(bot, 0.5 + r, F, 0.5)
+        const held = []
+        bot.setControlState('jump', true)
+        await sleep(150)
+        bot.setControlState('jump', false)
+        bot._client.write = (n, d) => { if (['position', 'position_look', 'look', 'flying'].includes(n)) held.push([n, { ...d }]); else real(n, d) }
+        await sleep(700)
+        bot._client.write = real
+        for (const [n, d] of held) real(n, d)
+        await sleep(500)
+      }
+    })
+    await cheat('sandigi makine hiziyla bosaltma', ['ChestStealer A'], async () => {
+      await tp(bot, 0.5, F, 4.5)
+      run('clear Bot')
+      run(`setblock 2 ${F} 4 chest`)
+      await sleep(300)
+      for (let i = 0; i < 27; i++) run(atLeast(17) ? `item replace block 2 ${F} 4 container.${i} with minecraft:stick 1` : `replaceitem block 2 ${F} 4 container.${i} minecraft:stick 1`)
+      await sleep(900)
+      const chest = await bot.openContainer(bot.blockAt(new Vec3(2, F, 4)))
+      let next = Date.now()
+      for (let i = 0; i < 27; i++) { bot.clickWindow(i, 0, 1).catch(() => {}); next += 50; while (Date.now() < next) await sleep(1) }
+      await sleep(500)
+      chest.close()
+      run(`setblock 2 ${F} 4 air`)
+    })
     await cheat('imkansiz paketler', ['BadPackets A', 'BadPackets B'], async () => {
       bot._client.write('held_item_slot', { slotId: 12 })
       bot._client.write('look', { yaw: 10, pitch: 130, onGround: true, flags: { onGround: true, hasHorizontalCollision: undefined } })
       await sleep(400)
     })
+
+    console.log('== Yetkili araclari')
+    {
+      await tp(bot, 0.5, F, 0.5)
+      run('op Bot')
+      await sleep(500)
+      const chat = []
+      bot.on('messagestr', m => chat.push(m))
+      const menu = async (c, title) => {
+        const opened = once(bot, 'windowOpen')
+        bot.chat(c)
+        const [w] = await Promise.race([opened, sleep(8000).then(() => { throw new Error('acilmadi: ' + c) })])
+        await sleep(500)
+        ok(JSON.stringify(w.title).includes(title), `menu acildi: ${title}`)
+        return w
+      }
+      const click = async (slot, button = 0, mode = 0) => { await Promise.race([bot.clickWindow(slot, button, mode).catch(() => {}), sleep(1000)]); await sleep(700) }
+      const file = path.join(dir, 'plugins', 'RoseAC', 'kontroller.yml')
+      const section = k => fs.readFileSync(file, 'utf8').split('\n' + k + ':')[1].split('\n').slice(1, 6).join(' ')
+      try {
+        await menu('/roseac menu', 'RoseAC')
+        await click(10)
+        ok(bot.currentWindow && JSON.stringify(bot.currentWindow.title).includes('Hareket'), 'kategori menusu')
+        await click(0)
+        ok(/aktif: false/.test(section('Fly-A')), 'sol tik kapatti')
+        await click(0)
+        ok(/aktif: true/.test(section('Fly-A')), 'sol tik yeniden acti')
+        await click(0, 1)
+        ok(/seviye: yuksek/.test(section('Fly-A')), 'sag tik seviyeyi degistirdi')
+        await click(0, 1)
+        await click(0, 1)
+        ok(/seviye: orta/.test(section('Fly-A')), 'seviye orta degerine dondu')
+        await click(0, 0, 1)
+        ok(/ceza: kick/.test(section('Fly-A')), 'shift + sol ceza turunu degistirdi')
+        const before = bot.inventory.items().length
+        await click(3, 0, 6)
+        ok(bot.inventory.items().length === before, 'menuden esya alinamiyor')
+        await click(49)
+        await click(16)
+        ok(bot.currentWindow && JSON.stringify(bot.currentWindow.title).includes('Oyuncular'), 'oyuncu menusu')
+        bot.closeWindow(bot.currentWindow)
+        await menu('/roseac profil Hedef', 'Hedef')
+        bot.closeWindow(bot.currentWindow)
+      } catch (x) { ok(false, 'menuler: ' + x.message) }
+      bot.chat('/roseac ayrinti')
+      await sleep(400)
+      run('roseac dondur Hedef')
+      await sleep(400)
+      const p = target.entity.position.clone()
+      target.setControlState('forward', true)
+      await sleep(1500)
+      target.setControlState('forward', false)
+      await sleep(400)
+      ok(target.entity.position.distanceTo(p) < 0.8, 'dondurulan oyuncu yuruyemiyor')
+      run('roseac dondur Hedef')
+      run('roseac kontrol Fly-A ceza yok')
+      await server.ask('roseac webhook', /Deneme mesajı gönderildi/).then(() => ok(true, '/roseac webhook'), x => ok(false, x.message))
+      run('roseac muaf Bot 1m')
+      run('roseac sifirla Bot')
+      await sleep(400)
+      const y = bot.entity.position.y
+      await ticks(bot, 30, i => { if (i > 2) { bot.entity.position.y = y + 1.5 + (i % 2) * 0.01; bot.entity.velocity.y = 0; bot.entity.onGround = false } })
+      ok(Object.keys(await server.flags('Bot')).length === 0, 'muaf oyuncu isaretlenmedi')
+      run('roseac muaf Bot kapat')
+      await sleep(1500)
+      run('roseac kontrol Fly-A ceza yok')
+      await ticks(bot, 40, i => { if (i > 5) { bot.entity.position.y = y + 1.5 + (i % 2) * 0.01; bot.entity.velocity.y = 0; bot.entity.onGround = false } })
+      await sleep(500)
+      ok(chat.some(m => /Bot şüpheli: Fly A/.test(m)), 'oyun ici bildirim geldi')
+      bot.chat('/roseac ayrinti')
+      run('deop Bot')
+    }
 
     console.log('== Ceza, kayit ve Discord')
     {

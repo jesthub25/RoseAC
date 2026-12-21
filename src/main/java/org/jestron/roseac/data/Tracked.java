@@ -20,6 +20,8 @@ public final class Tracked {
     private double ty;
     private double tz;
     private int appliedTick;
+    private int appliedAck;
+    private long appliedTime;
     /** x, y, z, ilk olasi islem */
     private final ArrayDeque<double[]> pending = new ArrayDeque<>();
 
@@ -54,15 +56,22 @@ public final class Tracked {
         pending.add(new double[]{baseX, baseY, baseZ, sent});
     }
 
-    /** Istemcinin kesin aldigi konumlari uygular. */
-    public void advance(int acked, int clientTick, boolean skipped) {
+    /**
+     * Istemcinin kesin aldigi konumlari uygular.
+     *
+     * @param clientTick gorulen hareket paketi sayisi
+     * @param time       islenen paketin varis ani
+     */
+    public void advance(int acked, int clientTick, long time) {
         while (!pending.isEmpty() && pending.peek()[3] + 1 <= acked) {
             double[] p = pending.poll();
-            start = applied ? hull(clientTick, skipped) : point(p[0], p[1], p[2]);
+            start = applied ? hull(acked, clientTick, time) : point(p[0], p[1], p[2]);
             tx = p[0];
             ty = p[1];
             tz = p[2];
             appliedTick = clientTick;
+            appliedAck = acked;
+            appliedTime = time;
             applied = true;
         }
     }
@@ -76,20 +85,27 @@ public final class Tracked {
                 start.x2 + (tx - start.x2) * t, start.y2 + (ty - start.y2) * t, start.z2 + (tz - start.z2) * t);
     }
 
-    private Box hull(int clientTick, boolean skipped) {
-        int n = clientTick - appliedTick;
-        int low = Math.min(3, Math.max(0, n - 1));
-        int high = skipped ? 3 : Math.min(3, n + 1);
+    /**
+     * Istemci duruyorken tik basina paket gondermez; gecen tik sayisi bu durumda onaylardan ve sureden kestirilir.
+     * Alt sinir temkinli (en az), ust sinir en cok gecmis olabilecek tiktir.
+     */
+    private Box hull(int acked, int clientTick, long time) {
+        int moves = clientTick - appliedTick;
+        double elapsed = (time - appliedTime) / 5.0E7;
+        int low = Math.max(moves - 1, (int) Math.min(acked - appliedAck, elapsed) - 2);
+        int high = Math.max(moves + 1, (int) Math.ceil(elapsed) + 1);
+        low = Math.min(3, Math.max(0, low));
+        high = Math.min(3, Math.max(low, high));
         Box b = lerp(low / 3.0);
         return high > low ? b.union(lerp(high / 3.0)) : b;
     }
 
     /** @return hedefin ayak noktasinin olabilecegi kutu; bilinmiyorsa null */
-    public Box possible(int acked, int clientTick, boolean skipped) {
+    public Box possible(int acked, int clientTick, long time) {
         if (!applied) {
             return null;
         }
-        Box b = hull(clientTick, skipped);
+        Box b = hull(acked, clientTick, time);
         for (double[] p : pending) {
             if (p[3] > acked) {
                 break;

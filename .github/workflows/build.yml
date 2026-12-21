@@ -9,6 +9,9 @@ on:
       surumler:
         description: 'Boşlukla ayrılmış sürümler, "hepsi" ya da "hizli"'
         default: 'hepsi'
+      sadece:
+        description: 'Yalnızca adı bu desene uyan testler (boş = hepsi)'
+        default: ''
   workflow_call:
     inputs:
       surumler:
@@ -82,6 +85,7 @@ jobs:
         working-directory: e2e
         env:
           TR_LOCALE: ${{ matrix.tr && 'true' || 'false' }}
+          SADECE: ${{ inputs.sadece }}
         run: |
           npm install --no-audit --no-fund --loglevel=error
           node run.js "${{ matrix.mc }}" "${{ matrix.yazilim }}" ../jar/RoseAC-*.jar
