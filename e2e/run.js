@@ -430,7 +430,7 @@ async function main () {
     }
 
     console.log('== Yasal oyun: hic isaret olmamali')
-    await legitSuite(bot, '')
+    for (let i = 0; i < (only ? 6 : 1); i++) await legitSuite(bot, '')
     if (only) { console.log('== Yalnizca secili testler: ' + process.env.SADECE) }
 
     // ------------------------------------------------------------------ hileler
