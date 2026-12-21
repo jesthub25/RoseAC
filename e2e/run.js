@@ -163,7 +163,7 @@ async function main () {
   ].join('\n') + '\n')
   fs.writeFileSync(path.join(dir, 'eula.txt'), 'eula=true\n')
   fs.writeFileSync(path.join(dir, 'server.properties'), [
-    'online-mode=false', 'server-port=25565', 'level-type=flat', 'spawn-protection=0', 'view-distance=5',
+    'online-mode=false', 'max-players=60', 'server-port=25565', 'level-type=flat', 'spawn-protection=0', 'view-distance=5',
     `allow-nether=${!crowd}`, 'spawn-monsters=false', 'spawn-animals=false', 'spawn-npcs=false', 'difficulty=easy', 'sync-chunk-writes=false',
     'enforce-secure-profile=false', 'max-tick-time=-1', 'gamemode=survival', 'generate-structures=false', 'allow-flight=true'
   ].join('\n') + '\n')
