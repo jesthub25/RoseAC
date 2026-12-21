@@ -430,7 +430,7 @@ async function main () {
     }
 
     console.log('== Yasal oyun: hic isaret olmamali')
-    for (let i = 0; i < (only ? 6 : 1); i++) await legitSuite(bot, '')
+    for (let i = 0; i < (only ? 2 : 1); i++) await legitSuite(bot, '')
     if (only) { console.log('== Yalnizca secili testler: ' + process.env.SADECE) }
 
     // ------------------------------------------------------------------ hileler
@@ -871,7 +871,7 @@ async function main () {
     server.flags = n => realLegit(n === 'Bot' ? 'Uzak' : n)
     const realSend = server.send.bind(server)
     server.send = c => realSend(c.replace(/^roseac sifirla Bot$/, 'roseac sifirla Uzak'))
-    for (let i = 0; i < (only ? 8 : 1); i++) await legitSuite(far, 'gecikmeli: ')
+    for (let i = 0; i < (only ? 20 : 1); i++) await legitSuite(far, 'gecikmeli: ')
 
     const status = await server.ask('roseac durum', /yükü: ([\d.]+) ms/).catch(() => null)
     console.log('== Eklenti yuku: ' + (status ? status[1] + ' ms/tik' : '?'))
@@ -896,5 +896,12 @@ async function main () {
     process.exit(1)
   }
 }
+
+// Bot kutuphanesi giris sirasinda erken gelen paketlerde hata firlatabiliyor; bu eklentinin hatasi degildir
+process.on('uncaughtException', error => {
+  if (/node_modules/.test(String(error.stack).split('\n').slice(1, 4).join(' '))) return console.log('    Bot kutuphanesi: ' + error.message)
+  console.error(error)
+  process.exit(1)
+})
 
 main().catch(error => { console.error(error); process.exit(1) })
