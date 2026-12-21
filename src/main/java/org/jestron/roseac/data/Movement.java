@@ -26,6 +26,8 @@ import java.util.Locale;
 public final class Movement {
 
     private static final long TICK = 50_000_000L;
+    /** -Droseac.iz=OyuncuAdi: o oyuncunun her hareketini konsola yazar (gelistirme). */
+    private static final String TRACE = System.getProperty("roseac.iz", "");
 
     private final PlayerData d;
     private final MovementEngine engine = new MovementEngine();
@@ -251,6 +253,9 @@ public final class Movement {
         d.combat.beforeMove(p);
         d.building.beforeMove(p);
         rotate(p);
+        if (d.name.equals(TRACE)) {
+            trace(p, nx, ny, nz);
+        }
         if (waitingTeleports > 0 || ownTeleport) {
             follow(nx, ny, nz, p);
             return;
@@ -294,6 +299,12 @@ public final class Movement {
                 d.safe = d.lastGood;
             }
         }
+    }
+
+    private void trace(Pkt p, double x, double y, double z) {
+        d.plugin.getLogger().info(String.format(Locale.ROOT, "iz %d konum=%.3f %.3f %.3f paket=%s%s%s bekleyen-isinlanma=%d kendi=%s muaf=%s onceki[%s sapma=%.4f mod=%s yer=%s zemin=%.3f birikim=%.3f]",
+                d.clientTick, x, y, z, p.hasPos ? "K" : "-", p.hasRot ? "B" : "-", p.ground ? "Y" : "-", waitingTeleports, ownTeleport, d.isExempt(),
+                last.skipped ? "atlandi" : "", last.total(), last.mode, last.wasGround, last.floor, advantage));
     }
 
     private void remember(double x, double y, double z) {

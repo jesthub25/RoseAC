@@ -58,6 +58,7 @@ class Server {
   async start () {
     const args = ['-Xmx2G', '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dterminal.jline=false', '-Dterminal.ansi=false']
     if (process.env.TR_LOCALE === 'true') args.push('-Duser.language=tr', '-Duser.country=TR')
+    if (only) args.push('-Droseac.iz=Bot')
     args.push('-jar', 'server.jar', 'nogui')
     this.proc = spawn('java', args, { cwd: dir })
     let rest = ''
@@ -445,7 +446,7 @@ async function main () {
       const at = bot.entity.position
       await sleep(400)
       const f = await server.flags('Bot')
-      if (!ok(expected.some(k => f[k]), `hile: ${name} -> ${JSON.stringify(f)}${error}`)) console.log('      beklenen: ' + expected.join(' / ') + `, bot: ${at.x.toFixed(2)} ${(at.y - F).toFixed(2)} ${at.z.toFixed(2)}\n` + server.details('Bot', from) + '\n' + server.lines.slice(from).slice(-14).map(l => '      | ' + l).join('\n'))
+      if (!ok(expected.some(k => f[k]), `hile: ${name} -> ${JSON.stringify(f)}${error}`)) console.log('      beklenen: ' + expected.join(' / ') + `, bot: ${at.x.toFixed(2)} ${(at.y - F).toFixed(2)} ${at.z.toFixed(2)}\n` + server.details('Bot', from) + '\n' + server.lines.slice(from).slice(only ? -90 : -14).map(l => '      | ' + l).join('\n'))
       run('roseac sifirla Bot')
       run('effect give Bot minecraft:instant_health 1 3')
     }
