@@ -908,8 +908,11 @@ async function main () {
         await sleep(2500)
         ok(!bot.currentWindow && titles.length > 5, `canli anlatim ekrana yaziyor (${titles.length} kare)`)
         bot.setControlState('sneak', true)
+        // mineflayer 1.21.2-1.21.5'te yalnizca tus paketini yolluyor; gercek istemci egilmeyi ayrica bildirir
+        if (atLeast(21, 2) && !atLeast(21, 6)) bot._client.write('entity_action', { entityId: bot.entity.id, actionId: 0, jumpBoost: 0 })
         await until('anlatimin durmasi', () => titles.some(t => /durduruldu/.test(t)), 6000).catch(() => {})
         bot.setControlState('sneak', false)
+        if (atLeast(21, 2) && !atLeast(21, 6)) bot._client.write('entity_action', { entityId: bot.entity.id, actionId: 1, jumpBoost: 0 })
         await sleep(300)
         const stopped = titles.length
         await sleep(4500)
