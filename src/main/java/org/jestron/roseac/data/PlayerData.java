@@ -137,6 +137,7 @@ public final class PlayerData {
     public boolean frozen;
     public Location frozenAt;
     public Sched.Task task;
+    private volatile boolean calm;
 
     public PlayerData(RoseAC plugin, Player player, Connection net) {
         this.plugin = plugin;
@@ -175,6 +176,13 @@ public final class PlayerData {
         }
         serverTick++;
         view.tick(serverTick);
+        if (calm) {
+            calm = false;
+            movement.calm();
+            combat.calm();
+            building.calm();
+            misc.calm();
+        }
         net.entityId = player.getEntityId();
         long a = MEASURE ? System.nanoTime() : 0;
         sample();
@@ -222,6 +230,11 @@ public final class PlayerData {
                 client(v);
             }
         }
+    }
+
+    /** Bir sonraki tikte birikimler sifirlanir (oyuncunun kendi is parcaciginda). */
+    public void calm() {
+        calm = true;
     }
 
     public void drain() {

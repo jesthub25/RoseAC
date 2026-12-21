@@ -629,4 +629,21 @@ public final class Combat {
         }
         return cps;
     }
+
+    /** Koruma duzeyi degisti: eski duzeyin toleransiyla biriken sapmalar yenisinde isaret uretmemeli. */
+    void calm() {
+        reachBuffer = 0;
+        boxBuffer = 0;
+        multiBuffer = 0;
+        swingBuffer = 0;
+        wallBuffer = 0;
+        useBuffer = 0;
+        postBuffer = 0;
+        snapBuffer = 0;
+        clickBuffer = 0;
+        gcdBuffer = 0;
+        lockBuffer = 0;
+        cpsBuffer = 0;
+        patternBuffer = 0;
+    }
 }

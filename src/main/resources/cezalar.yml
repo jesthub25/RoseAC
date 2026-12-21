@@ -1,5 +1,5 @@
 # RoseAC cezaları
-# kontroller.yml içindeki "ceza:" satırına buradaki adlardan biri yazılır. İstediğin kadar yeni ceza ekleyebilirsin.
+# duzeyler/*.yml içindeki "ceza:" satırına buradaki adlardan biri yazılır. İstediğin kadar yeni ceza ekleyebilirsin.
 #
 # tur:       kick, ban veya komut
 # sure:      30m, 12h, 7d, 4w (yalnızca ban; 0 = süresiz)

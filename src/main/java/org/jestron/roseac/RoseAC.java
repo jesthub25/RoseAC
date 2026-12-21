@@ -178,6 +178,7 @@ public final class RoseAC extends JavaPlugin {
         for (PlayerData d : players.values()) {
             d.net.packetLimit = settings.packetLimit;
         }
+        calm();
         return true;
     }
 
@@ -193,6 +194,7 @@ public final class RoseAC extends JavaPlugin {
         }
         Settings.saveLevel(this, name);
         checks = k;
+        calm();
     }
 
     /** Hazir bir duzeyi fabrika ayarina dondurur. */
@@ -201,6 +203,13 @@ public final class RoseAC extends JavaPlugin {
         Map<String, Checks> all = Checks.loadAll(getDataFolder(), this::getResource);
         checks = all.getOrDefault(checks.level, all.get("orta"));
         levels = all;
+        calm();
+    }
+
+    private void calm() {
+        for (PlayerData d : players.values()) {
+            d.calm();
+        }
     }
 
     // ------------------------------------------------------------------ oyuncular

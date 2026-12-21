@@ -434,7 +434,7 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
         } catch (NumberFormatException e) {
             say(s, "komut.gecersiz", "deger", a[3]);
         } catch (IOException e) {
-            plugin.getLogger().warning("kontroller.yml yazılamadı: " + e.getMessage());
+            plugin.getLogger().warning("Düzey dosyası yazılamadı: " + e.getMessage());
         }
     }
 

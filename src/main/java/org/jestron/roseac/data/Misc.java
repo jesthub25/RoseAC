@@ -429,4 +429,17 @@ public final class Misc {
         }
         return Math.sqrt(s / v.length);
     }
+
+    /** Koruma duzeyi degisti: eski duzeyin toleransiyla biriken sapmalar yenisinde isaret uretmemeli. */
+    void calm() {
+        moveBuffer = 0;
+        openBuffer = 0;
+        repeatBuffer = 0;
+        hungerBuffer = 0;
+        stealBuffer = 0;
+        totemBuffer = 0;
+        skipBuffer = 0;
+        pingBuffer = 0;
+        fishBuffer = 0;
+    }
 }

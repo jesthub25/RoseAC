@@ -10,6 +10,8 @@ import java.util.ArrayDeque;
  */
 public final class Tracked {
 
+    private static final double FAR = 16;
+
     private double baseX;
     private double baseY;
     private double baseZ;
@@ -63,9 +65,18 @@ public final class Tracked {
      * @param time       islenen paketin varis ani
      */
     public void advance(int acked, int clientTick, long time) {
+        advance(acked, clientTick, time, tx, tz);
+    }
+
+    /** @param x,z izleyenin konumu: cok uzaktaki oyuncunun ara konumlari hesaplanmaz (kalabalikta en buyuk tasarruf) */
+    public void advance(int acked, int clientTick, long time, double x, double z) {
         while (!pending.isEmpty() && pending.peek()[3] + 1 <= acked) {
             double[] p = pending.poll();
-            start = applied ? hull(acked, clientTick, time) : point(p[0], p[1], p[2]);
+            if (Math.abs(p[0] - x) > FAR || Math.abs(p[2] - z) > FAR) {
+                start = null;
+            } else {
+                start = applied ? hull(acked, clientTick, time) : point(p[0], p[1], p[2]);
+            }
             tx = p[0];
             ty = p[1];
             tz = p[2];
@@ -81,6 +92,9 @@ public final class Tracked {
     }
 
     private Box lerp(double t) {
+        if (start == null) {
+            start = point(tx, ty, tz);
+        }
         return new Box(start.x1 + (tx - start.x1) * t, start.y1 + (ty - start.y1) * t, start.z1 + (tz - start.z1) * t,
                 start.x2 + (tx - start.x2) * t, start.y2 + (ty - start.y2) * t, start.z2 + (tz - start.z2) * t);
     }

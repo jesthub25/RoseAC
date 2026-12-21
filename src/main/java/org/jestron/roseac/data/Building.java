@@ -437,4 +437,16 @@ public final class Building {
         }
         return false;
     }
+
+    /** Koruma duzeyi degisti: eski duzeyin toleransiyla biriken sapmalar yenisinde isaret uretmemeli. */
+    void calm() {
+        rotateBuffer = 0;
+        faceBuffer = 0;
+        airBuffer = 0;
+        reachBuffer = 0;
+        digBuffer = 0;
+        nukeBuffer = 0;
+        placeBuffer = 0;
+        debt = 0;
+    }
 }

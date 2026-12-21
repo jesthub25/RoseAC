@@ -256,7 +256,7 @@ public final class Movement {
         double nx = p.hasPos ? p.x : d.move.x, ny = p.hasPos ? p.y : d.move.y, nz = p.hasPos ? p.z : d.move.z;
         boolean gap = p.time - lastMove > 75_000_000L;
         for (Tracked t : d.tracked.values()) {
-            t.advance(d.acked, d.clientTick, p.time);
+            t.advance(d.acked, d.clientTick, p.time, nx, nz);
         }
         d.combat.beforeMove(p);
         d.building.beforeMove(p);
@@ -853,5 +853,20 @@ public final class Movement {
 
     public void tolerateFireworkUntil(int tick) {
         d.rocketUntil = Math.max(d.rocketUntil, tick);
+    }
+
+    /** Koruma duzeyi degisti: eski duzeyin toleransiyla biriken sapmalar yenisinde isaret uretmemeli. */
+    void calm() {
+        blinkBuffer = 0;
+        advantage = 0;
+        slowUse = 0;
+        slowSneak = 0;
+        spoofBuffer = 0;
+        sprintBuffer = 0;
+        silentGround = 0;
+        velocityBuffer = 0;
+        timerBuffer = 0;
+        vehicleBuffer = 0;
+        vehicleSpeedBuffer = 0;
     }
 }

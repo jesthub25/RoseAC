@@ -14,6 +14,18 @@ Minecraft sunucuları için simülasyon tabanlı anticheat. Oyuncunun her hareke
 
 Aynı anda ikinci bir anticheat çalıştırma; ikisi de geri çekerse oyuncular takılır.
 
+## Koruma düzeyi
+
+`/roseac duzey` menüsünden ya da `config.yml` içindeki `koruma-duzeyi` satırından seçilir. Değişiklik anında geçerli olur.
+
+| Düzey | Kimin için | Örnek ceza VL'si (Fly / Reach) | CPS sınırı |
+|---|---|---|---|
+| `basit` | Eğlence sunucuları, kötü internetli oyuncusu çok olanlar. Yalnızca bariz hileler | 40 / 19 | 28 |
+| `orta` | Çoğu sunucu (önerilen) | 25 / 12 | 22 |
+| `zor` | PvP ve yarışma. Küçük hileleri de yakalar, ceza çabuk gelir | 15 / 7 | 18 |
+
+Her düzeyin 60 koruması ayrı ayrı `duzeyler/basit.yml`, `orta.yml`, `zor.yml` içinde ayarlanır. Kendi düzeyin için birini kopyala (`duzeyler/benim.yml`), yenile ve `/roseac duzey benim` yaz.
+
 ## Neleri yakalar
 
 | Kategori | Kontroller |
@@ -39,6 +51,8 @@ Aynı anda ikinci bir anticheat çalıştırma; ikisi de geri çekerse oyuncular
 
 | Komut | Açıklama |
 |---|---|
+| `/roseac help [konu]` | Öğretici menü: her şeyi adım adım, geçişlerle anlatır |
+| `/roseac duzey [basit\|orta\|zor]` | Koruma düzeyini seç. `sifirla <düzey>` fabrika ayarına döndürür |
 | `/roseac menu` | Yönetim menüsü: kontroller, seviyeler, cezalar, oyuncular |
 | `/roseac bildirim` | Bildirimleri aç/kapat. Bildirimin üstüne gelince oyuncunun adı, pingi, canı, dünyası ve koordinatı görünür; tıklayınca yanına ışınlanırsın |
 | `/roseac ayrinti` | Her işareti anında göster |
@@ -53,6 +67,7 @@ Aynı anda ikinci bir anticheat çalıştırma; ikisi de geri çekerse oyuncular
 | `/roseac bandalgasi` | Bekleyen toplu banları hemen uygula |
 | `/roseac durum` | TPS ve eklentinin yükü |
 | `/roseac yenile` | Dosyaları yeniden yükle |
+| `/roseac komutlar` | Komut listesi (metin) |
 
 ## İzinler
 
@@ -65,12 +80,13 @@ Aynı anda ikinci bir anticheat çalıştırma; ikisi de geri çekerse oyuncular
 
 ## Ayarlar
 
-- `config.yml`: genel ayarlar, CPS sınırı, kayıt, Discord
-- `kontroller.yml`: her kontrol için aktif, engelle, seviye (dusuk/orta/yuksek), ceza, ceza-vl
+- `config.yml`: koruma düzeyi, genel ayarlar, kayıt, Discord
+- `duzeyler/*.yml`: her kontrol için aktif, engelle, seviye (dusuk/orta/yuksek), ceza, ceza-vl, bildirim-vl; ayrıca CPS ve blok sınırı
 - `cezalar.yml`: kick, süreli ban, süresiz ban, konsol komutu, kademeli ceza, ban dalgası
 - `messages.yml`: bütün metinler (`&` ve `&#RRGGBB`)
+- `yardim.yml`: `/roseac help` konuları
 
-Ceza değiştirme örneği: Reach A yakalanınca 7 gün ban.
+Ceza değiştirme örneği (`duzeyler/orta.yml`): Reach A yakalanınca 7 gün ban.
 
 ```yaml
 Reach-A:
@@ -99,7 +115,7 @@ LiteBans gibi bir eklenti kullanıyorsan `cezalar.yml` içinde `komutlar` satır
 mvn clean package
 ```
 
-Her gönderimde GitHub Actions eklentiyi gerçek sunucularda botlarla dener (`e2e/run.js`): yasal oyunda hiç işaret çıkmamalı, denenen her hile yakalanmalı. Bütün sürümler için: **Actions → Derleme ve test → Run workflow**.
+Düzey dosyaları `node tools/duzeyler.js` ile üretilir. Her gönderimde GitHub Actions eklentiyi gerçek sunucularda botlarla dener (`e2e/run.js`): yasal oyunda hiç işaret çıkmamalı, denenen her hile yakalanmalı. Bütün sürümler için: **Actions → Derleme ve test → Run workflow**.
 
 ### Yeni sürüm yayınlama
 

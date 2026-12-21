@@ -72,7 +72,7 @@ final class CategoryMenu extends Menu {
                     return;
             }
         } catch (IOException e) {
-            plugin.getLogger().warning("kontroller.yml yazılamadı: " + e.getMessage());
+            plugin.getLogger().warning("Düzey dosyası yazılamadı: " + e.getMessage());
         }
         redraw(viewer);
     }
