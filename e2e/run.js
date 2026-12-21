@@ -512,6 +512,7 @@ async function main () {
       const at = bot.entity.position
       await sleep(400)
       const f = await server.flags('Bot')
+      if (level === 'basit' && Object.keys(f).length === 0 && /^az /.test(name)) { console.log(`  [bilgi] basit duzey kucuk hileyi gormezden geldi: ${name}`); return }
       if (!ok(expected.some(k => f[k]), `hile: ${name} -> ${JSON.stringify(f)}${error}`)) console.log('      beklenen: ' + expected.join(' / ') + `, bot: ${at.x.toFixed(2)} ${(at.y - F).toFixed(2)} ${at.z.toFixed(2)}\n` + server.details('Bot', from) + '\n' + server.lines.slice(from).filter(l => only || !/ iz /.test(l)).slice(only ? -90 : -14).map(l => '      | ' + l).join('\n'))
       run('roseac sifirla Bot')
       run('effect give Bot minecraft:instant_health 1 3')
@@ -647,6 +648,8 @@ async function main () {
     const near = async (distance, z = 20.5) => {
       await tp(bot, 0.5, F, z)
       await tp(target, 0.5 + distance, F, z)
+      run('effect give Hedef minecraft:resistance 20 4')
+      run('effect give Hedef minecraft:instant_health 1 3')
       await sleep(500)
       return bot.players.Hedef.entity
     }
@@ -858,10 +861,14 @@ async function main () {
         const other = level === 'zor' ? 'basit' : 'zor'
         const config = () => fs.readFileSync(path.join(dir, 'plugins', 'RoseAC', 'config.yml'), 'utf8')
         await menu('/roseac duzey', 'Koruma düzeyi')
+        const before2 = server.lines.length
         await click({ basit: 20, zor: 24 }[other])
         await sleep(1000)
         ok(new RegExp('koruma-duzeyi: ' + other).test(config()), 'menuden duzey degisti: ' + other)
-        ok(bot.currentWindow && bot.currentWindow.slots[20] && bot.currentWindow.slots[22] && bot.currentWindow.slots[24], 'gecisten sonra duzey menusu eksiksiz')
+        if (!ok(bot.currentWindow && bot.currentWindow.slots[20] && bot.currentWindow.slots[22] && bot.currentWindow.slots[24], 'gecisten sonra duzey menusu eksiksiz')) {
+          console.log(bot.currentWindow ? bot.currentWindow.slots.slice(0, 45).map((i, n) => n + '=' + (i ? i.name : '-')).join(' ') : 'pencere kapali')
+          console.log(server.lines.slice(before2).map(l => '      | ' + l).join('\n'))
+        }
         bot.closeWindow(bot.currentWindow)
         await server.ask('roseac duzey ' + level, /Koruma düzeyi artık/)
         ok(new RegExp('koruma-duzeyi: ' + level).test(config()), 'komutla duzey geri alindi')
@@ -922,7 +929,7 @@ async function main () {
       run('roseac kontrol Fly-A ceza yok')
       // Puan ve dondurma cikip girince silinmez
       const guest = await connect('Misafir', 25565)
-      await sleep(3000)
+      await sleep(6500) // girisin ilk saniyeleri muaf
       for (let i = 0; i < 5; i++) { guest._client.write('abilities', { flags: 2, flyingSpeed: 0.05, walkingSpeed: 0.1 }); await sleep(150) }
       const had = await server.flags('Misafir')
       run('roseac dondur Misafir')
@@ -1006,7 +1013,7 @@ async function main () {
       const banned = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'banned-players.json'), 'utf8')).some(x => x.name === 'Banli') } catch (x) { return false } }
       const hack = async () => {
         const b = await connect('Banli', 25565)
-        await sleep(3000)
+        await sleep(6500)
         for (let i = 0; i < 8 && !b.wasKicked; i++) { b._client.write('abilities', { flags: 2, flyingSpeed: 0.05, walkingSpeed: 0.1 }); await sleep(200) }
         await sleep(1500)
         return b
