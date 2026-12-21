@@ -13,7 +13,7 @@
 
 - Çıkıp giren oyuncunun ihlal puanı, dondurması ve muafiyeti sıfırlanıyordu
 - Bekleyen ban dalgası sunucu yeniden başlayınca kayboluyordu; sıradaki oyuncu için ceza tekrar tekrar duyuruluyordu
-- Fly A: patlamayla havaya fırlayan oyuncu, çevredeki bloklar o an değişiyorsa nadiren işaretlenebiliyordu
+- Fly A: patlamayla havaya fırlayan oyuncu nadiren işaretlenebiliyordu (1.21.9+ hız paketinin yuvarlanması ve o an değişen bloklar)
 - KillAura G: araçta ya da yaratıcı modda envantere tıklayan oyuncu sonradan vurunca işaretlenebiliyordu
 - KillAura A: takılan bağlantıda ayrı tiklerdeki vuruşlar aynı an sayılabiliyordu
 - XRay: yüksekte zümrüt kazan oyuncuya yanlış uyarı

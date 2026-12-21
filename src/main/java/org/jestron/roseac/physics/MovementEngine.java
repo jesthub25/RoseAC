@@ -377,7 +377,7 @@ public final class MovementEngine {
             hi = t;
         }
         double v = dy < lo ? lo - dy : dy > hi ? dy - hi : 0;
-        boolean step = false;
+        boolean step = false, crumb = v <= tolV;
         if (v > 1.0E-6 && stepTop && mode != Mode.GLIDE && dy > by - 1.0E-4 && (evalGround || by < 0 && downAny <= 0.001 - by)) {
             v = 0;
             step = true;
@@ -421,6 +421,14 @@ public final class MovementEngine {
         if (off > best + 0.003) {
             return;
         }
+        keep(off, inertia, by, lo, hi, mode, step);
+        if (step && crumb) {
+            // Fark yuvarlama hatasi kadar kucuk: basamak degil, duz hareket de olabilir (1.21.9+ hiz paketi yuvarlanir).
+            keep(off, inertia, by, lo, hi, mode, false);
+        }
+    }
+
+    private void keep(double off, double inertia, double by, double lo, double hi, Mode mode, boolean step) {
         if (hypos == MAX_HYPO) {
             compact();
             if (hypos == MAX_HYPO) {

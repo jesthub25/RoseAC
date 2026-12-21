@@ -908,11 +908,12 @@ async function main () {
         await sleep(2500)
         ok(!bot.currentWindow && titles.length > 5, `canli anlatim ekrana yaziyor (${titles.length} kare)`)
         bot.setControlState('sneak', true)
-        await sleep(600)
-        const stopped = titles.length
+        await until('anlatimin durmasi', () => titles.some(t => /durduruldu/.test(t)), 6000).catch(() => {})
         bot.setControlState('sneak', false)
-        await sleep(1500)
-        ok(titles.length <= stopped + 1, 'egilince anlatim durdu')
+        await sleep(300)
+        const stopped = titles.length
+        await sleep(4500)
+        ok(titles.some(t => /durduruldu/.test(t)) && titles.length === stopped, `egilince anlatim durdu (${stopped} -> ${titles.length})`)
         bot.removeListener('title', onTitle)
       } catch (x) { ok(false, 'menuler: ' + x.message) }
       bot.chat('/roseac ayrinti')
