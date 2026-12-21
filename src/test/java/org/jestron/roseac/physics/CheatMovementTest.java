@@ -1,0 +1,153 @@
+package org.jestron.roseac.physics;
+
+import org.jestron.roseac.world.BlockInfo;
+import org.jestron.roseac.world.Traits;
+import org.junit.Before;
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+/** Duz zeminde temel hileler ve geri tepme. */
+public class CheatMovementTest {
+
+    private final Replay.MapWorld world = new Replay.MapWorld();
+    private final MovementEngine engine = new MovementEngine();
+    private final MoveState s = new MoveState();
+    private final MoveInput in = new MoveInput();
+    private final List<Knock> knocks = new ArrayList<>();
+
+    @Before
+    public void floor() {
+        BlockInfo stone = new BlockInfo(Traits.STONE, BlockInfo.CUBE, 0, false);
+        for (int x = -40; x <= 40; x++) {
+            for (int z = -40; z <= 40; z++) {
+                world.blocks.put(Replay.MapWorld.key(x, 63, z), stone);
+            }
+        }
+        s.teleport(0.5, 64, 0.5);
+        for (int i = 0; i < 4; i++) {
+            step(0, 0, 0, false);
+        }
+    }
+
+    private MoveResult step(double dx, double dy, double dz, boolean sprint) {
+        in.reset();
+        in.jumps.add((double) 0.42f);
+        in.sprintMaybe = sprint;
+        in.walkMaybe = !sprint;
+        return engine.move(s, in, world, s.x + dx, s.y + dy, s.z + dz, knocks);
+    }
+
+    @Test
+    public void standingIsClean() {
+        MoveResult r = step(0, 0, 0, false);
+        assertEquals(0, r.total(), 1.0E-6);
+        assertTrue(r.wasGround);
+        assertTrue(r.groundPossible);
+    }
+
+    @Test
+    public void sprintJumpIsClean() {
+        // yaw 0: ileri = +z
+        double vz = 0;
+        for (int i = 0; i < 10; i++) {
+            double d = vz + 0.13 * 0.98;
+            assertEquals(0, step(0, 0, d, true).total(), 1.0E-4);
+            vz = d * 0.546;
+        }
+        double z = vz + 0.2 + 0.13 * 0.98, y = 0.42f;
+        MoveResult r = step(0, y, z, true);
+        assertEquals(0, r.total(), 1.0E-4);
+        assertTrue(r.jumped);
+        for (int i = 0; i < 5; i++) {
+            y = (y - 0.08) * 0.98;
+            z = z * (i == 0 ? 0.546 : 0.91) + 0.026 * 0.98;
+            assertEquals(0, step(0, y, z, true).total(), 1.0E-4);
+        }
+    }
+
+    @Test
+    public void hoverIsDetected() {
+        step(0, 0.42f, 0, false);
+        double sum = 0;
+        for (int i = 0; i < 12; i++) {
+            sum += step(0, 0, 0, false).total();
+        }
+        assertTrue("toplam=" + sum, sum > 0.8);
+    }
+
+    @Test
+    public void speedIsDetected() {
+        double sum = 0;
+        for (int i = 0; i < 20; i++) {
+            sum += step(0, 0, 0.36, true).total();
+        }
+        assertTrue("toplam=" + sum, sum > 0.8);
+    }
+
+    @Test
+    public void stepAndHighJumpAreDetected() {
+        assertTrue(step(0, 1, 0.1, true).total() > 0.3);
+        s.teleport(0.5, 64, 0.5);
+        step(0, 0, 0, false);
+        step(0, 0, 0, false);
+        assertTrue(step(0, 0.8, 0, false).total() > 0.3);
+    }
+
+    @Test
+    public void groundSpoofIsImpossible() {
+        double y = 0.42f;
+        MoveResult r = null;
+        for (int i = 0; i < 4; i++) {
+            r = step(0, y, 0, false);
+            y = (y - 0.08) * 0.98;
+        }
+        assertFalse(r.groundPossible);
+    }
+
+    private Knock knock() {
+        Knock k = new Knock(0.4, 0.36, 0, true, 1, 2, true);
+        k.possible = true;
+        k.certain = true;
+        knocks.add(k);
+        return k;
+    }
+
+    @Test
+    public void takenKnockbackIsClean() {
+        Knock k = knock();
+        MoveResult r = step(0.4, 0.36, 0, false);
+        assertEquals(0, r.total(), 1.0E-4);
+        assertEquals(1, r.knocksUsed);
+        assertEquals(0, k.best, 1.0E-4);
+    }
+
+    @Test
+    public void ignoredKnockbackIsMeasured() {
+        Knock k = knock();
+        MoveResult r = step(0, 0, 0, false);
+        assertEquals(0, r.total(), 1.0E-4);
+        assertTrue("sapma=" + k.best, k.best > 0.3);
+    }
+
+    @Test
+    public void noSlowIsMeasured() {
+        double sum = 0, vz = 0;
+        for (int i = 0; i < 15; i++) {
+            double d = vz + 0.1 * 0.98;
+            in.reset();
+            in.jumps.add((double) 0.42f);
+            in.useSure = true;
+            MoveResult r = engine.move(s, in, world, s.x, s.y, s.z + d, knocks);
+            assertEquals(0, r.total(), 1.0E-3);
+            sum += r.slowH;
+            vz = d * 0.546;
+        }
+        assertTrue("toplam=" + sum, sum > 0.6);
+    }
+}

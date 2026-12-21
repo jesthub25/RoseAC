@@ -1,0 +1,45 @@
+# RoseAC cezaları
+# kontroller.yml içindeki "ceza:" satırına buradaki adlardan biri yazılır. İstediğin kadar yeni ceza ekleyebilirsin.
+#
+# tur:       kick, ban veya komut
+# sure:      30m, 12h, 7d, 4w (yalnızca ban; 0 = süresiz)
+# sebep:     oyuncuya gösterilen sebep
+# komutlar:  doluysa hazır kick/ban yerine bu komutlar konsoldan çalışır (LiteBans, Essentials vb. için)
+#            {oyuncu} {uuid} {kontrol} {vl} {sebep} {sure} {ping} kullanılabilir
+# duyuru:    ceza herkese duyurulsun mu
+
+cezalar:
+  kick:
+    tur: kick
+    sebep: "Hile kullanımı algılandı"
+    komutlar: []
+    duyuru: false
+
+  gecici-ban:
+    tur: ban
+    sure: 7d
+    sebep: "Hile kullanımı"
+    # LiteBans/Essentials örneği: "tempban {oyuncu} 7d {sebep} [{kontrol}]"
+    komutlar: []
+    duyuru: true
+
+  ban:
+    tur: ban
+    sure: 0
+    sebep: "Hile kullanımı"
+    komutlar: []
+    duyuru: true
+
+# Aynı ceza belirli sürede tekrar edilirse bir üstünü uygular
+# Örnek: 7 gün içinde 3. kick yerine gecici-ban
+kademeli:
+  aktif: false
+  ceza: kick
+  adet: 3
+  gun: 7
+  sonraki: gecici-ban
+
+# Açıksa banlar hemen değil, bu aralıkla toplu uygulanır (hileci hangi hileyle yakalandığını anlamaz)
+ban-dalgasi:
+  aktif: false
+  dakika: 60

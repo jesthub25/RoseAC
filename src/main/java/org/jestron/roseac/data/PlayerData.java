@@ -1,0 +1,588 @@
+package org.jestron.roseac.data;
+
+import org.bukkit.GameMode;
+import org.bukkit.Location;
+import org.bukkit.World;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.jestron.roseac.RoseAC;
+import org.jestron.roseac.check.CheckConfig;
+import org.jestron.roseac.check.CheckType;
+import org.jestron.roseac.compat.Compat;
+import org.jestron.roseac.compat.Sched;
+import org.jestron.roseac.net.Connection;
+import org.jestron.roseac.net.Pkt;
+import org.jestron.roseac.physics.MoveState;
+import org.jestron.roseac.world.BukkitWorldView;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.Queue;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentLinkedQueue;
+
+/** Bir oyuncu hakkinda bilinen her sey. Yalnizca oyuncunun kendi is parcaciginda (normal sunucuda ana) kullanilir. */
+public final class PlayerData {
+
+    public final RoseAC plugin;
+    public final Player player;
+    public final UUID id;
+    public final String name;
+    public final Connection net;
+    public final BukkitWorldView view = new BukkitWorldView();
+    public final MoveState move = new MoveState();
+
+    public final Movement movement;
+    public final Combat combat;
+    public final Building building;
+    public final Misc misc;
+
+    public final double[] vl = new double[CheckType.values().length];
+    public final int[] flags = new int[CheckType.values().length];
+    public final long[] lastAlert = new long[CheckType.values().length];
+    public final int[] muted = new int[CheckType.values().length];
+
+    /** Istemcinin protokol numarasi. */
+    public int protocol;
+    public boolean bedrock;
+    /** 1.18.1 ve alti: 0.03 bloktan kucuk hareketler gonderilmez. */
+    public boolean coarse;
+    /** 1.8 istemci: farkli isabet kutusu ve paket sirasi. */
+    public boolean legacy;
+    public String brand;
+
+    public long joined = System.currentTimeMillis();
+    public int serverTick;
+    public int clientTick;
+    public int acked;
+    /** Islenen paketin varis ani. */
+    public long now = System.nanoTime();
+    public double transactionPing = -1;
+
+    // Istemcinin bildirdigi durumlar
+    public boolean sprinting;
+    public boolean sneaking;
+    public int sprintOn;
+    public int sprintOff;
+    public int sneakOn;
+    public int sneakOff;
+    public int slot = -1;
+
+    // Sunucudan orneklenen durumlar
+    public final Lagged walkSpeed = new Lagged(0.1);
+    public final Lagged jumpAmplifier = new Lagged(0);
+    public final Lagged jumpPower = new Lagged(0.42f);
+    public final Lagged levitation = new Lagged(0);
+    public final Lagged slowFalling = new Lagged(0);
+    public final Lagged dolphin = new Lagged(0);
+    public final Lagged gravity = new Lagged(0.08);
+    public final Lagged step = new Lagged(0.6);
+    public final Lagged strider = new Lagged(0);
+    public final Lagged sneakSpeed = new Lagged(0.3);
+    public final Lagged gliding = new Lagged(0);
+    public final Lagged height = new Lagged(1.8);
+    public final Lagged serverSprint = new Lagged(0);
+    public double width = 0.6;
+    public boolean flightAllowed;
+    public boolean inVehicle;
+    public int handRaised;
+    public boolean handSlows;
+    public int rocketUntil = -1000;
+
+    private int exemptSeq;
+    private int exemptTicks;
+    /** Yonetici muafiyeti (ms). */
+    public long bypassUntil;
+    private boolean bypass;
+    private int bypassTick = -100;
+
+    /** x, y, z, bitis islem sirasi, bitis tiki */
+    public final List<long[]> uncertain = new ArrayList<>();
+    public final Map<Integer, Tracked> tracked = new HashMap<>();
+
+    private final Queue<Integer> forgotten = new ConcurrentLinkedQueue<>();
+
+    public Location safe;
+    public Location lastGood;
+    public int lastSetback = -100;
+    public boolean closed;
+    public boolean frozen;
+    public Location frozenAt;
+    public Sched.Task task;
+
+    public PlayerData(RoseAC plugin, Player player, Connection net) {
+        this.plugin = plugin;
+        this.player = player;
+        this.id = player.getUniqueId();
+        this.name = player.getName();
+        this.net = net;
+        this.movement = new Movement(this);
+        this.combat = new Combat(this);
+        this.building = new Building(this);
+        this.misc = new Misc(this);
+        Location l = player.getLocation();
+        view.world(l.getWorld());
+        move.teleport(l.getX(), l.getY(), l.getZ());
+        move.yaw = move.lastYaw = l.getYaw();
+        move.pitch = move.lastPitch = l.getPitch();
+        client(Compat.protocol(id));
+        bedrock = Compat.bedrock(player);
+        safe = l.clone();
+        lastGood = l.clone();
+        exempt(plugin.settings().joinGrace);
+    }
+
+    public void client(int version) {
+        protocol = version;
+        coarse = version < 758;
+        legacy = version < 107;
+    }
+
+    // ------------------------------------------------------------------ tik
+
+    /** Sunucu tikinde bir kez. */
+    public void tick() {
+        if (closed || !player.isOnline()) {
+            return;
+        }
+        serverTick++;
+        net.entityId = player.getEntityId();
+        sample();
+        net.tick();
+        drain();
+        misc.serverTick();
+        movement.serverTick();
+        Integer gone;
+        while ((gone = forgotten.poll()) != null) {
+            tracked.remove(gone);
+        }
+        if (serverTick % 20 == 0) {
+            second();
+        }
+    }
+
+    private void second() {
+        for (CheckType t : CheckType.values()) {
+            int i = t.ordinal();
+            if (vl[i] > 0) {
+                vl[i] = Math.max(0, vl[i] - plugin.checks().get(t).decay / 60.0);
+            }
+        }
+        if (serverTick % 100 == 0) {
+            int v = Compat.protocol(id);
+            if (v != protocol) {
+                client(v);
+            }
+        }
+    }
+
+    public void drain() {
+        Pkt p;
+        while ((p = net.queue.poll()) != null) {
+            process(p);
+        }
+    }
+
+    /**
+     * Sunucunun su an isledigi pakete kadar olanlari isler; boylece olay aninda karar verilebilir.
+     *
+     * @return eslesen paket bulundu mu
+     */
+    public boolean drainUntil(Pkt.Type type, int key, int by, int bz) {
+        boolean found = false;
+        for (Pkt p : net.queue) {
+            if (matches(p, type, key, by, bz)) {
+                found = true;
+                break;
+            }
+        }
+        if (!found) {
+            return false;
+        }
+        Pkt p;
+        while ((p = net.queue.poll()) != null) {
+            process(p);
+            if (matches(p, type, key, by, bz)) {
+                return true;
+            }
+        }
+        return true;
+    }
+
+    private static boolean matches(Pkt p, Pkt.Type type, int key, int by, int bz) {
+        if (p.type != type) {
+            return false;
+        }
+        return type == Pkt.Type.ATTACK ? p.id == key : p.bx == key && p.by == by && p.bz == bz;
+    }
+
+    private void process(Pkt p) {
+        acked = p.acked;
+        now = p.time;
+        switch (p.type) {
+            case MOVE:
+                movement.onMove(p);
+                break;
+            case TELEPORT_ACK:
+                movement.onTeleportAck();
+                break;
+            case O_POSITION:
+                movement.onTeleport(p);
+                break;
+            case ACK:
+                transactionPing = transactionPing < 0 ? p.latency : transactionPing * 0.9 + p.latency * 0.1;
+                movement.onAck(p);
+                misc.onAck(p);
+                break;
+            case O_VELOCITY:
+                movement.onVelocity(p, true);
+                break;
+            case O_EXPLOSION:
+                movement.onVelocity(p, false);
+                break;
+            case O_ENTITY_MOVE: {
+                Tracked t = tracked.get(p.id);
+                if (t != null) {
+                    t.relative(p.x, p.y, p.z, p.sent);
+                }
+                break;
+            }
+            case O_ENTITY_POS: {
+                Tracked t = tracked.computeIfAbsent(p.id, k -> new Tracked());
+                if (p.flag) {
+                    t.lose();
+                } else {
+                    t.absolute(p.x, p.y, p.z, p.sent);
+                }
+                break;
+            }
+            case O_BLOCK:
+                changed(p.bx, p.by, p.bz, p.sent + 3, 3);
+                break;
+            case O_BLOCKS:
+                for (short c : p.cells) {
+                    changed((p.bx << 4) + (c >>> 8 & 15), (p.by << 4) + (c & 15), (p.bz << 4) + (c >>> 4 & 15), p.sent + 3, 3);
+                }
+                break;
+            case ATTACK:
+                combat.onAttack(p);
+                break;
+            case SWING:
+                combat.onSwing(p);
+                break;
+            case DIG:
+                building.onDig(p);
+                misc.onDig(p);
+                break;
+            case PLACE:
+                building.onPlace(p);
+                break;
+            case USE:
+                misc.onUse(p);
+                break;
+            case ACTION:
+                onAction(p);
+                break;
+            case INPUT:
+                if (p.input != null && protocol >= 771) {
+                    sneak(p.input[5]);
+                }
+                break;
+            case SLOT:
+                misc.onSlot(p);
+                break;
+            case ABILITIES:
+                misc.onAbilities(p);
+                break;
+            case CLICK:
+                misc.onClick(p);
+                break;
+            case CLOSE:
+                misc.onClose();
+                break;
+            case VEHICLE:
+                movement.onVehicle(p);
+                break;
+            case KEEPALIVE:
+                misc.onKeepAlive();
+                break;
+            case BAD:
+                plugin.violations().flag(this, CheckType.BADPACKETS_A, 1, p.name);
+                break;
+            case FLOOD:
+                plugin.violations().flag(this, CheckType.FLOOD_A, 1, "saniyede " + p.id + "+ paket");
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void onAction(Pkt p) {
+        switch (p.name) {
+            case "START_SPRINTING":
+                misc.repeated(sprinting, "START_SPRINTING");
+                sprinting = true;
+                sprintOn = clientTick;
+                break;
+            case "STOP_SPRINTING":
+                sprinting = false;
+                sprintOff = clientTick;
+                break;
+            case "PRESS_SHIFT_KEY":
+                sneak(true);
+                break;
+            case "RELEASE_SHIFT_KEY":
+                sneak(false);
+                break;
+            case "START_FALL_FLYING":
+                movement.onGlideRequest();
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void sneak(boolean on) {
+        if (on == sneaking) {
+            return;
+        }
+        sneaking = on;
+        if (on) {
+            sneakOn = clientTick;
+        } else {
+            sneakOff = clientTick;
+        }
+    }
+
+    // ------------------------------------------------------------------ ornekleme
+
+    private void sample() {
+        int s = net.sent;
+        World w = player.getWorld();
+        if (w != view.world()) {
+            worldChanged(w);
+        }
+        GameMode g = player.getGameMode();
+        boolean fly = g == GameMode.CREATIVE || g == GameMode.SPECTATOR || player.getAllowFlight();
+        if (fly) {
+            exempt(8);
+        }
+        flightAllowed = fly;
+        boolean ride = player.isInsideVehicle();
+        if (ride || player.isDead() || player.isSleeping()) {
+            exempt(6);
+        }
+        inVehicle = ride;
+        if (player.isRiptiding()) {
+            exempt(25);
+        }
+        boolean sprint = player.isSprinting();
+        serverSprint.set(sprint ? 1 : 0, s);
+        double v = Compat.attribute(player, Compat.SPEED, 0.1);
+        walkSpeed.set(sprint ? v / 1.3 : v, s);
+        jumpAmplifier.set(Compat.amplifier(player, Compat.JUMP_BOOST), s);
+        levitation.set(Compat.amplifier(player, Compat.LEVITATION), s);
+        slowFalling.set(Compat.amplifier(player, Compat.SLOW_FALLING), s);
+        dolphin.set(Compat.amplifier(player, Compat.DOLPHINS_GRACE), s);
+        gliding.set(player.isGliding() ? 1 : 0, s);
+        height.set(player.getHeight(), s);
+        width = player.getWidth();
+        if (width < 0.55 && width > 0.1 && player.isSleeping()) {
+            width = 0.6;
+        }
+        if (serverTick % 5 == 0) {
+            sampleSlow(s);
+        }
+        if (player.isHandRaised()) {
+            if (handRaised == 0) {
+                handSlows = slowsHand();
+            }
+            handRaised++;
+        } else {
+            handRaised = 0;
+        }
+        jumpAmplifier.prune(acked);
+        walkSpeed.prune(acked);
+        levitation.prune(acked);
+        slowFalling.prune(acked);
+        dolphin.prune(acked);
+        gliding.prune(acked);
+        height.prune(acked);
+        serverSprint.prune(acked);
+        if (!uncertain.isEmpty()) {
+            for (Iterator<long[]> it = uncertain.iterator(); it.hasNext(); ) {
+                long[] u = it.next();
+                if (u[3] <= acked && u[4] <= serverTick) {
+                    it.remove();
+                }
+            }
+        }
+    }
+
+    private void sampleSlow(int s) {
+        jumpPower.set(Compat.attribute(player, Compat.JUMP, 0.42f), s);
+        gravity.set(Compat.attribute(player, Compat.GRAVITY, 0.08), s);
+        step.set(Compat.attribute(player, Compat.STEP, 0.6), s);
+        double water = Compat.WATER == null ? Compat.enchantLevel(player.getInventory().getBoots(), Compat.DEPTH_STRIDER)
+                : Compat.attribute(player, Compat.WATER, 0) * 3;
+        strider.set(water, s);
+        double sneakFactor = Compat.SNEAK == null
+                ? 0.3 + 0.15 * Compat.enchantLevel(player.getInventory().getLeggings(), Compat.SWIFT_SNEAK)
+                : Compat.attribute(player, Compat.SNEAK, 0.3);
+        sneakSpeed.set(Math.min(1, sneakFactor), s);
+        jumpPower.prune(acked);
+        gravity.prune(acked);
+        step.prune(acked);
+        strider.prune(acked);
+        sneakSpeed.prune(acked);
+    }
+
+    private boolean slowsHand() {
+        return slows(player.getInventory().getItemInMainHand()) || slows(player.getInventory().getItemInOffHand());
+    }
+
+    /** Kullanilirken oyuncuyu kesin yavaslatan esyalar. */
+    private static boolean slows(ItemStack item) {
+        if (item == null) {
+            return false;
+        }
+        switch (item.getType().name()) {
+            case "BOW":
+            case "CROSSBOW":
+            case "SHIELD":
+            case "TRIDENT":
+            case "POTION":
+            case "MILK_BUCKET":
+            case "HONEY_BOTTLE":
+            case "SPYGLASS":
+                return true;
+            default:
+                return item.getType().isEdible();
+        }
+    }
+
+    private void worldChanged(World w) {
+        view.world(w);
+        tracked.clear();
+        uncertain.clear();
+        Location l = player.getLocation();
+        move.teleport(l.getX(), l.getY(), l.getZ());
+        safe = l.clone();
+        lastGood = l.clone();
+        movement.reset();
+        exempt(20);
+    }
+
+    /** Cikan oyuncunun izini baglantinin kendi sirasinda siler. */
+    public void forget(int entity) {
+        forgotten.add(entity);
+    }
+
+    // ------------------------------------------------------------------ yardimcilar
+
+    /** Istemci su anki sunucu durumunu gorene kadar ve ardindan verilen tik kadar hareket kontrolu yapilmaz. */
+    public void exempt(int ticks) {
+        exemptSeq = Math.max(exemptSeq, net.sent + 3);
+        exemptTicks = Math.max(exemptTicks, ticks);
+    }
+
+    /** Hareket paketi basina cagrilir. */
+    boolean consumeExempt() {
+        if (acked < exemptSeq && Connection.canPing()) {
+            return true;
+        }
+        if (exemptTicks > 0) {
+            exemptTicks--;
+            return true;
+        }
+        return false;
+    }
+
+    public boolean isExempt() {
+        return exemptTicks > 0 || acked < exemptSeq && Connection.canPing();
+    }
+
+    public void changed(int x, int y, int z, int untilSeq, int ticks) {
+        if (Math.abs(x - move.x) > 6 || Math.abs(z - move.z) > 6 || Math.abs(y - move.y) > 8) {
+            return;
+        }
+        for (long[] u : uncertain) {
+            if (u[0] == x && u[1] == y && u[2] == z) {
+                u[3] = Math.max(u[3], untilSeq);
+                u[4] = Math.max(u[4], serverTick + ticks);
+                return;
+            }
+        }
+        if (uncertain.size() > 96) {
+            exempt(5);
+            return;
+        }
+        uncertain.add(new long[]{x, y, z, untilSeq, serverTick + ticks});
+    }
+
+    public boolean isUncertain(int x, int y, int z) {
+        for (long[] u : uncertain) {
+            if (u[0] == x && u[1] == y && u[2] == z) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Hic kontrol edilmeyecek mi (izin, bedrock, gecici muafiyet, kapali dunya). */
+    public boolean bypassed() {
+        if (serverTick - bypassTick > 20) {
+            bypassTick = serverTick;
+            bypass = player.hasPermission("roseac.muaf") || bedrock && plugin.settings().skipBedrock
+                    || plugin.settings().disabledWorlds.contains(player.getWorld().getName());
+        }
+        return bypass || bypassUntil > System.currentTimeMillis();
+    }
+
+    public boolean flag(CheckType t, double weight, String detail) {
+        return plugin.violations().flag(this, t, weight, detail);
+    }
+
+    public CheckConfig config(CheckType t) {
+        return plugin.checks().get(t);
+    }
+
+    public int ping() {
+        int p = Compat.ping(player);
+        return p >= 0 ? p : (int) Math.max(0, transactionPing);
+    }
+
+    public double totalVl() {
+        double sum = 0;
+        for (double v : vl) {
+            sum += v;
+        }
+        return sum;
+    }
+
+    /** Oyuncuyu son guvenli konuma ceker. */
+    public void setback() {
+        if (serverTick - lastSetback < 2 || !player.isOnline() || player.isDead() || player.isInsideVehicle()) {
+            return;
+        }
+        lastSetback = serverTick;
+        Location l = player.getLocation();
+        Location to = safe;
+        if (to == null || to.getWorld() != l.getWorld() || to.distanceSquared(l) > 400) {
+            to = lastGood;
+        }
+        if (to == null || to.getWorld() != l.getWorld()) {
+            return;
+        }
+        to = to.clone();
+        to.setYaw(l.getYaw());
+        to.setPitch(l.getPitch());
+        float fall = player.getFallDistance();
+        movement.expectOwnTeleport();
+        Compat.teleport(player, to);
+        player.setFallDistance(fall);
+    }
+}

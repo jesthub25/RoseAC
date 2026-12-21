@@ -1,0 +1,91 @@
+# RoseAC genel ayarları
+# Kontroller: kontroller.yml | Cezalar: cezalar.yml | Mesajlar: messages.yml
+# Değişiklikten sonra: /roseac yenile
+
+# true: hiçbir şeyi engellemez ve ceza vermez, yalnızca bildirir (ilk kurulumda denemek için)
+sadece-bildirim: false
+
+# Girişten sonra hareket kontrollerinin başlaması için beklenen tik (20 tik = 1 saniye)
+giris-bekleme-tik: 40
+
+# Geyser/Floodgate ile giren Bedrock oyuncuları kontrol edilmesin (fizikleri farklıdır)
+bedrock-atla: true
+
+# Bu dünyalarda hiçbir kontrol yapılmaz
+kapali-dunyalar: []
+
+# Sunucu TPS değeri bunun altına düşerse ihlal sayılmaz
+en-dusuk-tps: 16.0
+
+# Bir saniyede izin verilen en fazla vuruş (AutoClicker-A). Fazlası iptal edilir
+en-yuksek-cps: 22
+
+# Bir saniyede konabilecek en fazla blok (FastPlace-A)
+saniyede-blok: 22
+
+# Bir oyuncudan saniyede kabul edilen en fazla paket (PacketFlood-A)
+paket-siniri: 800
+
+# Bağlantısı sağlam olduğu hâlde gecikme ölçümüne bu kadar saniye cevap vermeyen istemci atılır (0 = kapalı)
+gecikme-cevap-suresi: 40
+
+bildirim:
+  konsol: true
+  # Aynı oyuncunun aynı kontrolü için iki bildirim arası en az süre. Aradakiler "x5" olarak toplanır
+  aralik-ms: 1500
+  # Boş bırakılırsa ses çalmaz
+  ses: "block.note_block.pling"
+  # roseac.bildirim izni olanlarda bildirimler girişte açık olsun
+  giriste-acik: true
+
+kayit:
+  # plugins/RoseAC/kayitlar/2026-01-31.log
+  dosya: true
+  # sqlite, mysql veya kapali
+  veritabani: sqlite
+  # Bu günden eski kayıtlar silinir (0 = hiç silinmez)
+  saklama-gun: 30
+  mysql:
+    adres: localhost
+    port: 3306
+    veritabani: roseac
+    kullanici: root
+    sifre: ""
+
+# Discord'a kayıt gönderme. Kurulum: kanal ayarları > Entegrasyonlar > Webhook > URL'yi kopyala,
+# aşağıya yapıştır, aktif: true yap, /roseac yenile yaz ve /roseac webhook ile dene.
+discord:
+  aktif: false
+  # Her şey buraya gider
+  webhook: ""
+  # İstersen uyarıları ve cezaları ayrı kanallara gönder (boşsa yukarıdaki kullanılır)
+  uyari-webhook: ""
+  ceza-webhook: ""
+  # Hile uyarıları gönderilsin mi, hangi ihlal seviyesinden sonra
+  uyarilar: true
+  en-az-vl: 5
+  # Atılma ve ban kayıtları gönderilsin mi
+  cezalar: true
+  # Ceza mesajında etiketlenecekler: "@here", "@everyone" veya "<@&ROL_ID>" (boş = etiket yok)
+  ceza-etiket: ""
+  isim: "RoseAC"
+  # Webhook profil resmi adresi (boş = Discord'daki)
+  resim: ""
+
+istemci:
+  # İstemci markasında bu kelimelerden biri geçerse Client-A işaretlenir
+  yasakli-markalar:
+    - wurst
+    - meteor
+    - liquidbounce
+    - aristois
+    - impact
+    - vape
+    - bleachhack
+    - thunderhack
+  # İstemcinin kaydettiği eklenti kanallarında bu kelimelerden biri geçerse Client-A işaretlenir
+  yasakli-kanallar:
+    - wurst
+    - meteor-client
+    - liquidbounce
+    - baritone

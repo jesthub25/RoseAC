@@ -1,0 +1,125 @@
+package org.jestron.roseac.config;
+
+import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.plugin.java.JavaPlugin;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.logging.Logger;
+
+/** cezalar.yml: ceza tanimlari, kademeli ceza ve ban dalgasi. */
+public final class Punishments {
+
+    public enum Kind { KICK, BAN, KOMUT }
+
+    /** Bir ceza tanimi. */
+    public static final class Punishment {
+        public String name;
+        public Kind kind;
+        /** Milisaniye; 0 = suresiz. */
+        public long duration;
+        public String reason;
+        public List<String> commands;
+        public boolean announce;
+    }
+
+    private final Map<String, Punishment> all = new LinkedHashMap<>();
+    public final boolean escalate;
+    public final String escalateFrom;
+    public final int escalateCount;
+    public final int escalateDays;
+    public final String escalateTo;
+    public final boolean wave;
+    public final int waveMinutes;
+
+    private Punishments(YamlConfiguration y, Logger log) {
+        ConfigurationSection s = y.getConfigurationSection("cezalar");
+        if (s != null) {
+            for (String name : s.getKeys(false)) {
+                ConfigurationSection c = s.getConfigurationSection(name);
+                if (c == null) {
+                    continue;
+                }
+                Punishment p = new Punishment();
+                p.name = name.toLowerCase(Locale.ROOT);
+                String kind = c.getString("tur", "kick").toLowerCase(Locale.ROOT);
+                p.kind = kind.equals("ban") ? Kind.BAN : kind.equals("komut") ? Kind.KOMUT : Kind.KICK;
+                p.duration = duration(c.getString("sure", "0"));
+                p.reason = c.getString("sebep", "Hile kullanımı");
+                p.commands = c.getStringList("komutlar");
+                p.announce = c.getBoolean("duyuru");
+                all.put(p.name, p);
+            }
+        }
+        escalate = y.getBoolean("kademeli.aktif");
+        escalateFrom = y.getString("kademeli.ceza", "kick").toLowerCase(Locale.ROOT);
+        escalateCount = Math.max(1, y.getInt("kademeli.adet", 3));
+        escalateDays = Math.max(1, y.getInt("kademeli.gun", 7));
+        escalateTo = y.getString("kademeli.sonraki", "gecici-ban").toLowerCase(Locale.ROOT);
+        wave = y.getBoolean("ban-dalgasi.aktif");
+        waveMinutes = Math.max(1, y.getInt("ban-dalgasi.dakika", 60));
+        if (escalate && !all.containsKey(escalateTo)) {
+            log.warning("cezalar.yml: kademeli.sonraki tanımsız: " + escalateTo);
+        }
+    }
+
+    public static Punishments load(JavaPlugin plugin) throws IOException, InvalidConfigurationException {
+        return new Punishments(ConfigFile.load(plugin, "cezalar.yml"), plugin.getLogger());
+    }
+
+    public Punishment get(String name) {
+        return name == null ? null : all.get(name.toLowerCase(Locale.ROOT));
+    }
+
+    /** yok + tanimli butun cezalar. */
+    public List<String> names() {
+        List<String> out = new ArrayList<>();
+        out.add("yok");
+        out.addAll(all.keySet());
+        return out;
+    }
+
+    /** 30s, 10m, 2h, 7d, 1w; gecersiz ya da 0 ise 0. */
+    public static long duration(String s) {
+        long total = 0, n = 0;
+        boolean digits = false;
+        for (char c : s.trim().toLowerCase(Locale.ROOT).toCharArray()) {
+            if (c >= '0' && c <= '9') {
+                n = n * 10 + c - '0';
+                digits = true;
+                continue;
+            }
+            if (!digits) {
+                return 0;
+            }
+            long unit = c == 's' ? 1000L : c == 'm' ? 60_000L : c == 'h' ? 3_600_000L : c == 'd' ? 86_400_000L : c == 'w' ? 604_800_000L : 0;
+            if (unit == 0) {
+                return 0;
+            }
+            total += n * unit;
+            n = 0;
+            digits = false;
+        }
+        return total;
+    }
+
+    public static String format(long ms) {
+        if (ms <= 0) {
+            return "süresiz";
+        }
+        long m = ms / 60_000L;
+        if (m < 1) {
+            return ms / 1000 + " saniye";
+        }
+        if (m < 60) {
+            return m + " dakika";
+        }
+        return m < 1440 ? m / 60 + " saat" : m / 1440 + " gün";
+    }
+}

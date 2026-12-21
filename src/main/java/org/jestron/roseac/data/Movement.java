@@ -1,0 +1,791 @@
+package org.jestron.roseac.data;
+
+import org.bukkit.Location;
+import org.bukkit.WorldBorder;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
+import org.bukkit.util.BoundingBox;
+import org.jestron.roseac.check.CheckConfig;
+import org.jestron.roseac.check.CheckType;
+import org.jestron.roseac.net.Pkt;
+import org.jestron.roseac.physics.Knock;
+import org.jestron.roseac.physics.MoveInput;
+import org.jestron.roseac.physics.MoveResult;
+import org.jestron.roseac.physics.MoveResult.Mode;
+import org.jestron.roseac.physics.MovementEngine;
+import org.jestron.roseac.world.BlockInfo;
+import org.jestron.roseac.world.Traits;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Locale;
+
+/** Hareket paketlerini fizik motorundan gecirir ve hareket kontrollerini yurutur. */
+public final class Movement {
+
+    private static final long TICK = 50_000_000L;
+
+    private final PlayerData d;
+    private final MovementEngine engine = new MovementEngine();
+    private final MoveInput in = new MoveInput();
+    public final List<Knock> knocks = new ArrayList<>();
+    public MoveResult last = new MoveResult();
+
+    // Isinlanma
+    private int waitingTeleports = 1;
+    private int teleportTick;
+    private boolean teleportNext;
+    private boolean ownTeleport;
+    private int ownTeleportTick;
+
+    // Paket akisi
+    private long lastMove;
+    private boolean lastPosition = true;
+    private int packetsSinceAck;
+    private int emptyAcks;
+    private long emptyAckStart;
+    private double blinkBuffer;
+
+    // Birikimler
+    private double advantage;
+    private double slowUse;
+    private double slowSneak;
+    private double spoofBuffer;
+    private double sprintBuffer;
+    private int silentGround;
+    private double fall;
+    private int groundTicks;
+    private int airTicks;
+    private double velocityBuffer;
+    private int glideRequest = -100;
+    private double speedBefore;
+    private long firstSinceAck;
+    private boolean claimedGround = true;
+
+    // Zamanlayici
+    private long balance;
+    private long clockNow;
+    private long clockMove;
+    private long clockBefore;
+    private boolean movedSinceAck;
+    private double timerBuffer;
+
+    // Arac
+    private double vx, vy, vz;
+    private boolean vehicleKnown;
+    private int vehicleAir;
+    private double vehicleBuffer;
+    private double vehicleSpeedBuffer;
+
+    Movement(PlayerData d) {
+        this.d = d;
+        long now = System.nanoTime();
+        balance = now - 5_000_000_000L;
+        clockNow = clockMove = clockBefore = now;
+    }
+
+    void reset() {
+        advantage = 0;
+        slowUse = 0;
+        slowSneak = 0;
+        spoofBuffer = 0;
+        fall = 0;
+        knocks.clear();
+        groundTicks = 0;
+    }
+
+    // ------------------------------------------------------------------ isinlanma
+
+    void onTeleport(Pkt p) {
+        waitingTeleports++;
+        teleportTick = d.serverTick;
+        ownTeleport = false;
+        knocks.clear();
+    }
+
+    void onTeleportAck() {
+        if (waitingTeleports > 0) {
+            waitingTeleports--;
+            teleportNext = true;
+        }
+    }
+
+    void expectOwnTeleport() {
+        ownTeleport = true;
+        ownTeleportTick = d.serverTick;
+    }
+
+    void onGlideRequest() {
+        glideRequest = d.clientTick;
+    }
+
+    void serverTick() {
+        if (waitingTeleports > 0 && d.serverTick - teleportTick > 100 + d.ping() / 50) {
+            waitingTeleports = 0;
+        }
+        if (ownTeleport && d.serverTick - ownTeleportTick > 10) {
+            ownTeleport = false;
+        }
+        if (d.frozen && d.frozenAt != null && d.frozenAt.getWorld() == d.player.getWorld()
+                && d.frozenAt.distanceSquared(d.player.getLocation()) > 0.05) {
+            Location f = d.frozenAt.clone();
+            f.setYaw(d.player.getLocation().getYaw());
+            f.setPitch(d.player.getLocation().getPitch());
+            expectOwnTeleport();
+            org.jestron.roseac.compat.Compat.teleport(d.player, f);
+        }
+    }
+
+    // ------------------------------------------------------------------ islem onayi
+
+    void onAck(Pkt p) {
+        clockNow = p.clock;
+        if (movedSinceAck) {
+            clockBefore = clockMove;
+            clockMove = clockNow;
+            movedSinceAck = false;
+        }
+        for (Knock k : knocks) {
+            k.possible |= d.acked >= k.before;
+            k.certain |= d.acked >= k.after;
+            if (k.certain && !k.measured) {
+                k.silent++;
+            }
+        }
+        silentKnock();
+        // Blink: onaylar duzenli gelirken hareketin durmasi
+        if (packetsSinceAck == 0) {
+            if (emptyAcks == 0) {
+                emptyAckStart = p.time;
+            }
+            emptyAcks++;
+        } else {
+            emptyAcks = 0;
+        }
+        packetsSinceAck = 0;
+    }
+
+    /** Geri tepme kesin ulastigi halde hic kipirdamayan oyuncu. */
+    private void silentKnock() {
+        if (knocks.isEmpty()) {
+            return;
+        }
+        Knock k = knocks.get(0);
+        if (k.silent < 8) {
+            return;
+        }
+        knocks.remove(0);
+        boolean free = last.mode == Mode.NORMAL && !last.webNear && !last.waterNear && !last.nearDynamic && !last.nearWall;
+        if (!k.required || !k.set || k.horizontal() < 0.15 || !free || d.isExempt() || d.bypassed() || d.inVehicle
+                || d.player.isDead() || waitingTeleports > 0 || excused(last)) {
+            return;
+        }
+        velocityBuffer++;
+        CheckConfig c = d.config(CheckType.VELOCITY_A);
+        if (velocityBuffer >= c.pick(4, 2.5, 1.5)) {
+            velocityBuffer *= 0.7;
+            d.flag(CheckType.VELOCITY_A, 1, String.format(Locale.ROOT, "alinan=%%0 beklenen=(%.2f %.2f %.2f)", k.x, k.y, k.z));
+        }
+    }
+
+    void onVelocity(Pkt p, boolean set) {
+        if (knocks.size() > 12) {
+            knocks.remove(0);
+        }
+        knocks.add(new Knock(p.x, p.y, p.z, set, p.sent, p.sent + 1, true));
+    }
+
+    /** Istemci tarafinda olusan ama paketi olmayan itme (olta). */
+    public void addOptional(double x, double y, double z) {
+        knocks.add(new Knock(x, y, z, false, d.net.acked, d.net.sent + 12, false));
+        knocks.get(knocks.size() - 1).possible = true;
+    }
+
+    // ------------------------------------------------------------------ hareket
+
+    void onMove(Pkt p) {
+        if (teleportNext && p.hasPos) {
+            teleportNext = false;
+            d.move.teleport(p.x, p.y, p.z);
+            rotate(p);
+            advantage = Math.min(advantage, 0.1);
+            d.exempt(2);
+            lastPosition = true;
+            lastMove = p.time;
+            return;
+        }
+        if (p.hasPos && p.hasRot && d.protocol >= 755 && p.x == d.move.x && p.y == d.move.y && p.z == d.move.z) {
+            // 1.17+ istemci sag tikta ayni konumu bir kez daha gonderir; tik degildir.
+            d.building.extraLook(p.yaw, p.pitch);
+            return;
+        }
+        d.clientTick++;
+        if (++packetsSinceAck == 1) {
+            firstSinceAck = p.time;
+        }
+        movedSinceAck = true;
+        boolean blink = p.hasPos && blink(p);
+        boolean fast = timer(p);
+        double nx = p.hasPos ? p.x : d.move.x, ny = p.hasPos ? p.y : d.move.y, nz = p.hasPos ? p.z : d.move.z;
+        boolean gap = p.time - lastMove > 75_000_000L;
+        for (Tracked t : d.tracked.values()) {
+            t.advance(d.acked, d.clientTick, d.coarse && gap);
+        }
+        d.combat.beforeMove(p);
+        d.building.beforeMove(p);
+        rotate(p);
+        if (waitingTeleports > 0 || ownTeleport) {
+            follow(nx, ny, nz, p);
+            return;
+        }
+        if (d.consumeExempt() || d.bypassed() || d.inVehicle || d.player.isDead()) {
+            follow(nx, ny, nz, p);
+            if (d.player.isOnGround()) {
+                remember(nx, ny, nz);
+            }
+            return;
+        }
+        build(p, gap);
+        speedBefore = d.move.speed();
+        MoveResult r = engine.move(d.move, in, d.view, nx, ny, nz, knocks);
+        last = r;
+        lastPosition = p.hasPos;
+        lastMove = p.time;
+        if (r.skipped) {
+            advantage = 0;
+            knocks.clear();
+            return;
+        }
+        boolean caught = false;
+        velocity(r);
+        caught |= simulate(r);
+        caught |= slow(r);
+        caught |= ground(r, p, nx, ny, nz);
+        caught |= sprint(r);
+        if (r.phased) {
+            caught |= phase(r);
+        }
+        d.misc.afterMove(r, p);
+        if (fast || blink) {
+            caught = true;
+        }
+        if (caught) {
+            d.setback();
+        } else if (r.total() < 0.01) {
+            d.lastGood = new Location(d.player.getWorld(), nx, ny, nz);
+            if (d.move.ground && r.floor < 0.01 && !r.nearDynamic && advantage < 0.05 && groundTicks > 1) {
+                d.safe = d.lastGood;
+            }
+        }
+    }
+
+    private void remember(double x, double y, double z) {
+        d.safe = new Location(d.player.getWorld(), x, y, z);
+        d.lastGood = d.safe;
+    }
+
+    private void rotate(Pkt p) {
+        d.move.lastYaw = d.move.yaw;
+        d.move.lastPitch = d.move.pitch;
+        if (p.hasRot) {
+            d.move.yaw = p.yaw;
+            d.move.pitch = p.pitch;
+        }
+    }
+
+    private void follow(double x, double y, double z, Pkt p) {
+        d.move.follow(x, y, z);
+        lastPosition = p.hasPos;
+        lastMove = p.time;
+        advantage = 0;
+        fall = 0;
+        airTicks = 0;
+        groundTicks = 0;
+        for (Iterator<Knock> it = knocks.iterator(); it.hasNext(); ) {
+            if (it.next().certain) {
+                it.remove();
+            }
+        }
+    }
+
+    private void build(Pkt p, boolean gap) {
+        int t = d.clientTick;
+        in.reset();
+        in.position = p.hasPos;
+        in.coarse = d.coarse;
+        in.hidden = !lastPosition || gap;
+        in.walkSpeed = d.walkSpeed.max();
+        in.sprintMaybe = d.sprinting || t - d.sprintOff <= 3 || d.serverSprint.max() > 0;
+        in.walkMaybe = !d.sprinting || t - d.sprintOn <= 3;
+        in.sneakMaybe = d.sneaking || t - d.sneakOff <= 3;
+        in.sneakSure = d.sneaking && t - d.sneakOn > 4 && d.sneakSpeed.steady() && !last.waterNear;
+        in.sneakFactor = d.sneakSpeed.max();
+        for (int i = 0; i < d.jumpAmplifier.size(); i++) {
+            double boost = d.jumpAmplifier.get(i) * (double) 0.1f;
+            in.jumps.add(d.jumpPower.now() + boost);
+            if (!d.jumpPower.steady()) {
+                in.jumps.add(d.jumpPower.max() + boost);
+                in.jumps.add(d.jumpPower.min() + boost);
+            }
+        }
+        in.gravity = d.gravity.now();
+        if (!d.gravity.steady()) {
+            in.extraV += Math.abs(d.gravity.max() - d.gravity.min());
+        }
+        in.slowFallMaybe = d.slowFalling.max() > 0;
+        in.slowFallSure = d.slowFalling.min() > 0;
+        if (d.levitation.max() > 0) {
+            for (int i = 0; i < d.levitation.size(); i++) {
+                in.levitation.add((int) d.levitation.get(i));
+            }
+        }
+        in.dolphin = d.dolphin.max() > 0;
+        in.depthStrider = d.strider.max();
+        in.stepHeight = d.step.max();
+        in.useSure = d.handSlows && d.handRaised > 6 + d.ping() / 50 && d.misc.holdingUse() && !d.legacy;
+        in.glideMaybe = d.gliding.max() > 0 || t - glideRequest <= 4;
+        in.glideSure = d.gliding.min() > 0 && t - glideRequest > 4 && !last.waterNear;
+        in.rockets = in.glideMaybe && d.serverTick <= d.rocketUntil ? 3 : 0;
+        in.attacks = d.combat.attacksThisTick();
+        in.halfWidth = d.width / 2;
+        double tall = d.height.max(), low = d.height.min();
+        if (in.sneakMaybe) {
+            low = Math.min(low, 1.5);
+        }
+        if (last.waterNear || in.glideMaybe) {
+            low = Math.min(low, 0.6);
+        }
+        if (low < 1.75) {
+            tall = Math.max(tall, Math.abs(d.width - 0.6) < 0.01 ? 1.8 : tall);
+        }
+        in.tallHeight = tall;
+        in.lowHeight = low;
+        if (d.legacy) {
+            in.extraH += 0.03;
+            in.extraV += 0.03;
+        }
+        in.uncertain.addAll(d.uncertain);
+    }
+
+    // ------------------------------------------------------------------ simulasyon sonucu
+
+    /** Ucuz kontroller sapma gosterdiginde bakilan pahali istisnalar. */
+    private boolean excused(MoveResult r) {
+        double x = d.move.x, y = d.move.y, z = d.move.z;
+        WorldBorder b = d.player.getWorld().getWorldBorder();
+        double half = b.getSize() / 2;
+        if (half < 2.9E7) {
+            double ex = half - Math.abs(x - b.getCenter().getX()), ez = half - Math.abs(z - b.getCenter().getZ());
+            if (Math.min(ex, ez) < 2) {
+                return true;
+            }
+        }
+        BoundingBox box = new BoundingBox(x - 1.4, y - 1.4, z - 1.4, x + 1.4, y + 2.6, z + 1.4);
+        Collection<Entity> near = d.player.getWorld().getNearbyEntities(box);
+        int push = 0;
+        for (Entity e : near) {
+            if (e == d.player) {
+                continue;
+            }
+            String type = e.getType().name();
+            if (type.contains("BOAT") || type.contains("RAFT") || type.equals("SHULKER") || type.contains("GHAST") || type.contains("MINECART")) {
+                return true;
+            }
+            if (e instanceof LivingEntity && !type.equals("ARMOR_STAND")) {
+                push++;
+            }
+        }
+        if (push > 0) {
+            double slack = Math.min(0.3, 0.08 * push);
+            r.h = Math.max(0, r.h - slack);
+        }
+        return d.plugin.world().pistonNear(d.player.getWorld(), x, y, z);
+    }
+
+    private boolean simulate(MoveResult r) {
+        if (r.total() > 0.004 && excused(r)) {
+            r.h = 0;
+            r.v = 0;
+        }
+        double off = r.total();
+        if (off < 0.004) {
+            advantage = Math.max(0, advantage * 0.985 - 0.0005);
+            return false;
+        }
+        CheckType type = classify(r);
+        CheckConfig c = d.config(type);
+        advantage += off;
+        double instant = c.pick(0.3, 0.12, 0.06), total = c.pick(1.0, 0.4, 0.2);
+        if (off < instant && advantage < total) {
+            return false;
+        }
+        double weight = 1 + Math.min(4, off * 4);
+        advantage = Math.min(advantage, total * 0.6);
+        String detail = String.format(Locale.ROOT, "sapma=%.3f (yatay %.3f, dikey %.3f) hiz=%.3f dy=%.3f beklenen-dy=%.3f",
+                off, r.h, r.v, r.speed(), r.dy, r.expectedY);
+        return d.flag(type, weight, detail);
+    }
+
+    private CheckType classify(MoveResult r) {
+        if (r.mode == Mode.GLIDE) {
+            return CheckType.ELYTRA_A;
+        }
+        if (r.mode == Mode.STUCK) {
+            return CheckType.NOWEB_A;
+        }
+        if (r.mode == Mode.WATER || r.mode == Mode.LAVA) {
+            return r.v > r.h ? CheckType.JESUS_A : CheckType.WATERSPEED_A;
+        }
+        if (r.mode == Mode.CLIMB) {
+            return CheckType.FASTCLIMB_A;
+        }
+        if (r.v >= r.h) {
+            if (r.waterNear && r.floor > 0.3 && r.dy > -0.05 && standingOnFluid()) {
+                return CheckType.JESUS_A;
+            }
+            if (r.dy > r.expectedY && r.dy > 0.001) {
+                if (r.wasGround) {
+                    if (r.dy > 0.55 && r.floor < 0.05) {
+                        return CheckType.STEP_A;
+                    }
+                    if (r.dy < 0.41) {
+                        return d.combat.recentAttack(6) ? CheckType.CRITICALS_A : CheckType.STEP_A;
+                    }
+                    return CheckType.HIGHJUMP_A;
+                }
+                if (r.nearWall) {
+                    return CheckType.SPIDER_A;
+                }
+            }
+            return CheckType.FLY_A;
+        }
+        if (!r.wasGround && r.speed() <= speedBefore / 0.91 + 0.06) {
+            return CheckType.STRAFE_A;
+        }
+        return CheckType.SPEED_A;
+    }
+
+    private boolean standingOnFluid() {
+        int x = (int) Math.floor(d.move.x), z = (int) Math.floor(d.move.z);
+        for (int y = 0; y < 2; y++) {
+            BlockInfo b = d.view.at(x, (int) Math.floor(d.move.y - 0.2) - y, z);
+            if (b.solid()) {
+                return false;
+            }
+            if (b.fluid > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean slow(MoveResult r) {
+        boolean out = false;
+        if (in.useSure && r.slowH > 0.01 && r.total() < 0.05) {
+            CheckConfig c = d.config(CheckType.NOSLOW_A);
+            slowUse += r.slowH;
+            if (slowUse > c.pick(1.0, 0.45, 0.25)) {
+                slowUse *= 0.5;
+                out = d.flag(CheckType.NOSLOW_A, 1, String.format(Locale.ROOT, "fazlalik=%.3f hiz=%.3f esya=%s", r.slowH, r.speed(), d.misc.usedItem()));
+            }
+        } else {
+            slowUse = Math.max(0, slowUse - 0.05);
+        }
+        if (in.sneakSure && !in.useSure && r.slowH > 0.01 && r.total() < 0.05) {
+            CheckConfig c = d.config(CheckType.NOSLOW_B);
+            slowSneak += r.slowH;
+            if (slowSneak > c.pick(1.0, 0.45, 0.25)) {
+                slowSneak *= 0.5;
+                out |= d.flag(CheckType.NOSLOW_B, 1, String.format(Locale.ROOT, "fazlalik=%.3f hiz=%.3f", r.slowH, r.speed()));
+            }
+        } else {
+            slowSneak = Math.max(0, slowSneak - 0.05);
+        }
+        return out;
+    }
+
+    // ------------------------------------------------------------------ yer durumu
+
+    private boolean ground(MoveResult r, Pkt p, double nx, double ny, double nz) {
+        boolean soft = r.mode != Mode.NORMAL || r.waterNear || r.webNear || r.honeyNear;
+        if (d.move.groundMaybe) {
+            groundTicks++;
+            airTicks = 0;
+        } else {
+            airTicks++;
+            groundTicks = 0;
+        }
+        boolean out = false;
+        if (p.ground && !r.groundPossible && !soft && !r.nearDynamic && r.floor > 0.05) {
+            if (!excused(r)) {
+                CheckConfig c = d.config(CheckType.NOFALL_A);
+                spoofBuffer += fall > 2.5 && r.floor > 0.4 ? 1 : 0.5;
+                if (spoofBuffer >= c.pick(3, 1.5, 1)) {
+                    spoofBuffer = Math.max(0, spoofBuffer - 0.5);
+                    out = d.flag(CheckType.NOFALL_A, 1, String.format(Locale.ROOT, "yere-uzaklik=%.2f dusus=%.1f", Math.min(99, r.floor), fall));
+                    if (out) {
+                        restoreFall();
+                        // Geri cekmek yerine dususu geri yaziyoruz: yere inince hasar normal uygulanir.
+                        out = false;
+                    }
+                }
+            }
+        } else {
+            spoofBuffer = Math.max(0, spoofBuffer - 0.02);
+        }
+        if (!p.ground && d.move.ground && !soft && !r.nearDynamic && r.floor < 0.001 && onFlat(nx, ny, nz)) {
+            if (++silentGround > d.config(CheckType.NOFALL_A).pick(12, 8, 6)) {
+                silentGround = 4;
+                d.flag(CheckType.NOFALL_A, 1, "yerdeyken havada bildiriyor");
+            }
+        } else if (p.ground) {
+            silentGround = 0;
+        }
+        if (d.move.ground || soft || d.levitation.max() > 0 || d.slowFalling.max() > 0) {
+            fall = 0;
+        } else if (r.dy < 0) {
+            fall -= r.dy;
+        }
+        return out;
+    }
+
+    private void restoreFall() {
+        if (fall > d.player.getFallDistance()) {
+            d.player.setFallDistance((float) fall);
+        }
+    }
+
+    /** Ayak altinda ziplatan ya da ozel bir blok yok mu. */
+    private boolean onFlat(double x, double y, double z) {
+        BlockInfo b = d.view.at((int) Math.floor(x), (int) Math.floor(y - 0.01), (int) Math.floor(z));
+        return b.solid() && !b.traits.is(Traits.SLIME | Traits.BED | Traits.HONEY | Traits.DYNAMIC);
+    }
+
+    private boolean sprint(MoveResult r) {
+        int t = d.clientTick;
+        boolean steady = d.sprinting && t - d.sprintOn > 5 && r.wasGround && d.move.ground && r.mode == Mode.NORMAL
+                && !r.nearWall && r.friction == 0.6 && !r.jumped && r.knocksUsed == 0 && r.total() < 0.004 && d.walkSpeed.steady()
+                && !in.hidden && in.attacks == 0 && !r.stepped;
+        if (!steady) {
+            return false;
+        }
+        double accel = in.walkSpeed * 1.3;
+        double need = r.input * accel;
+        double diff = Math.abs(wrap(r.inputAngle - d.move.yaw));
+        if (need > in.walkSpeed * 1.12 && diff > 62) {
+            sprintBuffer++;
+            CheckConfig c = d.config(CheckType.SPRINT_A);
+            if (sprintBuffer > c.pick(14, 8, 5)) {
+                sprintBuffer *= 0.6;
+                return d.flag(CheckType.SPRINT_A, 1, String.format(Locale.ROOT, "aci=%.0f hiz=%.3f", diff, r.speed()));
+            }
+        } else {
+            sprintBuffer = Math.max(0, sprintBuffer - 0.5);
+        }
+        return false;
+    }
+
+    static double wrap(double a) {
+        a %= 360;
+        return a >= 180 ? a - 360 : a < -180 ? a + 360 : a;
+    }
+
+    private boolean phase(MoveResult r) {
+        if (excused(r) || r.nearDynamic || in.hidden && in.coarse) {
+            return false;
+        }
+        return d.flag(CheckType.PHASE_A, 1, String.format(Locale.ROOT, "konum=%.1f %.1f %.1f", d.move.x, d.move.y, d.move.z));
+    }
+
+    // ------------------------------------------------------------------ geri tepme
+
+    private void velocity(MoveResult r) {
+        if (knocks.isEmpty()) {
+            return;
+        }
+        for (int i = 0; i < r.knocksUsed && !knocks.isEmpty(); i++) {
+            Knock k = knocks.get(0);
+            if (k.required && k.set && k.best < 0.02) {
+                velocityBuffer = Math.max(0, velocityBuffer - 0.6);
+            } else if (k.required && !k.certain && k.best > 0.05) {
+                // Baska bir ihtimale denk geldi; kesinlesene kadar beklenir.
+                break;
+            }
+            knocks.remove(0);
+        }
+        for (Iterator<Knock> it = knocks.iterator(); it.hasNext(); ) {
+            Knock k = it.next();
+            if (!k.certain) {
+                break;
+            }
+            if (!k.measured) {
+                continue;
+            }
+            it.remove();
+            if (!k.required || !k.set || in.hidden && in.coarse && k.horizontal() < 0.2) {
+                continue;
+            }
+            double power = Math.sqrt(k.x * k.x + k.y * k.y + k.z * k.z);
+            if (power < 0.15 || k.best < 0.03) {
+                velocityBuffer = Math.max(0, velocityBuffer - 0.6);
+                continue;
+            }
+            CheckConfig c = d.config(CheckType.VELOCITY_A);
+            if (k.best < c.pick(0.12, 0.06, 0.04) || knocks.size() > 0 || excused(r) || r.nearDynamic) {
+                continue;
+            }
+            velocityBuffer++;
+            if (velocityBuffer >= c.pick(4, 2.5, 1.5)) {
+                velocityBuffer *= 0.7;
+                double pct = Math.max(0, 100 - 100 * k.best / power);
+                d.flag(CheckType.VELOCITY_A, 1, String.format(Locale.ROOT, "alinan=%%%.0f sapma=%.3f beklenen=(%.2f %.2f %.2f)", pct, k.best, k.x, k.y, k.z));
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ zaman
+
+    /** Her hareket 50 ms eder; toplam, istemcinin gecirdigi gercek zamani asamaz. */
+    private boolean timer(Pkt p) {
+        balance += TICK;
+        boolean out = false;
+        if (balance > p.time) {
+            balance -= TICK;
+            CheckConfig c = d.config(CheckType.TIMER_A);
+            if (!d.isExempt() && !d.bypassed() && waitingTeleports == 0) {
+                timerBuffer++;
+                if (timerBuffer > c.pick(8, 3, 1)) {
+                    timerBuffer -= 1;
+                    out = d.flag(CheckType.TIMER_A, 1, "istemci sunucudan hizli");
+                }
+            }
+        } else {
+            timerBuffer = Math.max(0, timerBuffer - 0.01);
+        }
+        long floor = clockBefore - 150_000_000L;
+        long hard = Math.min(p.time - 650_000_000L, clockNow - 150_000_000L);
+        balance = Math.max(balance, Math.max(floor, hard));
+        return out;
+    }
+
+    /** Islem onaylari akarken susan, ardindan bir anda hareket bosaltan baglanti. */
+    private boolean blink(Pkt p) {
+        if (packetsSinceAck == 1) {
+            quietBefore = emptyAcks >= 6 && p.time - emptyAckStart > emptyAcks * 35_000_000L ? p.time - emptyAckStart : 0;
+            boolean falling = airTicks > 1 && !claimedGround && last.mode == Mode.NORMAL && !last.webNear && !last.waterNear
+                    && !last.nearDynamic && d.levitation.max() == 0 && d.slowFalling.max() == 0;
+            if (quietBefore > 300_000_000L && falling) {
+                // Havada dusen vanilla istemci her tik hareket gonderir.
+                blinkBuffer++;
+            }
+        } else if (packetsSinceAck == 6 && quietBefore > 300_000_000L && p.time - firstSinceAck < 40_000_000L) {
+            blinkBuffer++;
+        }
+        claimedGround = p.ground;
+        CheckConfig c = d.config(CheckType.TIMER_B);
+        if (blinkBuffer >= c.pick(5, 3, 2)) {
+            blinkBuffer *= 0.5;
+            if (!d.isExempt() && !d.bypassed()) {
+                return d.flag(CheckType.TIMER_B, 1, "sessizlik=" + quietBefore / 1_000_000 + " ms");
+            }
+        }
+        blinkBuffer = Math.max(0, blinkBuffer - 0.002);
+        return false;
+    }
+
+    private long quietBefore;
+
+    // ------------------------------------------------------------------ arac
+
+    void onVehicle(Pkt p) {
+        d.clientTick++;
+        packetsSinceAck++;
+        movedSinceAck = true;
+        if (!vehicleKnown || !d.inVehicle || d.flightAllowed || d.bypassed()) {
+            vehicleKnown = true;
+            vx = p.x;
+            vy = p.y;
+            vz = p.z;
+            vehicleAir = 0;
+            return;
+        }
+        double dx = p.x - vx, dy = p.y - vy, dz = p.z - vz;
+        vx = p.x;
+        vy = p.y;
+        vz = p.z;
+        double h = Math.sqrt(dx * dx + dz * dz);
+        Entity v = d.player.getVehicle();
+        if (v == null || h > 8 || Math.abs(dy) > 8) {
+            vehicleAir = 0;
+            return;
+        }
+        String type = v.getType().name();
+        boolean boat = type.contains("BOAT") || type.contains("RAFT");
+        boolean flying = type.contains("GHAST") || type.contains("PHANTOM") || type.contains("DRAGON");
+        if (flying || !d.player.getWorld().isChunkLoaded((int) Math.floor(p.x) >> 4, (int) Math.floor(p.z) >> 4)) {
+            vehicleAir = 0;
+            return;
+        }
+        boolean support = supported(p.x, p.y, p.z, v.getWidth() / 2 + 0.2);
+        vehicleAir = support ? 0 : vehicleAir + 1;
+        // Tekne her tik 0.04 duser; 12 tik havada kaldiktan sonra yukselmek ya da asili kalmak mumkun degil.
+        int free = boat ? 12 : 30;
+        if (vehicleAir > free && dy > -0.05) {
+            CheckConfig c = d.config(CheckType.VEHICLE_A);
+            vehicleBuffer++;
+            if (vehicleBuffer > c.pick(16, 8, 5) && !d.plugin.world().pistonNear(d.player.getWorld(), p.x, p.y, p.z)) {
+                vehicleBuffer *= 0.5;
+                if (d.flag(CheckType.VEHICLE_A, 1, String.format(Locale.ROOT, "arac=%s havada=%d tik dy=%.3f", type, vehicleAir, dy))) {
+                    d.player.leaveVehicle();
+                }
+            }
+        } else {
+            vehicleBuffer = Math.max(0, vehicleBuffer - 0.25);
+        }
+        double max = boat ? 3.8 : 1.6;
+        if (h > max) {
+            vehicleSpeedBuffer++;
+            if (vehicleSpeedBuffer > d.config(CheckType.VEHICLE_B).pick(12, 6, 3)) {
+                vehicleSpeedBuffer *= 0.5;
+                if (d.flag(CheckType.VEHICLE_B, 1, String.format(Locale.ROOT, "arac=%s hiz=%.2f", type, h))) {
+                    d.player.leaveVehicle();
+                }
+            }
+        } else {
+            vehicleSpeedBuffer = Math.max(0, vehicleSpeedBuffer - 0.25);
+        }
+    }
+
+    private boolean supported(double x, double y, double z, double r) {
+        int x1 = (int) Math.floor(x - r), x2 = (int) Math.floor(x + r), z1 = (int) Math.floor(z - r), z2 = (int) Math.floor(z + r);
+        for (int bx = x1; bx <= x2; bx++) {
+            for (int bz = z1; bz <= z2; bz++) {
+                for (int by = (int) Math.floor(y - 1.1); by <= (int) Math.floor(y + 1); by++) {
+                    BlockInfo b = d.view.at(bx, by, bz);
+                    if (b.solid() || b.fluid > 0 || b.traits.flags != 0 || d.isUncertain(bx, by, bz)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    public double advantage() {
+        return advantage;
+    }
+
+    public int airTicks() {
+        return airTicks;
+    }
+
+    boolean hidden() {
+        return in.hidden;
+    }
+
+    public void tolerateFireworkUntil(int tick) {
+        d.rocketUntil = Math.max(d.rocketUntil, tick);
+    }
+}

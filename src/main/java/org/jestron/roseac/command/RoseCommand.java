@@ -1,0 +1,392 @@
+package org.jestron.roseac.command;
+
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabCompleter;
+import org.bukkit.entity.Player;
+import org.jestron.roseac.RoseAC;
+import org.jestron.roseac.check.CheckConfig;
+import org.jestron.roseac.check.CheckType;
+import org.jestron.roseac.compat.ClientName;
+import org.jestron.roseac.compat.Compat;
+import org.jestron.roseac.compat.Sched;
+import org.jestron.roseac.config.Checks;
+import org.jestron.roseac.config.Punishments;
+import org.jestron.roseac.data.PlayerData;
+import org.jestron.roseac.gui.MainMenu;
+import org.jestron.roseac.gui.ProfileMenu;
+import org.jestron.roseac.violation.Alerts;
+import org.jestron.roseac.violation.Log;
+
+import java.io.IOException;
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.Date;
+import java.util.List;
+import java.util.Locale;
+
+/** /roseac */
+public final class RoseCommand implements CommandExecutor, TabCompleter {
+
+    private static final List<String> SUBS = Arrays.asList("menu", "bildirim", "ayrinti", "profil", "gecmis", "git", "dondur", "muaf", "sifirla",
+            "kontrol", "durum", "yenile", "webhook", "bandalgasi", "yardim");
+    private static final List<String> WATCH = Arrays.asList("menu", "bildirim", "ayrinti", "profil", "gecmis", "git", "durum", "yardim");
+
+    private final RoseAC plugin;
+
+    public RoseCommand(RoseAC plugin) {
+        this.plugin = plugin;
+    }
+
+    /** Ingilizce ve Turkce karakterli yazimlar. */
+    private static String name(String s) {
+        switch (s.toLowerCase(Locale.ROOT)) {
+            case "gui":
+            case "menü":
+                return "menu";
+            case "alerts":
+                return "bildirim";
+            case "verbose":
+            case "ayrıntı":
+                return "ayrinti";
+            case "profile":
+            case "info":
+                return "profil";
+            case "history":
+            case "logs":
+            case "log":
+            case "geçmiş":
+                return "gecmis";
+            case "tp":
+                return "git";
+            case "freeze":
+                return "dondur";
+            case "exempt":
+                return "muaf";
+            case "reset":
+            case "sıfırla":
+                return "sifirla";
+            case "check":
+                return "kontrol";
+            case "status":
+                return "durum";
+            case "reload":
+                return "yenile";
+            case "banwave":
+            case "bandalgası":
+                return "bandalgasi";
+            default:
+                return s.toLowerCase(Locale.ROOT);
+        }
+    }
+
+    private void say(CommandSender to, String key, Object... args) {
+        plugin.messages().send(to, key, args);
+    }
+
+    @Override
+    public boolean onCommand(CommandSender s, Command command, String label, String[] a) {
+        if (!s.hasPermission("roseac.izle") && !s.hasPermission("roseac.bildirim")) {
+            say(s, "komut.izin-yok");
+            return true;
+        }
+        String sub = a.length == 0 ? "yardim" : name(a[0]);
+        boolean needsAdmin = SUBS.contains(sub) && !WATCH.contains(sub);
+        String need = needsAdmin ? "roseac.admin" : sub.equals("bildirim") || sub.equals("ayrinti") ? "roseac.bildirim" : "roseac.izle";
+        if (!sub.equals("yardim") && !s.hasPermission(need)) {
+            say(s, "komut.izin-yok");
+            return true;
+        }
+        switch (sub) {
+            case "menu":
+                if (player(s)) {
+                    MainMenu.show(plugin, (Player) s);
+                }
+                break;
+            case "bildirim":
+                if (player(s)) {
+                    say(s, plugin.alerts().toggle((Player) s) ? "bildirim.acildi" : "bildirim.kapandi");
+                }
+                break;
+            case "ayrinti":
+                if (player(s)) {
+                    say(s, plugin.alerts().toggleVerbose((Player) s) ? "bildirim.ayrinti-acildi" : "bildirim.ayrinti-kapandi");
+                }
+                break;
+            case "profil":
+                profile(s, a);
+                break;
+            case "gecmis":
+                history(s, a);
+                break;
+            case "git":
+                go(s, a);
+                break;
+            case "dondur":
+                freeze(s, a);
+                break;
+            case "muaf":
+                exempt(s, a);
+                break;
+            case "sifirla": {
+                PlayerData d = target(s, a, "/roseac sifirla <oyuncu>");
+                if (d != null) {
+                    Arrays.fill(d.vl, 0);
+                    Arrays.fill(d.flags, 0);
+                    say(s, "komut.sifirlandi", "oyuncu", d.name);
+                }
+                break;
+            }
+            case "kontrol":
+                check(s, a);
+                break;
+            case "durum":
+                for (String l : plugin.messages().lines("menu.durum", "tps", String.format(Locale.ROOT, "%.1f", plugin.health().tps()),
+                        "yuk", String.format(Locale.ROOT, "%.3f", plugin.health().load()), "oyuncu", plugin.all().size(),
+                        "isaret", plugin.violations().total.get(), "ceza", plugin.punisher().total.get())) {
+                    s.sendMessage(l);
+                }
+                break;
+            case "yenile":
+                if (plugin.reload()) {
+                    say(s, "komut.yenilendi", "adet", plugin.activeChecks());
+                } else {
+                    say(s, "komut.hata");
+                }
+                break;
+            case "webhook":
+                say(s, plugin.discord().test() ? "komut.webhook" : "komut.webhook-kapali");
+                break;
+            case "bandalgasi":
+                s.sendMessage(plugin.messages().text("onek") + plugin.punisher().flushWave());
+                break;
+            default:
+                say(s, "komut.yardim", "surum", plugin.getDescription().getVersion());
+                break;
+        }
+        return true;
+    }
+
+    private boolean player(CommandSender s) {
+        if (s instanceof Player) {
+            return true;
+        }
+        say(s, "komut.yalniz-oyuncu");
+        return false;
+    }
+
+    private PlayerData target(CommandSender s, String[] a, String usage) {
+        if (a.length < 2) {
+            say(s, "komut.kullanim", "kullanim", usage);
+            return null;
+        }
+        Player p = Bukkit.getPlayer(a[1]);
+        PlayerData d = p == null ? null : plugin.data(p);
+        if (d == null) {
+            say(s, "komut.oyuncu-yok", "oyuncu", a[1]);
+        }
+        return d;
+    }
+
+    private void profile(CommandSender s, String[] a) {
+        PlayerData d = target(s, a, "/roseac profil <oyuncu>");
+        if (d == null) {
+            return;
+        }
+        if (s instanceof Player) {
+            ProfileMenu.show(plugin, (Player) s, d);
+            return;
+        }
+        s.sendMessage(d.name + " | VL " + Alerts.number(d.totalVl()) + " | ping " + d.ping() + " (" + Math.round(Math.max(0, d.transactionPing)) + ") | "
+                + ClientName.of(d.protocol) + " | " + d.brand);
+        for (CheckType t : CheckType.values()) {
+            if (d.flags[t.ordinal()] > 0) {
+                s.sendMessage(plugin.messages().text("menu.profil-ihlal", "kontrol", t.display(), "vl", Alerts.number(d.vl[t.ordinal()]), "adet", d.flags[t.ordinal()]));
+            }
+        }
+    }
+
+    private void history(CommandSender s, String[] a) {
+        if (a.length < 2) {
+            say(s, "komut.kullanim", "kullanim", "/roseac gecmis <oyuncu> [sayfa]");
+            return;
+        }
+        if (!plugin.log().database()) {
+            say(s, "komut.kayit-kapali");
+            return;
+        }
+        int page = 1;
+        if (a.length > 2) {
+            try {
+                page = Integer.parseInt(a[2]);
+            } catch (NumberFormatException e) {
+                say(s, "komut.gecersiz", "deger", a[2]);
+                return;
+            }
+        }
+        plugin.log().history(a[1], page, 10, p -> {
+            List<String> out = new ArrayList<>();
+            if (p.rows.isEmpty()) {
+                out.add(plugin.messages().text("komut.gecmis-bos"));
+            } else {
+                out.add(plugin.messages().text("komut.gecmis-baslik", "oyuncu", a[1], "sayfa", p.page, "toplam", p.pages));
+                SimpleDateFormat f = new SimpleDateFormat("dd.MM HH:mm:ss", Locale.ROOT);
+                for (Log.Row r : p.rows) {
+                    out.add(plugin.messages().text("komut.gecmis-satir", "zaman", f.format(new Date(r.time)), "kontrol", r.check,
+                            "vl", Alerts.number(r.vl), "detay", r.detail));
+                }
+            }
+            s.sendMessage(out.toArray(new String[0]));
+        });
+    }
+
+    private void go(CommandSender s, String[] a) {
+        if (!player(s)) {
+            return;
+        }
+        PlayerData d = target(s, a, "/roseac git <oyuncu>");
+        if (d != null) {
+            Location l = d.player.getLocation();
+            Compat.teleport((Player) s, l);
+        }
+    }
+
+    private void freeze(CommandSender s, String[] a) {
+        PlayerData d = target(s, a, "/roseac dondur <oyuncu>");
+        if (d == null) {
+            return;
+        }
+        d.frozenAt = d.player.getLocation();
+        d.frozen = !d.frozen;
+        say(s, d.frozen ? "komut.donduruldu" : "komut.cozuldu", "oyuncu", d.name);
+        if (d.frozen) {
+            say(d.player, "dondurma.mesaj");
+        }
+    }
+
+    private void exempt(CommandSender s, String[] a) {
+        PlayerData d = target(s, a, "/roseac muaf <oyuncu> <süre|kapat>");
+        if (d == null) {
+            return;
+        }
+        String t = a.length > 2 ? a[2] : "10m";
+        if (t.equalsIgnoreCase("kapat") || t.equalsIgnoreCase("off")) {
+            d.bypassUntil = 0;
+            say(s, "komut.muaf-bitti", "oyuncu", d.name);
+            return;
+        }
+        long ms = Punishments.duration(t);
+        if (ms <= 0) {
+            say(s, "komut.gecersiz", "deger", t);
+            return;
+        }
+        d.bypassUntil = System.currentTimeMillis() + ms;
+        say(s, "komut.muaf", "oyuncu", d.name, "sure", Punishments.format(ms));
+    }
+
+    private void check(CommandSender s, String[] a) {
+        if (a.length < 4) {
+            say(s, "komut.kullanim", "kullanim", "/roseac kontrol <Fly-A> <aktif|engelle|seviye|ceza|ceza-vl|bildirim-vl> <değer>");
+            return;
+        }
+        CheckType t = CheckType.find(a[1]);
+        if (t == null) {
+            say(s, "komut.kontrol-yok", "kontrol", a[1]);
+            return;
+        }
+        CheckConfig c = plugin.checks().get(t);
+        String key = a[2].toLowerCase(Locale.ROOT), v = a[3].toLowerCase(Locale.ROOT);
+        try {
+            switch (key) {
+                case "aktif":
+                case "engelle": {
+                    boolean on = v.equals("true") || v.equals("ac") || v.equals("aç") || v.equals("evet") || v.equals("on");
+                    if (!on && !v.equals("false") && !v.equals("kapat") && !v.equals("hayir") && !v.equals("hayır") && !v.equals("off")) {
+                        say(s, "komut.gecersiz", "deger", a[3]);
+                        return;
+                    }
+                    if (key.equals("aktif")) {
+                        c.enabled = on;
+                    } else {
+                        c.block = on;
+                    }
+                    v = String.valueOf(on);
+                    break;
+                }
+                case "seviye":
+                    c.level = CheckConfig.levelOf(v);
+                    v = CheckConfig.levelName(c.level);
+                    break;
+                case "ceza":
+                    if (!plugin.punishments().names().contains(v)) {
+                        say(s, "komut.gecersiz", "deger", a[3]);
+                        return;
+                    }
+                    c.punishment = v;
+                    break;
+                case "ceza-vl":
+                    c.punishAt = Math.max(1, Double.parseDouble(v));
+                    v = Checks.number(c.punishAt);
+                    break;
+                case "bildirim-vl":
+                    c.alertAt = Math.max(0, Double.parseDouble(v));
+                    v = Checks.number(c.alertAt);
+                    break;
+                default:
+                    say(s, "komut.gecersiz", "deger", a[2]);
+                    return;
+            }
+            plugin.checks().save(t, key, v);
+            say(s, "komut.degisti", "kontrol", t.display(), "ayar", key, "deger", v);
+        } catch (NumberFormatException e) {
+            say(s, "komut.gecersiz", "deger", a[3]);
+        } catch (IOException e) {
+            plugin.getLogger().warning("kontroller.yml yazılamadı: " + e.getMessage());
+        }
+    }
+
+    @Override
+    public List<String> onTabComplete(CommandSender s, Command command, String alias, String[] a) {
+        if (!s.hasPermission("roseac.izle")) {
+            return Collections.emptyList();
+        }
+        List<String> out = new ArrayList<>();
+        if (a.length == 1) {
+            out.addAll(s.hasPermission("roseac.admin") ? SUBS : WATCH);
+        } else {
+            String sub = name(a[0]);
+            if (sub.equals("kontrol")) {
+                if (a.length == 2) {
+                    for (CheckType t : CheckType.values()) {
+                        out.add(t.key());
+                    }
+                } else if (a.length == 3) {
+                    out.addAll(Arrays.asList("aktif", "engelle", "seviye", "ceza", "ceza-vl", "bildirim-vl"));
+                } else if (a.length == 4) {
+                    String k = a[2].toLowerCase(Locale.ROOT);
+                    if (k.equals("aktif") || k.equals("engelle")) {
+                        out.addAll(Arrays.asList("true", "false"));
+                    } else if (k.equals("seviye")) {
+                        out.addAll(Arrays.asList("dusuk", "orta", "yuksek"));
+                    } else if (k.equals("ceza")) {
+                        out.addAll(plugin.punishments().names());
+                    }
+                }
+            } else if (a.length == 2 && Arrays.asList("profil", "gecmis", "git", "dondur", "muaf", "sifirla").contains(sub)) {
+                for (Player p : Bukkit.getOnlinePlayers()) {
+                    out.add(p.getName());
+                }
+            } else if (a.length == 3 && sub.equals("muaf")) {
+                out.addAll(Arrays.asList("10m", "1h", "1d", "kapat"));
+            }
+        }
+        String typed = a[a.length - 1].toLowerCase(Locale.ROOT);
+        out.removeIf(x -> !x.toLowerCase(Locale.ROOT).startsWith(typed));
+        return out;
+    }
+}

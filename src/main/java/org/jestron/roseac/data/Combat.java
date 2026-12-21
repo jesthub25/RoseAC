@@ -1,0 +1,612 @@
+package org.jestron.roseac.data;
+
+import org.bukkit.GameMode;
+import org.bukkit.entity.Player;
+import org.jestron.roseac.check.CheckConfig;
+import org.jestron.roseac.check.CheckType;
+import org.jestron.roseac.compat.Compat;
+import org.jestron.roseac.net.Pkt;
+import org.jestron.roseac.world.BlockInfo;
+import org.jestron.roseac.world.Box;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/** Vurus, nisan ve tiklama kontrolleri. */
+public final class Combat {
+
+    /** Bakis kontrolu icin bir sonraki hareket paketini bekleyen vurus. */
+    private static final class Hit {
+        int target;
+        Box box;
+        double x, y, z;
+        float yaw, pitch;
+        double reach;
+        double slack;
+    }
+
+    private final PlayerData d;
+    private final List<Hit> hits = new ArrayList<>(4);
+
+    private int attacks;
+    private int lastTarget = -1;
+    private long lastAttackTime;
+    private int lastAttackTick = -1000;
+    private boolean swung;
+    private boolean attackedSinceMove;
+    private long lastMoveTime;
+    private long postCandidate;
+
+    /** Hasari iptal edilecek hedef ve bitis tiki. */
+    private int denied = -1;
+    private int deniedUntil;
+    private int denyAllUntil;
+
+    private double reachBuffer;
+    private double boxBuffer;
+    private double multiBuffer;
+    private double swingBuffer;
+    private double wallBuffer;
+    private double useBuffer;
+    private double postBuffer;
+    private double snapBuffer;
+    private double clickBuffer;
+
+    // Bakis
+    private float lastDeltaYaw;
+    private float lastDeltaPitch;
+    private double gcdBuffer;
+    private double lockBuffer;
+    private double snapYaw;
+    private int snapTick = -100;
+
+    // Tiklama
+    private final int[] intervals = new int[100];
+    private int intervalCount;
+    private int lastClickTick = -1000;
+    private final long[] clickTimes = new long[64];
+    private int clickHead;
+    private double cpsBuffer;
+    private double patternBuffer;
+
+    // TriggerBot
+    private int onTargetTicks;
+    private int readyTicks;
+    private final int[] reactions = new int[24];
+    private int reactionCount;
+    private int missedSwings;
+
+    Combat(PlayerData d) {
+        this.d = d;
+    }
+
+    int attacksThisTick() {
+        int a = attacks;
+        attacks = 0;
+        return a;
+    }
+
+    boolean recentAttack(int ticks) {
+        return d.clientTick - lastAttackTick <= ticks;
+    }
+
+    public boolean denies(int entity) {
+        return d.serverTick <= denyAllUntil || entity == denied && d.serverTick <= deniedUntil;
+    }
+
+    private void deny(int entity, boolean block, int ticks) {
+        if (block) {
+            denied = entity;
+            deniedUntil = d.serverTick + ticks;
+        }
+    }
+
+    // ------------------------------------------------------------------ vurus
+
+    void onAttack(Pkt p) {
+        attacks++;
+        boolean sameMoment = attackedSinceMove && p.id != lastTarget && p.time - lastAttackTime < 8_000_000L;
+        long sinceMove = p.time - lastMoveTime;
+        int previous = lastTarget;
+        lastTarget = p.id;
+        lastAttackTime = p.time;
+        lastAttackTick = d.clientTick;
+        attackedSinceMove = true;
+        denied = -1;
+        if (d.bypassed()) {
+            return;
+        }
+        if (sameMoment && previous != -1) {
+            multiBuffer++;
+            CheckConfig c = d.config(CheckType.KILLAURA_A);
+            if (multiBuffer >= c.pick(4, 2, 1)) {
+                deny(p.id, d.flag(CheckType.KILLAURA_A, 1, "ayni tikte iki hedef"), 2);
+            }
+        } else {
+            multiBuffer = Math.max(0, multiBuffer - 0.02);
+        }
+        postCandidate = !d.legacy && sinceMove < 8_000_000L && lastMoveTime > 0 ? p.time : 0;
+        if (!d.legacy && d.misc.usingItem()) {
+            useBuffer++;
+            CheckConfig c = d.config(CheckType.KILLAURA_D);
+            if (useBuffer >= c.pick(5, 3, 2)) {
+                deny(p.id, d.flag(CheckType.KILLAURA_D, 1, "esya=" + d.misc.usedItem()), 2);
+            }
+        } else {
+            useBuffer = Math.max(0, useBuffer - 0.1);
+        }
+        if (d.misc.clickedThisTick()) {
+            clickBuffer++;
+            CheckConfig c = d.config(CheckType.KILLAURA_G);
+            if (clickBuffer >= c.pick(4, 2, 1)) {
+                deny(p.id, d.flag(CheckType.KILLAURA_G, 1, "envanter tikiyla ayni tikte"), 2);
+            }
+        } else {
+            clickBuffer = Math.max(0, clickBuffer - 0.02);
+        }
+        measure(p);
+        reaction();
+    }
+
+    private double eyeRange() {
+        double base = d.player.getGameMode() == GameMode.CREATIVE ? 5 : 3;
+        return Math.max(base, Compat.attribute(d.player, Compat.ENTITY_RANGE, base));
+    }
+
+    private void measure(Pkt p) {
+        Tracked t = d.tracked.get(p.id);
+        if (t == null || d.inVehicle) {
+            return;
+        }
+        Player target = d.plugin.byEntity(p.id);
+        if (target == null || target.isInsideVehicle() || target.isSleeping()) {
+            return;
+        }
+        Box feet = t.possible(d.acked, d.clientTick, d.coarse || p.time - lastMoveTime > 65_000_000L);
+        if (feet == null) {
+            return;
+        }
+        double margin = 0.001 + (d.legacy ? 0.1 : 0) + (d.coarse && d.movement.hidden() ? 0.03 : 0);
+        double w = Math.max(0.6, target.getWidth()) / 2 + margin;
+        double tall = Math.max(1.8, target.getHeight()) + margin;
+        Box box = new Box(feet.x1 - w, feet.y1 - margin, feet.z1 - w, feet.x2 + w, feet.y2 + tall, feet.z2 + w);
+        double x = d.move.x, y = d.move.y, z = d.move.z;
+        double range = eyeRange();
+        double distance = 100;
+        for (double eye : eyes()) {
+            distance = Math.min(distance, box.distance(x, y + eye, z));
+        }
+        CheckConfig c = d.config(CheckType.REACH_A);
+        double limit = range + c.pick(0.12, 0.03, 0.01);
+        if (distance > limit && !d.isExempt()) {
+            reachBuffer += distance > limit + 0.4 ? 1.5 : 1;
+            boolean block = c.enabled && c.block && !d.plugin.settings().onlyAlert;
+            if (block) {
+                deny(p.id, true, 2);
+            }
+            if (reachBuffer >= c.pick(4, 2, 1)) {
+                d.flag(CheckType.REACH_A, 1 + Math.min(2, distance - range), String.format(Locale.ROOT, "mesafe=%.2f sinir=%.2f ping=%d", distance, range, d.ping()));
+                reachBuffer -= 0.5;
+            }
+            return;
+        }
+        reachBuffer = Math.max(0, reachBuffer - 0.03);
+        Hit h = new Hit();
+        h.target = p.id;
+        h.box = box;
+        h.x = x;
+        h.y = y;
+        h.z = z;
+        h.yaw = d.move.yaw;
+        h.pitch = d.move.pitch;
+        h.reach = range;
+        h.slack = c.pick(0.12, 0.03, 0.01);
+        if (hits.size() < 8) {
+            hits.add(h);
+        }
+        if (d.serverTick <= strictUntil && !looksAt(h, h.yaw, h.pitch, 0.25)) {
+            deny(p.id, d.config(CheckType.HITBOX_A).block, 1);
+        }
+    }
+
+    private int strictUntil = -1;
+
+    double[] eyes() {
+        if (d.gliding.max() > 0 || d.movement.last.waterNear) {
+            return new double[]{1.62, 1.27, 1.54, 0.4};
+        }
+        if (d.sneaking || d.clientTick - d.sneakOff <= 4) {
+            return new double[]{1.62, 1.27, 1.54};
+        }
+        return new double[]{1.62};
+    }
+
+    private boolean looksAt(Hit h, float yaw, float pitch, double grow) {
+        return rayDistance(h, yaw, pitch, grow) >= 0;
+    }
+
+    private double rayDistance(Hit h, float yaw, float pitch, double grow) {
+        double ry = Math.toRadians(yaw), rp = Math.toRadians(pitch);
+        double dx = -Math.sin(ry) * Math.cos(rp), dy = -Math.sin(rp), dz = Math.cos(ry) * Math.cos(rp);
+        Box b = grow > 0 ? h.box.grow(grow, grow) : h.box;
+        double best = -1;
+        for (double eye : eyes()) {
+            double t = b.ray(h.x, h.y + eye, h.z, dx, dy, dz, 8);
+            if (t >= 0 && (best < 0 || t < best)) {
+                best = t;
+            }
+        }
+        return best;
+    }
+
+    /** Hareket paketi uygulanmadan hemen once: bekleyen vuruslar iki bakisla birden degerlendirilir. */
+    void beforeMove(Pkt p) {
+        float yaw = p.hasRot ? p.yaw : d.move.yaw, pitch = p.hasRot ? p.pitch : d.move.pitch;
+        if (!hits.isEmpty()) {
+            for (Hit h : hits) {
+                resolve(h, yaw, pitch);
+            }
+            hits.clear();
+        }
+        if (attackedSinceMove && !d.bypassed()) {
+            if (!swung) {
+                swingBuffer++;
+                CheckConfig c = d.config(CheckType.KILLAURA_B);
+                if (swingBuffer >= c.pick(5, 3, 2)) {
+                    swingBuffer *= 0.6;
+                    denyNext(d.flag(CheckType.KILLAURA_B, 1, "kol sallama paketi yok"));
+                }
+            } else {
+                swingBuffer = Math.max(0, swingBuffer - 0.25);
+            }
+        }
+        if (postCandidate != 0) {
+            // Vurus hareketten hemen sonra geldi; baglanti takilmasi degilse sonraki hareket ~50 ms sonra gelir.
+            double ms = (p.time - postCandidate) / 1.0E6;
+            if (ms > 38 && ms < 62) {
+                postBuffer++;
+                CheckConfig c = d.config(CheckType.KILLAURA_E);
+                if (postBuffer >= c.pick(12, 7, 5)) {
+                    postBuffer *= 0.6;
+                    d.flag(CheckType.KILLAURA_E, 1, "vurus hareketten sonra");
+                }
+            }
+            postCandidate = 0;
+        } else if (attackedSinceMove) {
+            postBuffer = Math.max(0, postBuffer - 0.6);
+        }
+        attackedSinceMove = false;
+        swung = false;
+        lastMoveTime = p.time;
+        if (p.hasRot) {
+            look(p.yaw, p.pitch);
+        } else {
+            lastDeltaYaw = 0;
+            lastDeltaPitch = 0;
+        }
+        aimAtTarget(yaw, pitch);
+    }
+
+    private void denyNext(boolean block) {
+        if (block) {
+            denyAllUntil = d.serverTick + 4;
+        }
+    }
+
+    private void resolve(Hit h, float yaw, float pitch) {
+        double a = rayDistance(h, h.yaw, h.pitch, 0), b = rayDistance(h, yaw, pitch, 0), c = rayDistance(h, yaw, h.pitch, 0);
+        double best = Double.MAX_VALUE;
+        for (double v : new double[]{a, b, c}) {
+            if (v >= 0) {
+                best = Math.min(best, v);
+            }
+        }
+        if (best == Double.MAX_VALUE) {
+            boolean close = false;
+            for (double eye : eyes()) {
+                close |= h.box.grow(0.1, 0.1).contains(h.x, h.y + eye, h.z);
+            }
+            if (close) {
+                return;
+            }
+            boxBuffer++;
+            CheckConfig cfg = d.config(CheckType.HITBOX_A);
+            if (boxBuffer >= cfg.pick(8, 4, 2)) {
+                boxBuffer *= 0.7;
+                if (d.flag(CheckType.HITBOX_A, 1, String.format(Locale.ROOT, "bakis=%.0f/%.0f hedefe denk gelmiyor", wrap(yaw), pitch))) {
+                    strictUntil = d.serverTick + 60;
+                }
+            }
+            return;
+        }
+        boxBuffer = Math.max(0, boxBuffer - 0.4);
+        if (best > h.reach + h.slack) {
+            reachBuffer++;
+            CheckConfig cfg = d.config(CheckType.REACH_A);
+            if (reachBuffer >= cfg.pick(4, 2, 1)) {
+                reachBuffer -= 0.5;
+                if (d.flag(CheckType.REACH_A, 1, String.format(Locale.ROOT, "mesafe=%.2f sinir=%.2f ping=%d", best, h.reach, d.ping()))) {
+                    strictUntil = d.serverTick + 60;
+                }
+            }
+            return;
+        }
+        if (best > 0.4 && walled(h, h.yaw, h.pitch, best) && walled(h, yaw, pitch, best)) {
+            wallBuffer++;
+            CheckConfig cfg = d.config(CheckType.KILLAURA_C);
+            if (wallBuffer >= cfg.pick(6, 3, 2)) {
+                wallBuffer *= 0.6;
+                denyNext(d.flag(CheckType.KILLAURA_C, 1, String.format(Locale.ROOT, "mesafe=%.2f arada dolu blok var", best)));
+            }
+        } else {
+            wallBuffer = Math.max(0, wallBuffer - 0.25);
+        }
+    }
+
+    /** Bakis isini hedefe varmadan kesin dolu bir bloktan geciyor mu. */
+    private boolean walled(Hit h, float yaw, float pitch, double distance) {
+        double ry = Math.toRadians(yaw), rp = Math.toRadians(pitch);
+        double dx = -Math.sin(ry) * Math.cos(rp), dy = -Math.sin(rp), dz = Math.cos(ry) * Math.cos(rp);
+        for (double eye : eyes()) {
+            boolean blocked = false;
+            for (double t = 0.1; t < distance - 0.3; t += 0.1) {
+                double px = h.x + dx * t, py = h.y + eye + dy * t, pz = h.z + dz * t;
+                int bx = (int) Math.floor(px), by = (int) Math.floor(py), bz = (int) Math.floor(pz);
+                double fx = px - bx, fy = py - by, fz = pz - bz;
+                // Kenarlara yakin gecisler isin hatasi olabilir
+                if (fx < 0.06 || fx > 0.94 || fy < 0.06 || fy > 0.94 || fz < 0.06 || fz > 0.94) {
+                    continue;
+                }
+                BlockInfo b = d.view.at(bx, by, bz);
+                if (b.cube && !d.isUncertain(bx, by, bz)) {
+                    blocked = true;
+                    break;
+                }
+            }
+            if (!blocked) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static double wrap(double a) {
+        return Movement.wrap(a);
+    }
+
+    // ------------------------------------------------------------------ bakis
+
+    private void look(float yaw, float pitch) {
+        if (d.bypassed()) {
+            return;
+        }
+        if (Math.abs(pitch) > 90.0001f) {
+            d.flag(CheckType.BADPACKETS_B, 3, "pitch=" + pitch);
+            return;
+        }
+        float dy = yaw - d.move.yaw, dp = pitch - d.move.pitch;
+        float ay = Math.abs(dy), ap = Math.abs(dp);
+        boolean fighting = recentAttack(40);
+        if (d.isExempt() || d.inVehicle) {
+            lastDeltaYaw = 0;
+            lastDeltaPitch = 0;
+            return;
+        }
+        // Vanilla istemci yaw degerini hicbir zaman 360'a sarmaz.
+        if (fighting && ay > 320 && ay < 400 && Math.abs(lastDeltaYaw) < 30) {
+            d.flag(CheckType.AIM_B, 2, String.format(Locale.ROOT, "donus=%.1f onceki=%.1f", dy, lastDeltaYaw));
+        }
+        if (fighting) {
+            snap(dy);
+            divisor(ap);
+        }
+        lastDeltaYaw = dy;
+        lastDeltaPitch = dp;
+    }
+
+    /** Tek tikte hedefe donup vurma, sonraki tikte ayni aciyla geri donme. */
+    private void snap(float dy) {
+        double w = wrap(dy);
+        if (snapTick == d.clientTick - 1 && Math.abs(w + snapYaw) < 8 && Math.abs(w) > 50 && recentAttack(2)) {
+            snapBuffer++;
+            CheckConfig c = d.config(CheckType.KILLAURA_F);
+            if (snapBuffer >= c.pick(5, 3, 2)) {
+                snapBuffer *= 0.6;
+                denyNext(d.flag(CheckType.KILLAURA_F, 1, String.format(Locale.ROOT, "donus=%.0f geri=%.0f", snapYaw, w)));
+            }
+        } else {
+            snapBuffer = Math.max(0, snapBuffer - 0.01);
+        }
+        if (Math.abs(w) > 50) {
+            snapYaw = w;
+            snapTick = d.clientTick;
+        }
+    }
+
+    /** Fare hareketi her zaman hassasiyetten gelen bir adimin kati kadar doner. */
+    private void divisor(float ap) {
+        float before = Math.abs(lastDeltaPitch);
+        if (ap < 0.05f || before < 0.05f || ap > 12 || before > 12 || Math.abs(d.move.pitch) > 88 || ap == before) {
+            return;
+        }
+        double a = Math.max(ap, before), b = Math.min(ap, before);
+        while (b > 0.0012) {
+            double r = a % b;
+            if (b - r < 0.0012) {
+                r = 0;
+            }
+            a = b;
+            b = r;
+        }
+        if (a < 0.0085) {
+            gcdBuffer++;
+            CheckConfig c = d.config(CheckType.AIM_A);
+            if (gcdBuffer > c.pick(80, 45, 30)) {
+                gcdBuffer *= 0.6;
+                d.flag(CheckType.AIM_A, 1, String.format(Locale.ROOT, "adim=%.5f", a));
+            }
+        } else {
+            gcdBuffer = Math.max(0, gcdBuffer - 3);
+        }
+    }
+
+    private void aimAtTarget(float yaw, float pitch) {
+        readyTicks++;
+        if (!recentAttack(60) || lastTarget < 0 || d.bypassed()) {
+            onTargetTicks = 0;
+            return;
+        }
+        Tracked t = d.tracked.get(lastTarget);
+        double[] c = t == null ? null : t.centre(d.clientTick);
+        if (c == null) {
+            onTargetTicks = 0;
+            return;
+        }
+        double ex = d.move.x, ey = d.move.y + 1.62, ez = d.move.z;
+        double dx = c[0] - ex, dz = c[2] - ez;
+        double flat = Math.sqrt(dx * dx + dz * dz);
+        Hit h = new Hit();
+        h.x = ex;
+        h.y = d.move.y;
+        h.z = ez;
+        h.box = new Box(c[0] - 0.3, c[1], c[2] - 0.3, c[0] + 0.3, c[1] + 1.8, c[2] + 0.3);
+        double hit = rayDistance(h, yaw, pitch, 0);
+        if (hit >= 0 && hit <= eyeRange()) {
+            onTargetTicks++;
+        } else {
+            onTargetTicks = 0;
+        }
+        // Merkeze kilitlenme: hedef acisal olarak hareket ederken fare hatasi hic olusmuyor
+        if (flat < 1.2 || flat > 6) {
+            return;
+        }
+        double ideal = Math.toDegrees(Math.atan2(-dx, dz));
+        double error = Math.abs(wrap(yaw - ideal));
+        double turn = Math.abs(yaw - d.move.yaw);
+        if (turn > 1.5 && error < 0.35) {
+            lockBuffer++;
+            CheckConfig cfg = d.config(CheckType.AIM_C);
+            if (lockBuffer > cfg.pick(24, 14, 9)) {
+                lockBuffer *= 0.6;
+                d.flag(CheckType.AIM_C, 1, String.format(Locale.ROOT, "hata=%.3f derece donus=%.1f", error, turn));
+            }
+        } else if (turn > 1.5) {
+            lockBuffer = Math.max(0, lockBuffer - 1.5);
+        }
+    }
+
+    // ------------------------------------------------------------------ TriggerBot
+
+    /** Vurus bekleme suresi doldugunda ve nisan hedefe girdiginde kac tikte tepki verildigi. */
+    private void reaction() {
+        int since = Math.min(onTargetTicks, readyTicks - cooldownTicks());
+        readyTicks = 0;
+        if (since < 0 || onTargetTicks > 40) {
+            return;
+        }
+        reactions[reactionCount % reactions.length] = since;
+        reactionCount++;
+        if (reactionCount < reactions.length || reactionCount % 6 != 0) {
+            return;
+        }
+        double sum = 0;
+        for (int r : reactions) {
+            sum += r;
+        }
+        double mean = sum / reactions.length, var = 0;
+        for (int r : reactions) {
+            var += (r - mean) * (r - mean);
+        }
+        double dev = Math.sqrt(var / reactions.length);
+        CheckConfig c = d.config(CheckType.TRIGGERBOT_A);
+        if (mean < c.pick(0.6, 1.0, 1.4) && dev < c.pick(0.5, 0.8, 1.0) && missedSwings <= 1) {
+            d.flag(CheckType.TRIGGERBOT_A, 1, String.format(Locale.ROOT, "tepki=%.2f tik sapma=%.2f bosa-vurus=%d", mean, dev, missedSwings));
+        }
+        missedSwings = 0;
+    }
+
+    private int cooldownTicks() {
+        double speed = Math.max(0.1, Compat.attribute(d.player, Compat.ATTACK_SPEED, 4));
+        return (int) Math.ceil(20 / speed);
+    }
+
+    // ------------------------------------------------------------------ tiklama
+
+    void onSwing(Pkt p) {
+        swung = true;
+        if (d.building.digging() || d.bypassed()) {
+            lastClickTick = -1000;
+            return;
+        }
+        if (recentAttack(60) && lastAttackTick != d.clientTick) {
+            missedSwings++;
+        }
+        clickTimes[clickHead++ & 63] = p.time;
+        int cps = 0;
+        for (long t : clickTimes) {
+            if (t != 0 && p.time - t < 1_000_000_000L) {
+                cps++;
+            }
+        }
+        CheckConfig c = d.config(CheckType.AUTOCLICKER_A);
+        int limit = d.plugin.settings().maxCps;
+        if (cps > limit) {
+            cpsBuffer++;
+            if (c.enabled && c.block && !d.plugin.settings().onlyAlert) {
+                denied = lastTarget;
+                deniedUntil = d.serverTick;
+            }
+            if (cpsBuffer > c.pick(40, 20, 10)) {
+                cpsBuffer = 0;
+                d.flag(CheckType.AUTOCLICKER_A, 1, "cps=" + cps + " sinir=" + limit);
+            }
+        } else {
+            cpsBuffer = Math.max(0, cpsBuffer - 0.5);
+        }
+        pattern();
+    }
+
+    /** Uzun sure ayni ritimde tiklama: insan eli 100 tiklamada tik duzeyinde sabit kalamaz. */
+    private void pattern() {
+        int delta = d.clientTick - lastClickTick;
+        lastClickTick = d.clientTick;
+        if (delta <= 0 || delta > 12) {
+            return;
+        }
+        intervals[intervalCount++] = delta;
+        if (intervalCount < intervals.length) {
+            return;
+        }
+        intervalCount = 0;
+        double sum = 0;
+        for (int v : intervals) {
+            sum += v;
+        }
+        double mean = sum / intervals.length, var = 0;
+        for (int v : intervals) {
+            var += (v - mean) * (v - mean);
+        }
+        double dev = Math.sqrt(var / intervals.length);
+        // mean ~1: her tik tiklama (cok hizli tiklayan oyuncu da burada toplanir), bilgi vermez
+        if (mean > 1.5 && mean < 8 && dev < d.config(CheckType.AUTOCLICKER_B).pick(0.12, 0.2, 0.28)) {
+            patternBuffer++;
+            if (patternBuffer >= 2) {
+                d.flag(CheckType.AUTOCLICKER_B, 1, String.format(Locale.ROOT, "ortalama=%.2f tik sapma=%.3f", mean, dev));
+            }
+        } else {
+            patternBuffer = Math.max(0, patternBuffer - 0.5);
+        }
+    }
+
+    public int cps() {
+        long n = System.nanoTime();
+        int cps = 0;
+        for (long t : clickTimes) {
+            if (t != 0 && n - t < 1_000_000_000L) {
+                cps++;
+            }
+        }
+        return cps;
+    }
+}

@@ -1,0 +1,29 @@
+name: RoseAC
+version: '${project.version}'
+main: org.jestron.roseac.RoseAC
+api-version: '1.16'
+author: Jestron
+description: Simülasyon tabanlı anticheat (1.16 - 1.21.x)
+folia-supported: true
+softdepend: [ViaVersion, ViaBackwards, ViaRewind, floodgate, Geyser-Spigot, ProtocolLib]
+commands:
+  roseac:
+    description: RoseAC yönetimi
+    usage: /roseac
+    aliases: [rac, rose, anticheat]
+permissions:
+  roseac.admin:
+    description: Bütün komutlar ve menü
+    default: op
+    children:
+      roseac.bildirim: true
+      roseac.izle: true
+  roseac.izle:
+    description: Profil, geçmiş, ışınlanma ve durum
+    default: op
+  roseac.bildirim:
+    description: Hile bildirimlerini görür
+    default: op
+  roseac.muaf:
+    description: Hiç kontrol edilmez
+    default: false

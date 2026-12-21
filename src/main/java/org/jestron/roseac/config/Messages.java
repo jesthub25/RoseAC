@@ -1,0 +1,75 @@
+package org.jestron.roseac.config;
+
+import org.bukkit.ChatColor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.plugin.java.JavaPlugin;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/** messages.yml: butun metinler, & ve &#RRGGBB renkleriyle. */
+public final class Messages {
+
+    private static final Pattern HEX = Pattern.compile("&#([0-9a-fA-F]{6})");
+
+    private final YamlConfiguration yaml;
+
+    private Messages(YamlConfiguration yaml) {
+        this.yaml = yaml;
+    }
+
+    public static Messages load(JavaPlugin plugin) throws IOException, InvalidConfigurationException {
+        return new Messages(ConfigFile.load(plugin, "messages.yml"));
+    }
+
+    public static String color(String s) {
+        Matcher m = HEX.matcher(s);
+        StringBuffer b = new StringBuffer();
+        while (m.find()) {
+            StringBuilder hex = new StringBuilder("\u00a7x");
+            for (char c : m.group(1).toCharArray()) {
+                hex.append('\u00a7').append(c);
+            }
+            m.appendReplacement(b, hex.toString());
+        }
+        m.appendTail(b);
+        return ChatColor.translateAlternateColorCodes('&', b.toString());
+    }
+
+    private static String fill(String s, Object... args) {
+        for (int i = 0; i + 1 < args.length; i += 2) {
+            s = s.replace("{" + args[i] + "}", String.valueOf(args[i + 1]));
+        }
+        return s;
+    }
+
+    /** @param args ad, deger, ad, deger... */
+    public String text(String key, Object... args) {
+        String s = yaml.getString(key);
+        if (s == null) {
+            List<String> l = yaml.getStringList(key);
+            s = l.isEmpty() ? key : String.join("\n", l);
+        }
+        return fill(color(s.replace("{onek}", yaml.getString("onek", ""))), args);
+    }
+
+    public List<String> lines(String key, Object... args) {
+        List<String> out = new ArrayList<>();
+        for (String s : yaml.getStringList(key)) {
+            out.add(fill(color(s.replace("{onek}", yaml.getString("onek", ""))), args));
+        }
+        return out;
+    }
+
+    public void send(CommandSender to, String key, Object... args) {
+        String t = text(key, args);
+        if (!t.isEmpty()) {
+            to.sendMessage(t.split("\n"));
+        }
+    }
+}

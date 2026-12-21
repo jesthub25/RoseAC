@@ -1,0 +1,87 @@
+name: Derleme ve test
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      surumler:
+        description: 'Boşlukla ayrılmış sürümler, "hepsi" ya da "hizli"'
+        default: 'hepsi'
+  workflow_call:
+    inputs:
+      surumler:
+        type: string
+        default: 'hepsi'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  derle:
+    name: Derle
+    runs-on: ubuntu-latest
+    outputs:
+      liste: ${{ steps.liste.outputs.liste }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Derle ve birim testlerini çalıştır
+        run: mvn -B -ntp clean package
+      - uses: actions/upload-artifact@v7
+        with:
+          name: RoseAC
+          path: target/RoseAC-*.jar
+          if-no-files-found: error
+      - name: Denenecek sunucuları seç
+        id: liste
+        env:
+          SECIM: ${{ inputs.surumler || 'hizli' }}
+        run: |
+          node -e '
+            const all = [
+              ["1.16.1", 8], ["1.16.5", 8], ["1.17.1", 17], ["1.18.2", 17, "purpur", true], ["1.19.4", 17], ["1.20.1", 17],
+              ["1.20.4", 17], ["1.20.6", 21], ["1.21.1", 21], ["1.21.4", 21], ["1.21.8", 21], ["1.21.11", 21]
+            ].map(([mc, java, yazilim = "paper", tr = false]) => ({ mc, java, yazilim, tr }))
+            const s = process.env.SECIM.trim()
+            const pick = s === "hepsi" ? all : all.filter(x => (s === "hizli" ? ["1.16.5", "1.18.2", "1.21.11"] : s.split(/\s+/)).includes(x.mc))
+            console.log("liste=" + JSON.stringify({ include: pick }))
+          ' >> "$GITHUB_OUTPUT"
+
+  sunucu-testi:
+    name: ${{ matrix.yazilim }} ${{ matrix.mc }} (Java ${{ matrix.java }}${{ matrix.tr && ', tr_TR' || '' }})
+    needs: derle
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.derle.outputs.liste) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v8
+        with:
+          name: RoseAC
+          path: jar
+      - name: Sunucuyu aç ve botlarla dene
+        working-directory: e2e
+        env:
+          TR_LOCALE: ${{ matrix.tr && 'true' || 'false' }}
+        run: |
+          npm install --no-audit --no-fund --loglevel=error
+          node run.js "${{ matrix.mc }}" "${{ matrix.yazilim }}" ../jar/RoseAC-*.jar

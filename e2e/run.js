@@ -1,0 +1,731 @@
+// Kullanim: node run.js <minecraft surumu> <paper|purpur|folia> <RoseAC.jar>
+// Gercek bir sunucu acar. Bot once yasal oynar (hic isaret olmamali), sonra tek tek hile dener (hepsi yakalanmali).
+'use strict'
+const fs = require('fs')
+const http = require('http')
+const net = require('net')
+const path = require('path')
+const { spawn } = require('child_process')
+const { once } = require('events')
+const { Vec3 } = require('vec3')
+
+const [version, software, jar] = process.argv.slice(2)
+const [, minor, patch = 0] = version.split('.').map(Number)
+const atLeast = (m, p = 0) => minor > m || (minor === m && patch >= p)
+const dir = path.resolve('sunucu')
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms))
+const failures = []
+
+async function until (what, check, timeout = 10000) {
+  const end = Date.now() + timeout
+  let last
+  while (Date.now() < end) {
+    last = await check()
+    if (last) return last
+    await sleep(100)
+  }
+  throw new Error('Zaman asimi: ' + what)
+}
+
+function ok (condition, what) {
+  console.log((condition ? '  [ok] ' : '  [HATA] ') + what)
+  if (!condition) failures.push(what)
+  return condition
+}
+
+// --- Sunucu ---
+
+async function download () {
+  const headers = { 'User-Agent': 'jesthub25-roseac-ci (https://github.com/jesthub25/RoseAC)' }
+  let url
+  if (software === 'purpur') {
+    url = `https://api.purpurmc.org/v2/purpur/${version}/latest/download`
+  } else {
+    const res = await fetch(`https://fill.papermc.io/v3/projects/${software}/versions/${version}/builds/latest`, { headers })
+    if (!res.ok) throw new Error('Sunucu surumu bulunamadi: HTTP ' + res.status)
+    url = (await res.json()).downloads['server:default'].url
+  }
+  const res = await fetch(url, { headers })
+  if (!res.ok) throw new Error('Sunucu indirilemedi: HTTP ' + res.status)
+  fs.writeFileSync(path.join(dir, 'server.jar'), Buffer.from(await res.arrayBuffer()))
+}
+
+class Server {
+  constructor () { this.lines = [] }
+
+  async start () {
+    const args = ['-Xmx2G', '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dterminal.jline=false', '-Dterminal.ansi=false']
+    if (process.env.TR_LOCALE === 'true') args.push('-Duser.language=tr', '-Duser.country=TR')
+    args.push('-jar', 'server.jar', 'nogui')
+    this.proc = spawn('java', args, { cwd: dir })
+    let rest = ''
+    const read = data => {
+      const parts = (rest + data).split(/\r?\n/)
+      rest = parts.pop()
+      for (const line of parts) {
+        // eslint-disable-next-line no-control-regex
+        const clean = line.replace(/\u001b\[[0-9;]*m/g, '').replace(/§./g, '')
+        this.lines.push(clean)
+        if (process.env.VERBOSE === 'true') console.log('    | ' + clean)
+      }
+    }
+    this.proc.stdout.setEncoding('utf8').on('data', read)
+    this.proc.stderr.setEncoding('utf8').on('data', read)
+    await until('sunucu acilisi', () => {
+      if (this.proc.exitCode !== null) throw new Error('Sunucu kapandi, kod ' + this.proc.exitCode)
+      return this.lines.some(l => /Done \(/.test(l))
+    }, 360000)
+  }
+
+  send (command) { this.proc.stdin.write(command + '\n') }
+
+  async ask (command, pattern, timeout) {
+    const from = this.lines.length
+    this.send(command)
+    return until(`"${command}" cevabi`, () => {
+      for (const line of this.lines.slice(from)) {
+        const match = line.match(pattern)
+        if (match) return match
+      }
+    }, timeout)
+  }
+
+  async stop () {
+    const closed = once(this.proc, 'exit')
+    this.send('stop')
+    await closed
+  }
+
+  /** Oyuncunun isaretlendigi kontroller: { 'Fly A': 3 } */
+  async flags (name) {
+    const from = this.lines.length
+    await this.ask('roseac profil ' + name, new RegExp(name + ' \\| VL'))
+    await sleep(250)
+    const out = {}
+    for (const line of this.lines.slice(from)) {
+      const m = line.match(/(?:\]: |^)([A-Za-z]+ [A-Z]) - VL [\d.,]+ \((\d+)/)
+      if (m) out[m[1]] = Number(m[2])
+    }
+    return out
+  }
+
+  details (name, from) {
+    return this.lines.slice(from).filter(l => l.includes(name + ' -> ')).slice(-6).map(l => '      ' + l).join('\n')
+  }
+}
+
+// --- Gecikmeli vekil: gercek internet baglantisi gibi ping ve dalgalanma ---
+
+function laggyProxy (port, target, ping, jitter) {
+  const server = net.createServer(a => {
+    const b = net.connect(target, '127.0.0.1')
+    for (const [from, to] of [[a, b], [b, a]]) {
+      let last = 0
+      from.on('data', data => {
+        const at = Math.max(last, Date.now() + ping / 2 + Math.random() * jitter)
+        last = at
+        setTimeout(() => { if (!to.destroyed) to.write(data) }, at - Date.now())
+      })
+      from.on('error', () => {})
+      from.on('close', () => to.destroy())
+      from.setNoDelay(true)
+    }
+  })
+  server.listen(port, '127.0.0.1')
+  return server
+}
+
+// --- Test ---
+
+async function main () {
+  fs.rmSync(dir, { recursive: true, force: true })
+  fs.mkdirSync(path.join(dir, 'plugins', 'RoseAC'), { recursive: true })
+  await download()
+  fs.copyFileSync(jar, path.join(dir, 'plugins', 'RoseAC.jar'))
+  fs.copyFileSync('fizik.js', require.resolve('prismarine-physics'))
+  const hooks = []
+  const hook = http.createServer((req, res) => {
+    let body = ''
+    req.on('data', d => { body += d }).on('end', () => { hooks.push([req.url, body]); res.writeHead(204); res.end() })
+  }).listen(8199, '127.0.0.1')
+  fs.writeFileSync(path.join(dir, 'plugins', 'RoseAC', 'config.yml'), [
+    'bildirim:', '  aralik-ms: 0', '  konsol: true',
+    'discord:', '  aktif: true', '  uyari-webhook: "http://127.0.0.1:8199/uyari"', '  ceza-webhook: "http://127.0.0.1:8199/ceza"', '  en-az-vl: 2', '  ceza-etiket: "@here"'
+  ].join('\n') + '\n')
+  fs.writeFileSync(path.join(dir, 'eula.txt'), 'eula=true\n')
+  fs.writeFileSync(path.join(dir, 'server.properties'), [
+    'online-mode=false', 'server-port=25565', 'level-type=flat', 'spawn-protection=0', 'view-distance=5',
+    'allow-nether=false', 'spawn-monsters=false', 'spawn-animals=false', 'spawn-npcs=false', 'difficulty=easy', 'sync-chunk-writes=false',
+    'enforce-secure-profile=false', 'max-tick-time=-1', 'gamemode=survival', 'generate-structures=false', 'allow-flight=true'
+  ].join('\n') + '\n')
+  fs.writeFileSync(path.join(dir, 'bukkit.yml'), 'settings:\n  allow-end: false\n  connection-throttle: -1\n')
+
+  const server = new Server()
+  const bots = []
+  const connect = async (username, port) => {
+    const bot = require('mineflayer').createBot({ host: '127.0.0.1', port, username, auth: 'offline', version })
+    bots.push(bot)
+    bot.on('error', e => console.log(`    ${username} hatasi: ${e.message}`))
+    bot.on('kicked', r => { bot.wasKicked = typeof r === 'string' ? r : JSON.stringify(r) })
+    await Promise.race([once(bot, 'spawn'), sleep(60000).then(() => { throw new Error(username + ' baglanamadi') })])
+    return bot
+  }
+
+  try {
+    console.log(`== ${software} ${version}: sunucu aciliyor`)
+    await server.start()
+    ok(server.lines.some(l => /RoseAC etkin: \d+ kontrol/.test(l)), 'eklenti acildi')
+    for (const rule of atLeast(21, 11) ? ['minecraft:advance_time', 'minecraft:advance_weather'] : ['doDaylightCycle', 'doWeatherCycle']) server.send(`gamerule ${rule} false`)
+
+    const bot = await connect('Bot', 25565)
+    const target = await connect('Hedef', 25565)
+    await sleep(3000)
+    const F = Math.floor(bot.entity.position.y) // yer seviyesi
+    const run = c => server.send(c)
+    const tp = async (b, x, y, z, yaw = 0) => {
+      b.clearControlStates()
+      run(`tp ${b.username} ${x} ${y} ${z} ${yaw} 0`)
+      await until('isinlanma', () => b.entity.position.distanceTo(new Vec3(x, y, z)) < 1.5, 8000)
+      await sleep(1200)
+    }
+    const face = (b, yaw, pitch = 0) => b.look(Math.PI - yaw * Math.PI / 180, -pitch * Math.PI / 180, true)
+    const lookAt = (b, p) => b.lookAt(p, true)
+    const ticks = async (b, n, fn) => {
+      let i = 0
+      await new Promise(resolve => {
+        const h = () => { fn(i++); if (i >= n) { b.removeListener('physicsTick', h); resolve() } }
+        b.on('physicsTick', h)
+      })
+    }
+
+    console.log('== Alan hazirlaniyor')
+    // Zemin tas, etrafi acik. Alan: x 0..60, z -30..30
+    for (let x = -30; x < 60; x += 15) run(`fill ${x} ${F - 1} -30 ${x + 14} ${F - 1} 30 stone`)
+    for (let x = -30; x < 60; x += 15) run(`fill ${x} ${F} -30 ${x + 14} ${F + 8} 30 air`)
+    const flat = atLeast(17) ? 'stone_slab[type=bottom]' : 'stone_slab[type=bottom]'
+    for (let i = 0; i < 6; i++) {
+      run(`fill ${-20 + i * 4} ${F} 10 ${-20 + i * 4} ${F} 16 ${['stone', flat, 'oak_stairs[facing=west]', 'white_carpet', 'snow[layers=4]', 'oak_fence'][i]}`)
+    }
+    run(`fill -20 ${F - 1} -20 -8 ${F - 1} -8 ice`)
+    run(`fill -6 ${F - 1} -20 0 ${F - 1} -8 soul_sand`)
+    run(`fill 2 ${F - 1} -20 8 ${F - 1} -8 slime_block`)
+    run(`fill 12 ${F - 4} -20 24 ${F - 1} -8 water`)
+    run(`fill 30 ${F} -10 30 ${F + 8} -10 stone`)
+    run(`fill 30 ${F} -9 30 ${F + 8} -9 ladder[facing=south]`)
+    run(`fill 36 ${F} -12 40 ${F + 4} -12 stone`)
+    run(`fill 30 ${F} 5 34 ${F} 9 cobweb`)
+    run('gamemode survival Bot')
+    run('gamemode survival Hedef')
+    for (const n of ['Bot', 'Hedef']) run(`effect give ${n} minecraft:saturation 99999 0`)
+    await tp(target, -28.5, F, 28.5)
+    await tp(bot, 0.5, F, 0.5)
+    run('roseac sifirla Bot')
+    await sleep(500)
+
+    // ------------------------------------------------------------------ yasal oyun
+    const legit = async (name, fn, who = 'Bot') => {
+      const from = server.lines.length
+      run('roseac sifirla ' + who)
+      await sleep(150)
+      const b = who === 'Bot' ? current : target
+      try { await fn() } catch (e) { ok(false, `yasal: ${name}: test yurumedi: ${e.message}`); return }
+      b.clearControlStates()
+      await sleep(400)
+      const f = await server.flags(who)
+      if (!ok(Object.keys(f).length === 0, `yasal: ${name}` + (Object.keys(f).length ? ' -> ' + JSON.stringify(f) : ''))) console.log(server.details(who, from))
+    }
+    let current = bot
+    let seed = 12345
+    const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff }
+    const wander = async (b, ms, opt = {}) => {
+      const end = Date.now() + ms
+      let yaw = rnd() * 360
+      while (Date.now() < end) {
+        const p = b.entity.position
+        const c = opt.center || new Vec3(0, F, 0)
+        const far = Math.hypot(p.x - c.x, p.z - c.z) > (opt.radius || 18)
+        yaw = far ? Math.atan2(-(c.x - p.x), c.z - p.z) * 180 / Math.PI : yaw + (rnd() - 0.5) * 120
+        b.setControlState('sprint', false)
+        face(b, yaw, (rnd() - 0.5) * 60)
+        b.setControlState('forward', rnd() < 0.85)
+        b.setControlState('left', rnd() < 0.2)
+        b.setControlState('right', rnd() < 0.2)
+        b.setControlState('jump', rnd() < (opt.jump ?? 0.5))
+        const sneak = opt.sneak !== false && rnd() < 0.12
+        b.setControlState('sneak', sneak)
+        if (!sneak && b.getControlState('forward') && rnd() < 0.7) b.setControlState('sprint', true)
+        await sleep(200 + rnd() * 500)
+      }
+      b.clearControlStates()
+      await sleep(600)
+    }
+
+    const legitSuite = async (b, label) => {
+      current = b
+      await legit(label + 'dur ve etrafa bak', async () => { for (let i = 0; i < 20; i++) { face(b, rnd() * 360, rnd() * 160 - 80); await sleep(100) } })
+      await legit(label + 'yuru, kos, zipla, egil', async () => { await tp(b, 0.5, F, 0.5); await wander(b, 12000) })
+      await legit(label + 'basamak, merdiven blok, cit, kar', async () => { await tp(b, -10.5, F, 13.5); await wander(b, 12000, { center: new Vec3(-10, F, 13), radius: 9 }) })
+      await legit(label + 'buz', async () => { await tp(b, -14.5, F, -14.5); await wander(b, 7000, { center: new Vec3(-14, F, -14), radius: 5 }) })
+      await legit(label + 'ruh kumu ve slime', async () => { await tp(b, 0.5, F, -14.5); await wander(b, 8000, { center: new Vec3(1, F, -14), radius: 6, sneak: false }) })
+      await legit(label + 'yuzme', async () => { await tp(b, 18.5, F, -14.5); await wander(b, 9000, { center: new Vec3(18, F, -14), radius: 4, sneak: false, jump: 0.7 }) })
+      await legit(label + 'merdiven tirmanma', async () => {
+        await tp(b, 30.5, F, -7.5)
+        face(b, 180)
+        b.setControlState('forward', true)
+        await sleep(4500)
+        b.setControlState('forward', false)
+        await sleep(1500)
+      })
+      await legit(label + 'orumcek agi', async () => { await tp(b, 28.5, F, 7.5); face(b, -90); b.setControlState('forward', true); b.setControlState('jump', true); await sleep(6000) })
+      await legit(label + 'hiz ve ziplama iksiri acilip kapanirken', async () => {
+        await tp(b, 0.5, F, 0.5)
+        const w = wander(b, 9000)
+        for (let i = 0; i < 4; i++) {
+          run(`effect give ${b.username} minecraft:speed 1 ${i % 3 + 1}`)
+          run(`effect give ${b.username} minecraft:jump_boost 1 ${i % 3}`)
+          await sleep(2200)
+        }
+        await w
+      })
+      await legit(label + 'havada ucurma (levitasyon) ve yavas dusus', async () => {
+        await tp(b, 0.5, F, 0.5)
+        run(`effect give ${b.username} minecraft:levitation 2 1`)
+        await sleep(2100)
+        run(`effect give ${b.username} minecraft:slow_falling 3 0`)
+        await sleep(6000)
+      })
+      await legit(label + 'yuksekten dusme', async () => { await tp(b, 0.5, F + 14, 0.5).catch(() => {}); await sleep(2500); run(`effect give ${b.username} minecraft:instant_health 1 3`) })
+      await legit(label + 'kosarken surekli isinlanma', async () => {
+        for (let i = 0; i < 8; i++) {
+          face(b, rnd() * 360)
+          b.setControlState('forward', true)
+          b.setControlState('sprint', true)
+          b.setControlState('jump', i % 2 === 0)
+          await sleep(500)
+          run(`tp ${b.username} ${(rnd() * 10 - 5).toFixed(2)} ${F + (i % 3)} ${(rnd() * 10 - 5).toFixed(2)}`)
+          await sleep(500)
+        }
+      })
+      await legit(label + 'patlama ve vurus geri tepmesi', async () => {
+        await tp(b, 0.5, F, 0.5)
+        run(`effect give ${b.username} minecraft:resistance 20 3`)
+        for (let i = 0; i < 4; i++) {
+          const p = b.entity.position
+          run(`summon ${atLeast(20, 5) ? 'tnt' : 'tnt'} ${(p.x + 2).toFixed(1)} ${F} ${(p.z + 1).toFixed(1)} ${atLeast(20, 3) ? '{fuse:1}' : '{Fuse:1}'}`)
+          await sleep(1300)
+          await tp(target, b.entity.position.x + 1.6, F, b.entity.position.z).catch(() => {})
+          for (let k = 0; k < 2; k++) {
+            await lookAt(target, b.entity.position.offset(0, 1.2, 0))
+            const e = target.players[b.username] && target.players[b.username].entity
+            if (e && e.position.distanceTo(target.entity.position) < 2.9) target.attack(e)
+            await sleep(700)
+          }
+        }
+        run(`fill -30 ${F - 1} -7 29 ${F - 1} 9 stone replace air`)
+        run(`effect give ${b.username} minecraft:instant_health 1 3`)
+        await tp(target, -28.5, F, 28.5)
+      })
+      await legit(label + 'hedefe normal vurma', async () => {
+        await tp(b, 0.5, F, 20.5)
+        for (let i = 0; i < 12; i++) {
+          if (i % 4 === 0) { await tp(target, b.entity.position.x + 2.2, F, b.entity.position.z).catch(() => {}) }
+          const e = b.players.Hedef && b.players.Hedef.entity
+          if (!e) continue
+          await lookAt(b, e.position.offset(0, 1.1, 0))
+          await sleep(120)
+          if (e.position.distanceTo(b.entity.position) < 2.8) b.attack(e)
+          await sleep(600)
+        }
+        run('effect give Hedef minecraft:instant_health 1 3')
+        await tp(target, -28.5, F, 28.5)
+      })
+      await legit(label + 'blok kirma ve koyma', async () => {
+        await tp(b, 0.5, F, 0.5)
+        run(`clear ${b.username}`)
+        run(`fill 2 ${F} 0 2 ${F + 1} 0 dirt`)
+        run(`give ${b.username} minecraft:cobblestone 32`)
+        run(`give ${b.username} minecraft:iron_pickaxe 1`)
+        await sleep(900)
+        for (const y of [1, 0]) {
+          const block = b.blockAt(new Vec3(2, F + y, 0))
+          if (block && block.name === 'dirt') await b.dig(block, true)
+          await sleep(300)
+        }
+        const stone = b.inventory.items().find(i => i.name === 'cobblestone')
+        await b.equip(stone, 'hand')
+        for (let i = 0; i < 4; i++) {
+          const floor = b.blockAt(new Vec3(2, F - 1, i - 1))
+          await lookAt(b, floor.position.offset(0.5, 1, 0.5))
+          await sleep(120)
+          await b.placeBlock(floor, new Vec3(0, 1, 0)).catch(() => {})
+          await sleep(250)
+        }
+        await b.equip(b.inventory.items().find(i => i.name === 'iron_pickaxe'), 'hand')
+        for (let i = 0; i < 4; i++) {
+          const block = b.blockAt(new Vec3(2, F, i - 1))
+          if (block && block.name === 'cobblestone') await b.dig(block, true)
+          await sleep(150)
+        }
+        ok(b.blockAt(new Vec3(2, F, 0)).name === 'air', label + 'kirilan blok gercekten kirildi')
+      })
+      await legit(label + 'yemek, sandik ve envanter', async () => {
+        await tp(b, 0.5, F, 4.5)
+        run(`give ${b.username} minecraft:golden_apple 2`)
+        run(`setblock 2 ${F} 4 chest`)
+        await sleep(900)
+        await b.equip(b.inventory.items().find(i => i.name === 'golden_apple'), 'hand')
+        await b.consume().catch(() => {})
+        const chest = await b.openContainer(b.blockAt(new Vec3(2, F, 4)))
+        for (let i = 0; i < 5; i++) { await b.clickWindow(27 + i, 0, 1).catch(() => {}); await sleep(120 + rnd() * 150) }
+        chest.close()
+        run(`setblock 2 ${F} 4 air`)
+      })
+      await legit(label + 'yaraticida ucup hayatta kalmaya donme', async () => {
+        run(`gamemode creative ${b.username}`)
+        await sleep(700)
+        b.creative.startFlying()
+        for (let i = 0; i < 20; i++) { b.entity.position.y += 0.3; b.entity.position.x += 0.3; await sleep(50) }
+        b.creative.stopFlying()
+        run(`gamemode survival ${b.username}`)
+        await sleep(3000)
+        run(`effect give ${b.username} minecraft:instant_health 1 3`)
+      })
+      await legit(label + 'elytra ile suzulme', async () => {
+        run(atLeast(17) ? `item replace entity ${b.username} armor.chest with elytra` : `replaceitem entity ${b.username} armor.chest elytra`)
+        await sleep(500)
+        run(`tp ${b.username} 0.5 ${F + 45} 0.5 0 10`)
+        await sleep(900)
+        face(b, 45, 12)
+        await b.elytraFly().catch(e => console.log('    elytra: ' + e.message))
+        for (let i = 0; i < 12; i++) { face(b, 45 + i * 18, 5 + (i % 4) * 9); await sleep(400) }
+        await until('inis', () => b.entity.onGround, 15000).catch(() => {})
+        run(atLeast(17) ? `item replace entity ${b.username} armor.chest with air` : `replaceitem entity ${b.username} armor.chest air`)
+        run(`effect give ${b.username} minecraft:instant_health 1 3`)
+      })
+    }
+
+    console.log('== Yasal oyun: hic isaret olmamali')
+    await legitSuite(bot, '')
+
+    // ------------------------------------------------------------------ hileler
+    console.log('== Hileler: hepsi yakalanmali')
+    current = bot
+    const cheat = async (name, expected, fn) => {
+      const from = server.lines.length
+      if (bot.wasKicked) throw new Error('bot beklenmedik sekilde atildi: ' + bot.wasKicked)
+      run('roseac sifirla Bot')
+      await sleep(150)
+      let error = ''
+      try { await fn() } catch (e) { error = ' (' + e.message + ')' }
+      bot.clearControlStates()
+      await sleep(400)
+      const f = await server.flags('Bot')
+      if (!ok(expected.some(k => f[k]), `hile: ${name} -> ${JSON.stringify(f)}${error}`)) console.log('      beklenen: ' + expected.join(' / ') + '\n' + server.details('Bot', from))
+      run('roseac sifirla Bot')
+      run('effect give Bot minecraft:instant_health 1 3')
+    }
+    const e = () => bot.entity
+    await cheat('havada asili kalma', ['Fly A'], async () => {
+      await tp(bot, 0.5, F, 0.5)
+      bot.setControlState('jump', true)
+      await sleep(250)
+      bot.setControlState('jump', false)
+      const y = e().position.y
+      await ticks(bot, 30, () => { e().position.y = y; e().velocity.y = 0; e().onGround = false })
+    })
+    await cheat('yavas suzulme', ['Fly A'], async () => {
+      await tp(bot, 0.5, F, 0.5)
+      run(`tp Bot 0.5 ${F + 6} 0.5`)
+      await ticks(bot, 45, i => { if (i > 5) { const v = e().velocity; if (v.y < -0.12) { e().position.y += -0.12 - v.y; v.y = -0.12 } } })
+    })
+    await cheat('hizli kosma (1.4x)', ['Speed A'], async () => {
+      await tp(bot, -20.5, F, 0.5, -90)
+      face(bot, -90)
+      bot.setControlState('forward', true)
+      bot.setControlState('sprint', true)
+      await ticks(bot, 40, () => { e().position.x += 0.09 })
+    })
+    await cheat('az hizli kosma (1.1x)', ['Speed A'], async () => {
+      await tp(bot, -20.5, F, 0.5, -90)
+      face(bot, -90)
+      bot.setControlState('forward', true)
+      bot.setControlState('sprint', true)
+      await ticks(bot, 70, () => { e().position.x += 0.028 })
+    })
+    await cheat('yuksek ziplama', ['HighJump A', 'Fly A'], async () => {
+      await tp(bot, 0.5, F, 0.5)
+      await ticks(bot, 30, i => { if (i === 5) { e().position.y += 0.75; e().velocity.y = 0.7; e().onGround = false } })
+    })
+    await cheat('adim (step)', ['Step A', 'HighJump A', 'Fly A'], async () => {
+      await tp(bot, -22.5, F, 13.5, -90)
+      face(bot, -90)
+      bot.setControlState('forward', true)
+      await ticks(bot, 40, () => { if (e().isCollidedHorizontally && e().onGround) { e().position.y += 1; e().position.x += 0.1 } })
+    })
+    await cheat('duvara tirmanma', ['Spider A', 'Fly A'], async () => {
+      await tp(bot, 38.5, F, -9.5, 180)
+      face(bot, 180)
+      bot.setControlState('forward', true)
+      await ticks(bot, 50, i => { if (i > 12) { e().position.y += 0.2 - e().velocity.y; e().velocity.y = 0.2 } })
+    })
+    await cheat('havada yon degistirme (strafe)', ['Strafe A', 'Speed A'], async () => {
+      await tp(bot, 0.5, F, 0.5)
+      face(bot, -90)
+      bot.setControlState('forward', true)
+      bot.setControlState('sprint', true)
+      bot.setControlState('jump', true)
+      let a = 0
+      await ticks(bot, 60, () => { if (!e().onGround) { a += 0.5; const s = 0.3; const v = e().velocity; e().position.x += Math.cos(a) * s - v.x; e().position.z += Math.sin(a) * s - v.z; v.x = Math.cos(a) * s; v.z = Math.sin(a) * s } })
+    })
+    await cheat('su ustunde yurume', ['Jesus A', 'Fly A'], async () => {
+      await tp(bot, 10.5, F, -14.5, -90)
+      face(bot, -90)
+      bot.setControlState('forward', true)
+      await ticks(bot, 70, () => { if (e().position.x > 11.2) { e().position.y = F - 0.05; e().velocity.y = 0; e().onGround = false } })
+    })
+    await cheat('dusus hasarini engelleme', ['NoFall A'], async () => {
+      await tp(bot, 0.5, F, 0.5)
+      run(`tp Bot 0.5 ${F + 16} 0.5`)
+      await ticks(bot, 45, () => { e().onGround = true })
+    })
+    await cheat('yana kosma (omnisprint)', ['Sprint A'], async () => {
+      await tp(bot, 20.5, F, 0.5, -90)
+      face(bot, -90)
+      bot.setControlState('back', true)
+      bot.setControlState('sprint', true)
+      await sleep(3000)
+    })
+    await cheat('oyunu hizlandirma (timer)', ['Timer A'], async () => {
+      await tp(bot, 0.5, F, 0.5)
+      await ticks(bot, 60, i => {
+        const flags = { onGround: true, hasHorizontalCollision: undefined }
+        bot._client.write('look', { yaw: i * 3.1, pitch: 5, onGround: true, flags })
+        bot._client.write('look', { yaw: i * 3.1 + 1, pitch: 6, onGround: true, flags })
+      })
+    })
+    await cheat('yerken yavaslamama', ['NoSlow A'], async () => {
+      await tp(bot, -20.5, F, 0.5, -90)
+      run('clear Bot')
+      run('give Bot minecraft:golden_apple 8')
+      await sleep(700)
+      await bot.equip(bot.inventory.items().find(i => i.name === 'golden_apple'), 'hand')
+      face(bot, -90)
+      bot.activateItem()
+      bot.setControlState('forward', true)
+      await sleep(3200)
+      bot.deactivateItem()
+    })
+    await cheat('izinsiz ucus paketi', ['Fly B'], async () => {
+      await tp(bot, 0.5, F, 0.5)
+      for (let i = 0; i < 4; i++) { bot._client.write('abilities', { flags: 2, flyingSpeed: 0.05, walkingSpeed: 0.1 }); await sleep(200) }
+    })
+    await cheat('duvardan gecme', ['Phase A', 'Speed A'], async () => {
+      await tp(bot, 38.5, F, -10.9, 180)
+      await sleep(500)
+      for (let i = 0; i < 4; i++) { await ticks(bot, 6, k => { if (k === 1) e().position.z -= 0.9 }); await sleep(400) }
+    })
+    await cheat('envanter tiklarken kosma', ['InventoryMove A'], async () => {
+      await tp(bot, -20.5, F, 0.5, -90)
+      face(bot, -90)
+      bot.setControlState('forward', true)
+      bot.setControlState('sprint', true)
+      for (let i = 0; i < 14; i++) { bot.clickWindow(36 + i % 9, 0, 0).catch(() => {}); await sleep(150) }
+    })
+
+    const near = async (distance, z = 20.5) => {
+      await tp(bot, 0.5, F, z)
+      await tp(target, 0.5 + distance, F, z)
+      await sleep(500)
+      return bot.players.Hedef.entity
+    }
+    await cheat('uzaktan vurma (reach 4.4)', ['Reach A'], async () => {
+      const t = await near(4.4)
+      await lookAt(bot, t.position.offset(0, 1.2, 0))
+      const h = target.health
+      for (let i = 0; i < 6; i++) { bot.attack(t); await sleep(650) }
+      ok(target.health >= h, 'uzaktan vuruslar hasar vermedi')
+    })
+    await cheat('az uzaktan vurma (reach 3.4)', ['Reach A'], async () => {
+      const t = await near(3.75)
+      await lookAt(bot, t.position.offset(0, 1.6, 0))
+      for (let i = 0; i < 8; i++) { bot.attack(t); await sleep(650) }
+    })
+    await cheat('bakmadan vurma', ['Hitbox A'], async () => {
+      const t = await near(2)
+      face(bot, 90)
+      await sleep(300)
+      for (let i = 0; i < 12; i++) { bot.attack(t); await sleep(300); face(bot, 90 + i) }
+    })
+    await cheat('kol sallamadan vurma', ['KillAura B'], async () => {
+      const t = await near(2)
+      for (let i = 0; i < 8; i++) { await lookAt(bot, t.position.offset(0, 1 + (i % 3) * 0.1, 0)); bot.attack(t, false); await sleep(500) }
+    })
+    await cheat('iki hedefe ayni anda vurma', ['KillAura A'], async () => {
+      const t = await near(2)
+      run(`summon cow 1.5 ${F} 21.5 {NoAI:1b}`)
+      await sleep(900)
+      const cow = Object.values(bot.entities).find(x => x.name === 'cow')
+      await lookAt(bot, t.position.offset(0, 1, 0))
+      for (let i = 0; i < 8; i++) { bot.attack(t); bot.attack(cow); await sleep(500) }
+      run('kill @e[type=cow]')
+    })
+    await cheat('duvar arkasindan vurma', ['KillAura C'], async () => {
+      const t = await near(2.6)
+      run(`fill 1 ${F} 19 1 ${F + 2} 21 stone`)
+      await sleep(900)
+      for (let i = 0; i < 10; i++) { await lookAt(bot, t.position.offset(0, 1 + (i % 4) * 0.12, 0)); bot.attack(t); await sleep(500) }
+      run(`fill 1 ${F} 19 1 ${F + 2} 21 air`)
+    })
+    await cheat('asiri tiklama (40 cps)', ['AutoClicker A'], async () => {
+      const t = await near(2)
+      await lookAt(bot, t.position.offset(0, 1, 0))
+      for (let i = 0; i < 140; i++) { bot.attack(t); await sleep(22) }
+    })
+    await cheat('geri tepmeyi almama', ['Velocity A'], async () => {
+      const t = await near(2)
+      const old = bot._client.listeners('entity_velocity')
+      bot._client.removeAllListeners('entity_velocity')
+      run('effect give Bot minecraft:resistance 30 3')
+      for (let i = 0; i < 9; i++) {
+        const me = target.players.Bot.entity
+        await lookAt(target, me.position.offset(0, 1.1, 0))
+        target.attack(me)
+        await sleep(750)
+      }
+      old.forEach(l => bot._client.on('entity_velocity', l))
+      void t
+    })
+    await tp(target, -28.5, F, 28.5)
+
+    // Blok
+    const place = (x, y, z, face, cx = 0.5, cy = 1, cz = 0.5) => bot._client.write('block_place', {
+      hand: 0, location: { x, y, z }, direction: face, cursorX: cx, cursorY: cy, cursorZ: cz, insideBlock: false, worldBorderHit: false, sequence: 0
+    })
+    const giveStone = async () => {
+      run('clear Bot')
+      run('give Bot minecraft:stone 64')
+      await sleep(700)
+      await bot.equip(bot.inventory.items().find(i => i.name === 'stone'), 'hand')
+    }
+    await cheat('bakmadan blok koyma', ['Scaffold A'], async () => {
+      await tp(bot, 0.5, F, 0.5)
+      await giveStone()
+      for (let i = 0; i < 7; i++) { face(bot, i * 7, -70 + i); place(2, F - 1, i - 3, 1); await sleep(300) }
+      await sleep(300)
+      run(`fill 2 ${F} -3 2 ${F} 4 air`)
+    })
+    await cheat('gorunmeyen yuze koyma', ['Scaffold B'], async () => {
+      await tp(bot, 0.5, F, 0.5)
+      run(`fill 2 ${F + 2} -3 2 ${F + 2} 4 stone`)
+      await giveStone()
+      for (let i = 0; i < 6; i++) { await lookAt(bot, new Vec3(2.5, F + 2.5, i - 2.5)); place(2, F + 2, i - 3, 1); await sleep(300) }
+      run(`fill 2 ${F + 2} -3 2 ${F + 3} 4 air`)
+    })
+    await cheat('gecersiz tiklama noktasi', ['Scaffold C'], async () => {
+      await tp(bot, 0.5, F, 0.5)
+      await giveStone()
+      await lookAt(bot, new Vec3(2.5, F, 0.5))
+      for (let i = 0; i < 3; i++) { place(2, F - 1, 0, 1, 0.5, 1.4, 0.5); await sleep(300) }
+      run(`setblock 2 ${F} 0 air`)
+    })
+    await cheat('havaya blok koyma', ['AirPlace A'], async () => {
+      await tp(bot, 0.5, F, 0.5)
+      await giveStone()
+      for (let i = 0; i < 5; i++) { await lookAt(bot, new Vec3(3.5, F + 2.5, i - 1.5)); place(3, F + 2, i - 2, 1); await sleep(300) }
+      run(`fill 3 ${F + 2} -3 3 ${F + 3} 4 air`)
+    })
+    await cheat('uzaga blok koyma', ['BlockReach A'], async () => {
+      await tp(bot, 0.5, F, 0.5)
+      await giveStone()
+      for (let i = 0; i < 5; i++) { await lookAt(bot, new Vec3(7.5, F, i - 1.5)); place(7, F - 1, i - 2, 1); await sleep(300) }
+      run(`fill 7 ${F} -3 7 ${F} 4 air`)
+    })
+    const dig = (status, x, y, z) => bot._client.write('block_dig', { status, location: { x, y, z }, face: 1, sequence: 0 })
+    await cheat('hizli kirma', ['FastBreak A'], async () => {
+      await tp(bot, 0.5, F, 0.5)
+      run('clear Bot')
+      run(`fill 2 ${F} -3 2 ${F} 4 oak_log`)
+      await sleep(700)
+      for (let i = 0; i < 6; i++) { await lookAt(bot, new Vec3(2.5, F + 0.9, i - 2.5)); dig(0, 2, F, i - 3); await sleep(150); dig(2, 2, F, i - 3); await sleep(1900) }
+      run(`fill 2 ${F} -3 2 ${F} 4 air`)
+    })
+    await cheat('ayni anda cok blok kirma', ['Nuker A', 'Nuker B'], async () => {
+      await tp(bot, 0.5, F, 0.5)
+      for (let r = 0; r < 4; r++) {
+        run(`fill 2 ${F} -3 3 ${F} 4 dirt`)
+        await sleep(600)
+        for (let i = 0; i < 6; i++) dig(0, 2, F, i - 3)
+        await sleep(400)
+      }
+      run(`fill 2 ${F} -3 3 ${F} 4 air`)
+    })
+    await cheat('imkansiz paketler', ['BadPackets A', 'BadPackets B'], async () => {
+      bot._client.write('held_item_slot', { slotId: 12 })
+      bot._client.write('look', { yaw: 10, pitch: 130, onGround: true, flags: { onGround: true, hasHorizontalCollision: undefined } })
+      await sleep(400)
+    })
+
+    console.log('== Ceza, kayit ve Discord')
+    {
+      await tp(bot, 0.5, F, 0.5)
+      run('roseac kontrol Fly-A ceza-vl 6')
+      bot.setControlState('jump', true)
+      await sleep(250)
+      bot.setControlState('jump', false)
+      const end = Date.now() + 25000
+      const h = () => { bot.entity.position.y += 0.1; bot.entity.velocity.y = 0; bot.entity.onGround = false }
+      bot.on('physicsTick', h)
+      await until('atilma', () => bot.wasKicked || Date.now() > end, 26000)
+      bot.removeListener('physicsTick', h)
+      ok(!!bot.wasKicked && /RoseAC/.test(bot.wasKicked), 'hileci atildi: ' + String(bot.wasKicked).slice(0, 90))
+      await sleep(4500)
+      ok(hooks.some(([u, b]) => u === '/uyari' && /Bot \| Fly A/.test(b)), `Discord uyari kanalina dustu (${hooks.filter(x => x[0] === '/uyari').length} istek)`)
+      ok(hooks.some(([u, b]) => u === '/ceza' && /Bot \| kick/.test(b) && /@here/.test(b)), 'atilma Discord ceza kanalina dustu')
+      ok(hooks.every(([, b]) => { try { return Array.isArray(JSON.parse(b).embeds) } catch (x) { return false } }), 'Discord govdeleri gecerli JSON')
+      const logs = path.join(dir, 'plugins', 'RoseAC', 'kayitlar')
+      const text = fs.existsSync(logs) ? fs.readdirSync(logs).map(f => fs.readFileSync(path.join(logs, f), 'utf8')).join('') : ''
+      ok(/Bot \| Fly A \| VL/.test(text) && />>> CEZA Bot \| kick/.test(text), 'dosya kaydi yazildi')
+      await server.ask('roseac gecmis Bot', /ihlal geçmişi/).then(() => ok(true, 'veritabani gecmisi okunuyor'), x => ok(false, x.message))
+      ok(/ceza-vl: 6/.test(fs.readFileSync(path.join(dir, 'plugins', 'RoseAC', 'kontroller.yml'), 'utf8')), 'komutla degisen ayar dosyaya yazildi')
+      run('roseac kontrol Fly-A ceza-vl 25')
+      await server.ask('roseac yenile', /Ayarlar yenilendi/).then(() => ok(true, '/roseac yenile'), x => ok(false, x.message))
+    }
+
+    console.log('== Yasal oyun, 120 ms gecikmeli baglantiyla')
+    laggyProxy(25570, 25565, 120, 35)
+    await sleep(1500)
+    const far = await connect('Uzak', 25570)
+    await sleep(3000)
+    run('gamemode survival Uzak')
+    run('effect give Uzak minecraft:saturation 99999 0')
+    const realLegit = server.flags.bind(server)
+    server.flags = n => realLegit(n === 'Bot' ? 'Uzak' : n)
+    const realSend = server.send.bind(server)
+    server.send = c => realSend(c.replace(/^roseac sifirla Bot$/, 'roseac sifirla Uzak'))
+    await legitSuite(far, 'gecikmeli: ')
+
+    const status = await server.ask('roseac durum', /yükü: ([\d.]+) ms/).catch(() => null)
+    console.log('== Eklenti yuku: ' + (status ? status[1] + ' ms/tik' : '?'))
+    const bad = server.lines.filter(l => /Beklenmeyen hata|org\.jestron|Could not pass event|generated an exception|Error occurred while (en|dis)abling RoseAC|Gecikme paketi bu/i.test(l))
+    ok(bad.length === 0, 'konsolda eklenti hatasi yok' + (bad.length ? '\n' + bad.slice(0, 25).join('\n') : ''))
+    for (const b of bots) b.end()
+    await server.stop()
+    hook.close()
+    if (failures.length) {
+      console.log(`\n== ${software} ${version}: ${failures.length} HATA\n - ` + failures.join('\n - '))
+      const errorAt = server.lines.findIndex(l => /Beklenmeyen hata/.test(l))
+      if (errorAt >= 0) console.log(server.lines.slice(errorAt, errorAt + 40).join('\n'))
+      process.exit(1)
+    }
+    console.log(`== ${software} ${version}: TUM TESTLER GECTI`)
+    process.exit(0)
+  } catch (error) {
+    console.log('\n' + (error.stack || error))
+    if (failures.length) console.log('Onceki hatalar:\n - ' + failures.join('\n - '))
+    console.log('\n--- Sunucu konsolu (son 60 satir) ---\n' + server.lines.slice(-60).join('\n'))
+    if (server.proc) server.proc.kill('SIGKILL')
+    process.exit(1)
+  }
+}
+
+main().catch(error => { console.error(error); process.exit(1) })

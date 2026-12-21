@@ -1,0 +1,109 @@
+package org.jestron.roseac.config;
+
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.plugin.java.JavaPlugin;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/** config.yml */
+public final class Settings {
+
+    public final boolean onlyAlert;
+    public final int joinGrace;
+    public final boolean skipBedrock;
+    public final Set<String> disabledWorlds;
+    public final double minTps;
+    public final int maxCps;
+    public final int maxPlaces;
+    public final int packetLimit;
+    public final int transactionTimeout;
+
+    public final boolean alertConsole;
+    public final long alertInterval;
+    public final String alertSound;
+    public final boolean alertsOnJoin;
+
+    public final boolean fileLog;
+    public final String database;
+    public final int keepDays;
+    public final String mysqlHost;
+    public final int mysqlPort;
+    public final String mysqlDatabase;
+    public final String mysqlUser;
+    public final String mysqlPassword;
+
+    public final boolean discord;
+    /** Uyarilar ve cezalar icin webhook adresleri; bossa kapali. */
+    public final String alertWebhook;
+    public final String punishWebhook;
+    public final String discordPing;
+    public final String discordName;
+    public final String discordAvatar;
+    public final boolean discordAlerts;
+    public final boolean discordPunishments;
+    public final double discordMinVl;
+
+    public final List<String> bannedBrands;
+    public final List<String> bannedChannels;
+
+    private Settings(YamlConfiguration y) {
+        onlyAlert = y.getBoolean("sadece-bildirim");
+        joinGrace = Math.max(10, y.getInt("giris-bekleme-tik"));
+        skipBedrock = y.getBoolean("bedrock-atla");
+        disabledWorlds = new HashSet<>(y.getStringList("kapali-dunyalar"));
+        minTps = y.getDouble("en-dusuk-tps");
+        maxCps = Math.max(5, y.getInt("en-yuksek-cps"));
+        maxPlaces = Math.max(5, y.getInt("saniyede-blok"));
+        packetLimit = Math.max(200, y.getInt("paket-siniri"));
+        transactionTimeout = y.getInt("gecikme-cevap-suresi");
+        alertConsole = y.getBoolean("bildirim.konsol");
+        alertInterval = Math.max(0, y.getLong("bildirim.aralik-ms"));
+        alertSound = y.getString("bildirim.ses", "");
+        alertsOnJoin = y.getBoolean("bildirim.giriste-acik");
+        fileLog = y.getBoolean("kayit.dosya");
+        database = y.getString("kayit.veritabani", "sqlite").toLowerCase(Locale.ROOT);
+        keepDays = y.getInt("kayit.saklama-gun");
+        mysqlHost = y.getString("kayit.mysql.adres", "localhost");
+        mysqlPort = y.getInt("kayit.mysql.port", 3306);
+        mysqlDatabase = y.getString("kayit.mysql.veritabani", "roseac");
+        mysqlUser = y.getString("kayit.mysql.kullanici", "root");
+        mysqlPassword = y.getString("kayit.mysql.sifre", "");
+        String main = url(y.getString("discord.webhook", ""));
+        String alerts = url(y.getString("discord.uyari-webhook", "")), punishments = url(y.getString("discord.ceza-webhook", ""));
+        alertWebhook = alerts.isEmpty() ? main : alerts;
+        punishWebhook = punishments.isEmpty() ? main : punishments;
+        discord = y.getBoolean("discord.aktif") && !(alertWebhook.isEmpty() && punishWebhook.isEmpty());
+        discordAlerts = y.getBoolean("discord.uyarilar");
+        discordPunishments = y.getBoolean("discord.cezalar");
+        discordPing = y.getString("discord.ceza-etiket", "").trim();
+        discordName = y.getString("discord.isim", "RoseAC");
+        discordAvatar = url(y.getString("discord.resim", ""));
+        discordMinVl = y.getDouble("discord.en-az-vl");
+        bannedBrands = lower(y.getStringList("istemci.yasakli-markalar"));
+        bannedChannels = lower(y.getStringList("istemci.yasakli-kanallar"));
+    }
+
+    private static String url(String s) {
+        return s.trim().startsWith("http") ? s.trim() : "";
+    }
+
+    private static List<String> lower(List<String> in) {
+        List<String> out = new ArrayList<>();
+        for (String s : in) {
+            if (!s.trim().isEmpty()) {
+                out.add(s.trim().toLowerCase(Locale.ROOT));
+            }
+        }
+        return out;
+    }
+
+    public static Settings load(JavaPlugin plugin) throws IOException, InvalidConfigurationException {
+        return new Settings(ConfigFile.load(plugin, "config.yml"));
+    }
+}

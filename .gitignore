@@ -1,0 +1,12 @@
+target/
+out/
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+node_modules/
+.DS_Store
+e2e/sunucu/
+package-lock.json

@@ -1,0 +1,237 @@
+package org.jestron.roseac.compat;
+
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.attribute.Attribute;
+import org.bukkit.attribute.AttributeInstance;
+import org.bukkit.block.Block;
+import org.bukkit.enchantments.Enchantment;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.potion.PotionEffect;
+import org.bukkit.potion.PotionEffectType;
+
+import java.lang.reflect.Method;
+import java.util.UUID;
+
+/** Surumden surume adi veya turu degisen API parcalari. */
+public final class Compat {
+
+    public static final Attribute SPEED = attribute("MOVEMENT_SPEED", "GENERIC_MOVEMENT_SPEED");
+    public static final Attribute JUMP = attribute("JUMP_STRENGTH", "GENERIC_JUMP_STRENGTH");
+    public static final Attribute GRAVITY = attribute("GRAVITY", "GENERIC_GRAVITY");
+    public static final Attribute STEP = attribute("STEP_HEIGHT", "GENERIC_STEP_HEIGHT");
+    public static final Attribute SNEAK = attribute("SNEAKING_SPEED", "PLAYER_SNEAKING_SPEED");
+    public static final Attribute WATER = attribute("WATER_MOVEMENT_EFFICIENCY", "GENERIC_WATER_MOVEMENT_EFFICIENCY");
+    public static final Attribute ENTITY_RANGE = attribute("ENTITY_INTERACTION_RANGE", "PLAYER_ENTITY_INTERACTION_RANGE");
+    public static final Attribute BLOCK_RANGE = attribute("BLOCK_INTERACTION_RANGE", "PLAYER_BLOCK_INTERACTION_RANGE");
+
+    public static final Attribute ATTACK_SPEED = attribute("ATTACK_SPEED", "GENERIC_ATTACK_SPEED");
+
+    public static final PotionEffectType JUMP_BOOST = effect("JUMP_BOOST", "JUMP");
+    public static final PotionEffectType LEVITATION = effect("LEVITATION");
+    public static final PotionEffectType SLOW_FALLING = effect("SLOW_FALLING");
+    public static final PotionEffectType DOLPHINS_GRACE = effect("DOLPHINS_GRACE");
+
+    public static final Enchantment DEPTH_STRIDER = enchant("depth_strider");
+    public static final Enchantment SWIFT_SNEAK = enchant("swift_sneak");
+
+    private static final Method BREAK_SPEED = method(Block.class, "getBreakSpeed", Player.class);
+    private static final Method COLLISION_SHAPE = method(Block.class, "getCollisionShape");
+    private static final Method BRAND = method(Player.class, "getClientBrandName");
+    private static final Method PING = method(Player.class, "getPing");
+    private static final Method TELEPORT_ASYNC = method(org.bukkit.entity.Entity.class, "teleportAsync", org.bukkit.Location.class);
+
+    private static Object via;
+    private static Method viaVersion;
+    private static boolean viaReady;
+    private static Object floodgate;
+    private static Method isFloodgate;
+    private static boolean floodgateReady;
+
+    private Compat() {
+    }
+
+    private static Method method(Class<?> c, String name, Class<?>... args) {
+        try {
+            return c.getMethod(name, args);
+        } catch (ReflectiveOperationException e) {
+            return null;
+        }
+    }
+
+    private static Attribute attribute(String... names) {
+        for (String n : names) {
+            try {
+                return (Attribute) Attribute.class.getField(n).get(null);
+            } catch (ReflectiveOperationException | ClassCastException ignored) {
+                // Bu surumde baska adla ya da hic yok
+            }
+        }
+        return null;
+    }
+
+    private static PotionEffectType effect(String... names) {
+        for (String n : names) {
+            try {
+                Object o = PotionEffectType.class.getField(n).get(null);
+                if (o != null) {
+                    return (PotionEffectType) o;
+                }
+            } catch (ReflectiveOperationException ignored) {
+                // Diger ad denenir
+            }
+            PotionEffectType t = PotionEffectType.getByName(n);
+            if (t != null) {
+                return t;
+            }
+        }
+        return null;
+    }
+
+    private static Enchantment enchant(String key) {
+        try {
+            return Enchantment.getByKey(NamespacedKey.minecraft(key));
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    public static double attribute(Player p, Attribute a, double fallback) {
+        if (a == null) {
+            return fallback;
+        }
+        AttributeInstance i = p.getAttribute(a);
+        return i == null ? fallback : i.getValue();
+    }
+
+    /** Efekt gucu + 1; yoksa 0. */
+    public static int amplifier(Player p, PotionEffectType t) {
+        if (t == null) {
+            return 0;
+        }
+        PotionEffect e = p.getPotionEffect(t);
+        return e == null ? 0 : e.getAmplifier() + 1;
+    }
+
+    public static int enchantLevel(ItemStack item, Enchantment e) {
+        return item == null || e == null || item.getType() == Material.AIR ? 0 : item.getEnchantmentLevel(e);
+    }
+
+    /** Tik basina kirma ilerlemesi (0..1+); olculemiyorsa -1. */
+    public static float breakSpeed(Block block, Player p) {
+        if (BREAK_SPEED != null) {
+            try {
+                return (Float) BREAK_SPEED.invoke(block, p);
+            } catch (ReflectiveOperationException | RuntimeException e) {
+                return -1;
+            }
+        }
+        return NmsBreak.speed(block, p);
+    }
+
+    public static boolean hasShapeApi() {
+        return COLLISION_SHAPE != null;
+    }
+
+    public static Object collisionShape(Block b) throws ReflectiveOperationException {
+        return COLLISION_SHAPE.invoke(b);
+    }
+
+    public static String brand(Player p) {
+        if (BRAND != null) {
+            try {
+                return (String) BRAND.invoke(p);
+            } catch (ReflectiveOperationException e) {
+                return null;
+            }
+        }
+        return null;
+    }
+
+    public static int ping(Player p) {
+        if (PING != null) {
+            try {
+                return (Integer) PING.invoke(p);
+            } catch (ReflectiveOperationException e) {
+                return -1;
+            }
+        }
+        return -1;
+    }
+
+    public static void teleport(Player p, org.bukkit.Location to) {
+        if (Sched.FOLIA && TELEPORT_ASYNC != null) {
+            try {
+                TELEPORT_ASYNC.invoke(p, to);
+                return;
+            } catch (ReflectiveOperationException e) {
+                return;
+            }
+        }
+        p.teleport(to);
+    }
+
+    public static void sound(Player p, String key, float volume, float pitch) {
+        if (key == null || key.isEmpty()) {
+            return;
+        }
+        p.playSound(p.getLocation(), key, volume, pitch);
+    }
+
+    /** ViaVersion varsa oyuncunun gercek surumu, yoksa sunucununki. */
+    public static int protocol(UUID id) {
+        if (!viaReady) {
+            viaReady = true;
+            try {
+                if (Bukkit.getPluginManager().getPlugin("ViaVersion") != null) {
+                    Class<?> c = Class.forName("com.viaversion.viaversion.api.Via");
+                    via = c.getMethod("getAPI").invoke(null);
+                    viaVersion = Class.forName("com.viaversion.viaversion.api.ViaAPI").getMethod("getPlayerVersion", UUID.class);
+                }
+            } catch (ReflectiveOperationException | LinkageError e) {
+                via = null;
+            }
+        }
+        if (via != null) {
+            try {
+                int v = (Integer) viaVersion.invoke(via, id);
+                if (v > 0) {
+                    return v;
+                }
+            } catch (ReflectiveOperationException | RuntimeException ignored) {
+                // Sunucu surumu kullanilir
+            }
+        }
+        return ServerVersion.protocol();
+    }
+
+    /** Bedrock (Geyser/Floodgate) oyuncusu mu. */
+    public static boolean bedrock(Player p) {
+        if (p.getUniqueId().getMostSignificantBits() == 0) {
+            return true;
+        }
+        if (!floodgateReady) {
+            floodgateReady = true;
+            try {
+                if (Bukkit.getPluginManager().getPlugin("floodgate") != null) {
+                    Class<?> c = Class.forName("org.geysermc.floodgate.api.FloodgateApi");
+                    floodgate = c.getMethod("getInstance").invoke(null);
+                    isFloodgate = c.getMethod("isFloodgatePlayer", UUID.class);
+                }
+            } catch (ReflectiveOperationException | LinkageError e) {
+                floodgate = null;
+            }
+        }
+        if (floodgate != null) {
+            try {
+                return (Boolean) isFloodgate.invoke(floodgate, p.getUniqueId());
+            } catch (ReflectiveOperationException | RuntimeException ignored) {
+                return false;
+            }
+        }
+        return false;
+    }
+
+}

@@ -1,0 +1,307 @@
+package org.jestron.roseac;
+
+import org.bukkit.Bukkit;
+import org.bukkit.command.PluginCommand;
+import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
+import org.jestron.roseac.check.CheckType;
+import org.jestron.roseac.command.RoseCommand;
+import org.jestron.roseac.compat.ClientName;
+import org.jestron.roseac.compat.Sched;
+import org.jestron.roseac.compat.ServerVersion;
+import org.jestron.roseac.config.Checks;
+import org.jestron.roseac.config.Messages;
+import org.jestron.roseac.config.Punishments;
+import org.jestron.roseac.config.Settings;
+import org.jestron.roseac.data.PlayerData;
+import org.jestron.roseac.gui.MenuListener;
+import org.jestron.roseac.listener.PlayerListener;
+import org.jestron.roseac.listener.WorldListener;
+import org.jestron.roseac.net.Connection;
+import org.jestron.roseac.net.Injector;
+import org.jestron.roseac.violation.Alerts;
+import org.jestron.roseac.violation.Discord;
+import org.jestron.roseac.violation.Log;
+import org.jestron.roseac.violation.Punisher;
+import org.jestron.roseac.violation.Violations;
+import org.jestron.roseac.world.BukkitWorldView;
+
+import java.io.IOException;
+import java.util.Collection;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
+
+/** Eklentinin giris noktasi: ayarlar, oyuncu verileri ve ana dongu. */
+public final class RoseAC extends JavaPlugin {
+
+    private final Map<UUID, PlayerData> players = new ConcurrentHashMap<>();
+    private final Map<Integer, Player> entities = new ConcurrentHashMap<>();
+    private final WorldEvents world = new WorldEvents();
+
+    private volatile Settings settings;
+    private volatile Checks checks;
+    private volatile Punishments punishments;
+    private volatile Messages messages;
+    private volatile Log log;
+    private volatile Discord discord;
+    private volatile Health health;
+    private Violations violations;
+    private Alerts alerts;
+    private Punisher punisher;
+
+    private long lastError;
+    private int ticks;
+
+    @Override
+    public void onEnable() {
+        if (ServerVersion.CODE < 1600) {
+            getLogger().severe("RoseAC 1.16 ve üstü sunucularda çalışır.");
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+        try {
+            BukkitWorldView.init(getResource("carpisma-1.16.txt"));
+            loadFiles();
+        } catch (IOException | InvalidConfigurationException e) {
+            getLogger().log(Level.SEVERE, "Ayar dosyaları okunamadı, eklenti kapatılıyor.", e);
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+        health = new Health(settings.minTps);
+        log = new Log(this, settings);
+        discord = new Discord(this, settings);
+        violations = new Violations(this);
+        alerts = new Alerts(this);
+        punisher = new Punisher(this);
+
+        getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
+        getServer().getPluginManager().registerEvents(new WorldListener(this), this);
+        getServer().getPluginManager().registerEvents(new MenuListener(this), this);
+        PluginCommand c = getCommand("roseac");
+        if (c != null) {
+            RoseCommand r = new RoseCommand(this);
+            c.setExecutor(r);
+            c.setTabCompleter(r);
+        }
+        if (!Connection.canPing()) {
+            getLogger().warning("Gecikme paketi bu sunucu yazılımında bulunamadı: gecikme telafisi olmadan çalışılacak.");
+        }
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            add(p);
+            alerts.join(p);
+        }
+        Sched.timer(this, this::tick, 1, 1);
+        int active = activeChecks();
+        getLogger().info("RoseAC etkin: " + active + " kontrol, sunucu " + ClientName.of(ServerVersion.protocol())
+                + (Sched.FOLIA ? ", Folia" : "") + (settings.onlyAlert ? ", yalnızca bildirim modu" : ""));
+    }
+
+    @Override
+    public void onDisable() {
+        for (PlayerData d : players.values()) {
+            d.closed = true;
+            d.net.detach();
+        }
+        players.clear();
+        entities.clear();
+        Connection.PLAYERS.clear();
+        if (log != null) {
+            log.close();
+        }
+        if (discord != null) {
+            discord.close();
+        }
+    }
+
+    private void loadFiles() throws IOException, InvalidConfigurationException {
+        // Once hepsi okunur; biri bozuksa eskiler korunur.
+        Settings s = Settings.load(this);
+        Messages m = Messages.load(this);
+        Punishments p = Punishments.load(this);
+        Checks k = Checks.load(getDataFolder());
+        for (CheckType t : CheckType.values()) {
+            String name = k.get(t).punishment;
+            if (!name.equals("yok") && p.get(name) == null) {
+                getLogger().warning("kontroller.yml: " + t.key() + " için tanımsız ceza: " + name);
+            }
+        }
+        settings = s;
+        messages = m;
+        punishments = p;
+        checks = k;
+    }
+
+    /** @return basarili mi; basarisizsa eski ayarlar gecerli kalir */
+    public boolean reload() {
+        try {
+            loadFiles();
+        } catch (IOException | InvalidConfigurationException | RuntimeException e) {
+            getLogger().log(Level.WARNING, "Ayarlar okunamadı, eskiler korunuyor: " + e.getMessage());
+            return false;
+        }
+        Log oldLog = log;
+        Discord oldDiscord = discord;
+        log = new Log(this, settings);
+        discord = new Discord(this, settings);
+        health = new Health(settings.minTps);
+        Thread t = new Thread(() -> {
+            oldLog.close();
+            oldDiscord.close();
+        }, "RoseAC-kapanis");
+        t.start();
+        for (PlayerData d : players.values()) {
+            d.net.packetLimit = settings.packetLimit;
+        }
+        return true;
+    }
+
+    public int activeChecks() {
+        int n = 0;
+        for (CheckType t : CheckType.values()) {
+            if (checks.get(t).enabled) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    // ------------------------------------------------------------------ oyuncular
+
+    public void add(Player p) {
+        PlayerData old = players.remove(p.getUniqueId());
+        if (old != null) {
+            old.closed = true;
+            old.net.detach();
+        }
+        try {
+            entities.put(p.getEntityId(), p);
+            Connection.PLAYERS.add(p.getEntityId());
+            Connection net = Injector.inject(p, this::error);
+            net.packetLimit = settings.packetLimit;
+            PlayerData d = new PlayerData(this, p, net);
+            players.put(p.getUniqueId(), d);
+            if (Sched.FOLIA) {
+                d.task = Sched.playerTimer(this, p, () -> run(d));
+            }
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            // NPC gibi gercek baglantisi olmayan oyuncular
+            error(e);
+        }
+    }
+
+    public void remove(Player p) {
+        PlayerData d = players.remove(p.getUniqueId());
+        entities.values().removeIf(x -> x.getUniqueId().equals(p.getUniqueId()));
+        Connection.PLAYERS.remove(p.getEntityId());
+        if (d != null) {
+            d.closed = true;
+            d.net.detach();
+            if (d.task != null) {
+                d.task.cancel();
+            }
+            for (PlayerData o : players.values()) {
+                o.forget(p.getEntityId());
+            }
+        }
+    }
+
+    private void tick() {
+        health.tick();
+        if (++ticks % 1200 == 0) {
+            punisher.tickWave();
+        }
+        if (Sched.FOLIA) {
+            return;
+        }
+        long start = System.nanoTime();
+        for (PlayerData d : players.values()) {
+            run(d);
+        }
+        health.spent(System.nanoTime() - start);
+    }
+
+    private void run(PlayerData d) {
+        try {
+            int id = d.player.getEntityId();
+            if (d.net.entityId != id) {
+                entities.put(id, d.player);
+                Connection.PLAYERS.add(id);
+            }
+            d.tick();
+        } catch (RuntimeException | LinkageError e) {
+            error(e);
+        }
+    }
+
+    /** Beklenmeyen hatayi konsolu doldurmadan bildirir; kontroller calismaya devam eder. */
+    public void error(Throwable t) {
+        long now = System.currentTimeMillis();
+        if (now - lastError > 10_000) {
+            lastError = now;
+            getLogger().log(Level.WARNING, "Beklenmeyen hata (bu ileti 10 saniyede en fazla bir kez yazılır)", t);
+        }
+    }
+
+    public PlayerData data(Player p) {
+        return players.get(p.getUniqueId());
+    }
+
+    public Collection<PlayerData> all() {
+        return players.values();
+    }
+
+    /** Varlik numarasindan cevrimici oyuncu. */
+    public Player byEntity(int id) {
+        Player p = entities.get(id);
+        return p != null && p.isOnline() ? p : null;
+    }
+
+    // ------------------------------------------------------------------ parcalar
+
+    public Settings settings() {
+        return settings;
+    }
+
+    public Checks checks() {
+        return checks;
+    }
+
+    public Punishments punishments() {
+        return punishments;
+    }
+
+    public Messages messages() {
+        return messages;
+    }
+
+    public Log log() {
+        return log;
+    }
+
+    public Discord discord() {
+        return discord;
+    }
+
+    public Health health() {
+        return health;
+    }
+
+    public Violations violations() {
+        return violations;
+    }
+
+    public Alerts alerts() {
+        return alerts;
+    }
+
+    public Punisher punisher() {
+        return punisher;
+    }
+
+    public WorldEvents world() {
+        return world;
+    }
+}
