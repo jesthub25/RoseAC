@@ -122,7 +122,8 @@ public final class MovementEngine {
         }
         out.knocksUsed = bestKnocks;
         out.slowH = Math.max(0, bestSlow - best);
-        out.floor = Math.min(downAny, env.floorBelow(nx, ny, nz, hw, 0.001, false));
+        out.floorEnd = env.floorBelow(nx, ny, nz, hw, 0.001, false);
+        out.floor = Math.min(downAny, out.floorEnd);
         double groundTol = in.coarse ? 0.035 : 0.004;
         out.groundPossible = env.topAt(x0, z0, nx, nz, hw, in.coarse ? 0.035 : 0.01, ny - groundTol, ny + 0.004);
         out.phased = in.position && env.entered(x0, y0, z0, nx, ny, nz, hw, Math.min(in.lowHeight, 1.4), in.coarse ? 0.1 : 0.05);

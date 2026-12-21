@@ -38,6 +38,8 @@ public final class MoveResult {
     public boolean phased;
     /** Bu tikte ayak altindaki en yakin zemine uzaklik (yoksa buyuk deger). */
     public double floor;
+    /** Tik sonundaki konumun zemine uzakligi. */
+    public double floorEnd;
     public double friction;
 
     public double total() {
@@ -70,6 +72,7 @@ public final class MoveResult {
         honeyNear = false;
         phased = false;
         floor = 100;
+        floorEnd = 100;
         friction = 0.6;
     }
 }

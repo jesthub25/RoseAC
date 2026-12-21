@@ -255,9 +255,6 @@ public final class Movement {
         d.combat.beforeMove(p);
         d.building.beforeMove(p);
         rotate(p);
-        if (d.name.equals(TRACE)) {
-            trace(p, nx, ny, nz);
-        }
         if (waitingTeleports > 0 || ownTeleport) {
             follow(nx, ny, nz, p);
             return;
@@ -273,6 +270,9 @@ public final class Movement {
         speedBefore = d.move.speed();
         MoveResult r = engine.move(d.move, in, d.view, nx, ny, nz, knocks);
         last = r;
+        if (d.name.equals(TRACE)) {
+            trace(p, r);
+        }
         lastPosition = p.hasPos;
         lastMove = p.time;
         if (r.skipped) {
@@ -303,10 +303,11 @@ public final class Movement {
         }
     }
 
-    private void trace(Pkt p, double x, double y, double z) {
-        d.plugin.getLogger().info(String.format(Locale.ROOT, "iz %d konum=%.3f %.3f %.3f paket=%s%s%s bekleyen-isinlanma=%d kendi=%s muaf=%s onceki[%s sapma=%.4f mod=%s yer=%s zemin=%.3f birikim=%.3f]",
-                d.clientTick, x, y, z, p.hasPos ? "K" : "-", p.hasRot ? "B" : "-", p.ground ? "Y" : "-", waitingTeleports, ownTeleport, d.isExempt(),
-                last.skipped ? "atlandi" : "", last.total(), last.mode, last.wasGround, last.floor, advantage));
+    private void trace(Pkt p, MoveResult r) {
+        d.plugin.getLogger().info(String.format(Locale.ROOT, "iz %d %.3f %.3f %.3f %s%s%s d=(%.4f %.4f %.4f) yatay=%.4f dikey=%.4f bek=%.4f mod=%s yerdeydi=%s zemin=%.3f itme=%d/%d %s",
+                d.clientTick, d.move.x, d.move.y, d.move.z, p.hasPos ? "K" : "-", p.hasRot ? "B" : "-", p.ground ? "Y" : "-", r.dx, r.dy, r.dz, r.h, r.v,
+                r.expectedY, r.mode, r.wasGround, Math.min(99, r.floorEnd), r.knocksUsed, knocks.size(), knocks.isEmpty() ? "" : String.format(Locale.ROOT,
+                        "(%.3f %.3f %.3f) olasi=%s kesin=%s", knocks.get(0).x, knocks.get(0).y, knocks.get(0).z, knocks.get(0).possible, knocks.get(0).certain)));
     }
 
     private void remember(double x, double y, double z) {
@@ -480,7 +481,7 @@ public final class Movement {
             }
             if (r.dy > r.expectedY && r.dy > 0.001) {
                 if (r.wasGround) {
-                    if (r.dy > 0.55 && r.floor < 0.05) {
+                    if (r.dy > 0.55 && r.floorEnd < 0.05) {
                         return CheckType.STEP_A;
                     }
                     if (r.dy < 0.41) {

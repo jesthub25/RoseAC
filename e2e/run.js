@@ -257,7 +257,7 @@ async function main () {
       b.clearControlStates()
       await sleep(400)
       const f = await server.flags(who)
-      if (!ok(Object.keys(f).length === 0, `yasal: ${name}` + (Object.keys(f).length ? ' -> ' + JSON.stringify(f) : ''))) console.log(server.details(who, from))
+      if (!ok(Object.keys(f).length === 0, `yasal: ${name}` + (Object.keys(f).length ? ' -> ' + JSON.stringify(f) : ''))) console.log(server.details(who, from) + (only ? '\n' + server.lines.slice(from).filter(l => / iz /.test(l)).filter((l, i, a) => a.slice(Math.max(0, i - 6), i + 4).some(k => !/yatay=0.000. dikey=0.000/.test(k))).slice(0, 60).join('\n') : ''))
     }
     let current = bot
     let seed = 12345
