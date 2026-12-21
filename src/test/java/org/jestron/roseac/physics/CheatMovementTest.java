@@ -71,6 +71,30 @@ public class CheatMovementTest {
         }
     }
 
+    /** Patlama: ustteki blok istemcide belirsizken gelen itme, yuvarlanmis hizla uygulanir ve suzulme surer. */
+    @Test
+    public void knockUnderUncertainCeilingIsClean() {
+        Knock k = new Knock(-0.288, 0.2403, -0.1445, true, 0, 1, true);
+        k.possible = true;
+        knocks.add(k);
+        double y = 0.2403 - 3.0E-5, x = -0.288, z = -0.1445;
+        for (int i = 0; i < 4; i++) {
+            in.reset();
+            in.jumps.add((double) 0.42f);
+            in.walkMaybe = true;
+            in.uncertain.add(new long[]{0, 66, 0});
+            in.uncertain.add(new long[]{-1, 66, -1});
+            in.uncertain.add(new long[]{-1, 66, 0});
+            in.uncertain.add(new long[]{0, 66, -1});
+            MoveResult r = engine.move(s, in, world, s.x + x, s.y + y, s.z + z, knocks);
+            assertEquals("tik " + i, 0, r.total(), 1.0E-3);
+            knocks.clear();
+            y = (y - 0.08) * 0.98;
+            x *= i == 0 ? 0.546 : 0.91;
+            z *= i == 0 ? 0.546 : 0.91;
+        }
+    }
+
     @Test
     public void hoverIsDetected() {
         step(0, 0.42f, 0, false);

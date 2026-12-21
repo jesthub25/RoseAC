@@ -574,6 +574,10 @@ public final class MovementEngine {
             }
             double sy = clippedDown || clippedUp ? 0 : my;
             next(s, mx, sy, mz, hInertia[i], mode);
+            if (clippedUp && upSure > my + 1.0E-4 || clippedDown && !hStep[i] && downSure > -my + 1.0E-4) {
+                // Carptigi varsayilan blok istemcide olmayabilir (patlama, yeni kirilan blok): hizini koruyan ihtimal de surer.
+                next(s, mx, my, mz, hInertia[i], mode);
+            }
             if (free < 0 && !clippedDown && wasGround && Math.abs(my - free) < 1.0E-4 && downAny < -free - 1.0E-4) {
                 // Basamak denemesiyle destekten cikis: kayan nokta farki istemcide "yere degdi" sayilabilir.
                 next(s, mx, 0, mz, hInertia[i], mode);
