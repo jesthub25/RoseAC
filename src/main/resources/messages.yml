@@ -70,7 +70,13 @@ komut:
   webhook: "{onek}&aDeneme mesajı gönderildi. &7Birkaç saniye içinde kanala düşmezse konsola bak."
   webhook-kapali: "{onek}&cDiscord kapalı. &7config.yml içinde discord.aktif: true yapıp webhook adresini yaz, sonra /roseac yenile."
   gecmis-baslik: "{onek}&f{oyuncu} &7ihlal geçmişi &8({sayfa}/{toplam})"
-  gecmis-satir: "&8{zaman} &#ff8fab{kontrol} &cVL {vl} &7{detay}"
+  gecmis-satir: "&8{zaman} &#ff8fab{kontrol} &cVL {vl} &7{detay}{silinme}"
+  gecmis-silinme: " &8(silinecek: {tarih})"
+  kayit:
+    - "{onek}&7İhlal kayıtları &f{sure} &7saklanır, ceza kayıtları &f{ceza-sure}"
+    - "&8 - &7Kayıtlı ihlal: &f{ihlal} &8| &7Kayıtlı ceza: &f{ceza} &8| &7Yer: &f{boyut} KB"
+    - "&8 - &7Sıradaki ihlal silinecek: &f{siradaki}"
+  kayit-silinmez: "süresiz"
   gecmis-bos: "{onek}&7Kayıt yok."
   kayit-kapali: "{onek}&cVeritabanı kapalı, geçmiş gösterilemiyor."
   yardim:
@@ -88,6 +94,7 @@ komut:
     - "&f/roseac sifirla <oyuncu> &8- &7İhlalleri sıfırla"
     - "&f/roseac kontrol <ad> <ayar> <değer> &8- &7Kontrol ayarı"
     - "&f/roseac durum &8- &7TPS ve eklenti yükü"
+    - "&f/roseac kayit &8- &7Kayıtların süresi ve kapladığı yer"
     - "&f/roseac webhook &8- &7Discord'a deneme mesajı gönder"
     - "&f/roseac yenile &8- &7Dosyaları yeniden yükle"
 

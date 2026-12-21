@@ -1,6 +1,7 @@
 package org.jestron.roseac.config;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /** Iki seviyeli bir YAML dosyasinda tek degeri, yorumlari ve sirayi bozmadan degistirir. */
@@ -23,6 +24,32 @@ public final class YamlEditor {
         lines.add("");
         lines.add(key + ": " + value);
         return lines;
+    }
+
+    static final List<String> RETENTION = Arrays.asList(
+            "  # Her ihlal kendi zamanından itibaren bu kadar saklanır, sonra kalıcı silinir ve kapladığı yer boşaltılır.",
+            "  # Örnek: 3d ise 12.10.2026 18:30'daki ihlal 15.10.2026 18:30'da silinir.",
+            "  # 30m (dakika), 12h (saat), 3d (gün), 1w (hafta); 0 = hiç silinmez. Günlük dosyalar da buna uyar.");
+    static final List<String> PUNISHED = Arrays.asList(
+            "  # Atılma ve ban kayıtları (kademeli ceza bunları sayar). 0 = hiç silinmez");
+
+    /** saklama-gun satirini ve ustundeki aciklamayi yeni sure ayarlariyla degistirir. */
+    static List<String> renameRetention(List<String> source, String value) {
+        List<String> out = new ArrayList<>();
+        for (String line : source) {
+            if (!line.trim().startsWith("saklama-gun:")) {
+                out.add(line);
+                continue;
+            }
+            if (!out.isEmpty() && out.get(out.size() - 1).contains("eski kayıtlar silinir")) {
+                out.remove(out.size() - 1);
+            }
+            out.addAll(RETENTION);
+            out.add("  ihlal-suresi: " + value);
+            out.addAll(PUNISHED);
+            out.add("  ceza-suresi: 0");
+        }
+        return out;
     }
 
     public static List<String> set(List<String> source, String section, String key, String value) {

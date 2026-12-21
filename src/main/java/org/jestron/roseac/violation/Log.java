@@ -11,19 +11,20 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Statement;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.Properties;
-import java.util.concurrent.ExecutorService;
+import java.util.Map;
 import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
@@ -46,25 +47,46 @@ public final class Log {
         public int pages;
     }
 
+    /** /roseac kayit icin ozet. */
+    public static final class Stats {
+        public int violations;
+        public int punishments;
+        /** Bayt; bilinmiyorsa negatif. */
+        public long size = -1;
+        /** Siradaki ihlalin silinecegi an; yoksa 0. */
+        public long next;
+    }
+
+    /** Silme turlari arasi en az sure: arka arkaya dolan kayitlar birlikte silinir. */
+    private static final long SPACING = 10_000L;
+    private static final long HOUR = 3_600_000L;
+
     private final RoseAC plugin;
     private final Settings settings;
-    private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
+    private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "RoseAC-kayit");
         t.setDaemon(true);
         return t;
     });
-    private final boolean mysql;
+    private final Store store;
+    private final File folder;
     private volatile boolean usable;
-    private Connection connection;
     private final List<Violations.Record> batch = new ArrayList<>();
     private boolean scheduled;
     private long lastError;
+    private long nextFiles;
+    private volatile ScheduledFuture<?> purge;
+    private volatile boolean closing;
 
     public Log(RoseAC plugin, Settings settings) {
         this.plugin = plugin;
         this.settings = settings;
-        this.mysql = settings.database.equals("mysql");
+        this.folder = new File(plugin.getDataFolder(), "kayitlar");
+        boolean mysql = settings.database.equals("mysql");
         this.usable = mysql || settings.database.equals("sqlite");
+        this.store = mysql ? Store.mysql(settings.mysqlHost, settings.mysqlPort, settings.mysqlDatabase, settings.mysqlUser, settings.mysqlPassword,
+                settings.keepViolations, settings.keepPunishments)
+                : Store.sqlite(new File(plugin.getDataFolder(), "kayitlar.db"), settings.keepViolations, settings.keepPunishments);
         worker.execute(this::open);
     }
 
@@ -75,82 +97,79 @@ public final class Log {
     private void open() {
         if (usable) {
             try {
-                connect();
-                clean();
+                store.connect();
             } catch (SQLException | ClassNotFoundException | IOException e) {
                 usable = false;
                 plugin.getLogger().warning("Veritabanı açılamadı, yalnızca dosyaya yazılacak: " + e.getMessage());
             }
         }
-        if (settings.fileLog && settings.keepDays > 0) {
-            File[] old = new File(plugin.getDataFolder(), "kayitlar").listFiles((d, n) -> n.endsWith(".log"));
-            if (old != null) {
-                for (File f : old) {
-                    if (System.currentTimeMillis() - f.lastModified() > settings.keepDays * 86_400_000L && !f.delete()) {
-                        plugin.getLogger().warning("Eski kayıt silinemedi: " + f.getName());
+        // Sunucu kapaliyken suresi dolanlar hemen silinir
+        purge();
+    }
+
+    // ------------------------------------------------------------------ omur
+
+    /**
+     * Suresi dolan kayitlari siler ve siradaki kaydin dolacagi ana kurulur: bosuna sorgu atilmaz, kayit en gec
+     * {@link #SPACING} gecikmeyle gider.
+     */
+    private void purge() {
+        long now = System.currentTimeMillis(), keep = settings.keepViolations;
+        long wait = HOUR;
+        if (usable && (keep > 0 || settings.keepPunishments > 0)) {
+            try {
+                store.purge(now);
+                wait = Math.min(wait, store.nextExpiry() - now);
+            } catch (SQLException | ClassNotFoundException | IOException e) {
+                error(e);
+                wait = 60_000L;
+            }
+        }
+        if (keep > 0) {
+            wait = Math.min(wait, keep);
+            if (settings.fileLog) {
+                // Dosya satir satir yeniden yazildigi icin daha seyrek
+                if (now >= nextFiles) {
+                    nextFiles = now + Math.min(300_000L, Math.max(SPACING, keep / 20));
+                    try {
+                        Store.pruneFiles(folder, now - keep);
+                    } catch (IOException | RuntimeException e) {
+                        plugin.getLogger().warning("Eski günlük temizlenemedi: " + e.getMessage());
                     }
                 }
+                wait = Math.min(wait, nextFiles - now);
             }
         }
-    }
-
-    private void connect() throws SQLException, ClassNotFoundException, IOException {
-        if (connection != null && !connection.isClosed() && (!mysql || connection.isValid(2))) {
+        if (closing) {
             return;
         }
-        if (mysql) {
-            try {
-                Class.forName("com.mysql.cj.jdbc.Driver");
-            } catch (ClassNotFoundException e) {
-                Class.forName("com.mysql.jdbc.Driver");
-            }
-            Properties p = new Properties();
-            p.setProperty("user", settings.mysqlUser);
-            p.setProperty("password", settings.mysqlPassword);
-            p.setProperty("useSSL", "false");
-            p.setProperty("allowPublicKeyRetrieval", "true");
-            p.setProperty("characterEncoding", "utf8");
-            p.setProperty("connectTimeout", "8000");
-            connection = DriverManager.getConnection("jdbc:mysql://" + settings.mysqlHost + ":" + settings.mysqlPort + "/" + settings.mysqlDatabase, p);
-        } else {
-            Class.forName("org.sqlite.JDBC");
-            Files.createDirectories(plugin.getDataFolder().toPath());
-            connection = DriverManager.getConnection("jdbc:sqlite:" + new File(plugin.getDataFolder(), "kayitlar.db").getAbsolutePath());
-        }
-        String id = mysql ? "BIGINT PRIMARY KEY AUTO_INCREMENT" : "INTEGER PRIMARY KEY AUTOINCREMENT";
-        try (Statement s = connection.createStatement()) {
-            if (!mysql) {
-                s.execute("PRAGMA journal_mode=WAL");
-                s.execute("PRAGMA synchronous=NORMAL");
-            }
-            s.execute("CREATE TABLE IF NOT EXISTS roseac_ihlal (id " + id + ", zaman BIGINT, uuid VARCHAR(36), oyuncu VARCHAR(32), kontrol VARCHAR(32), "
-                    + "vl DOUBLE, detay VARCHAR(255), ping INT, tps DOUBLE, dunya VARCHAR(64), x INT, y INT, z INT)");
-            s.execute("CREATE TABLE IF NOT EXISTS roseac_ceza (id " + id + ", zaman BIGINT, uuid VARCHAR(36), oyuncu VARCHAR(32), kontrol VARCHAR(32), "
-                    + "tur VARCHAR(32), sebep VARCHAR(255), detay VARCHAR(255))");
-            index(s, "roseac_ihlal_oyuncu", "roseac_ihlal(oyuncu, zaman)");
-            index(s, "roseac_ceza_uuid", "roseac_ceza(uuid, zaman)");
-        }
-    }
-
-    private void index(Statement s, String name, String on) throws SQLException {
         try {
-            s.execute("CREATE INDEX " + (mysql ? "" : "IF NOT EXISTS ") + name + " ON " + on);
-        } catch (SQLException e) {
-            // MySQL: 1061 = dizin zaten var
-            if (e.getErrorCode() != 1061) {
-                throw e;
-            }
+            purge = worker.schedule(this::purge, Math.max(SPACING, wait), TimeUnit.MILLISECONDS);
+        } catch (RejectedExecutionException ignored) {
+            // Kapaniyor
+        }
+        if (closing && purge != null) {
+            purge.cancel(false);
         }
     }
 
-    private void clean() throws SQLException {
-        if (settings.keepDays <= 0) {
-            return;
-        }
-        try (PreparedStatement s = connection.prepareStatement("DELETE FROM roseac_ihlal WHERE zaman < ?")) {
-            s.setLong(1, System.currentTimeMillis() - settings.keepDays * 86_400_000L);
-            s.executeUpdate();
-        }
+    /** Kaydin silinecegi an; suresizse 0. */
+    public long expiry(long time) {
+        return settings.keepViolations > 0 ? time + settings.keepViolations : 0;
+    }
+
+    /** Sonuc arka plan is parcaciginda gelir; okunamazsa null. */
+    public void stats(Consumer<Stats> result) {
+        submit(() -> {
+            flush();
+            Stats out = null;
+            try {
+                out = store.stats();
+            } catch (SQLException | ClassNotFoundException | IOException e) {
+                error(e);
+            }
+            result.accept(out);
+        });
     }
 
     // ------------------------------------------------------------------ yazma
@@ -192,18 +211,22 @@ public final class Log {
         if (list.isEmpty()) {
             return;
         }
-        List<String> lines = new ArrayList<>(list.size());
+        // Gece yarisi yazilan son saniyelerin satirlari kendi gunlerinin dosyasina gider
+        Map<String, List<String>> days = new LinkedHashMap<>();
         SimpleDateFormat f = new SimpleDateFormat("HH:mm:ss", Locale.ROOT);
         for (Violations.Record r : list) {
-            lines.add(String.format(Locale.ROOT, "[%s] %s | %s | VL %.1f/%.0f | %s | ping=%d tps=%.1f | %s %d %d %d", f.format(new Date(r.time)),
+            days.computeIfAbsent(Store.day(r.time), k -> new ArrayList<>()).add(String.format(Locale.ROOT, "[%s] %s | %s | VL %.1f/%.0f | %s | ping=%d tps=%.1f | %s %d %d %d", f.format(new Date(r.time)),
                     r.player, r.check, r.vl, r.limit, r.detail, r.ping, r.tps, r.world, r.x, r.y, r.z));
         }
-        write(lines);
+        for (Map.Entry<String, List<String>> e : days.entrySet()) {
+            write(e.getKey(), e.getValue());
+        }
         if (!usable) {
             return;
         }
+        Connection connection = null;
         try {
-            connect();
+            connection = store.connect();
             connection.setAutoCommit(false);
             try (PreparedStatement s = connection.prepareStatement("INSERT INTO roseac_ihlal (zaman, uuid, oyuncu, kontrol, vl, detay, ping, tps, dunya, x, y, z) "
                     + "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)")) {
@@ -225,8 +248,18 @@ public final class Log {
                 s.executeBatch();
             }
             connection.commit();
-            connection.setAutoCommit(true);
         } catch (SQLException | ClassNotFoundException | IOException e) {
+            error(e);
+        }
+        try {
+            if (connection != null && !connection.isClosed()) {
+                // Hata olduysa yarim islem geri alinir; yoksa sonraki kayitlar hic islenmezdi
+                if (!connection.getAutoCommit()) {
+                    connection.rollback();
+                }
+                connection.setAutoCommit(true);
+            }
+        } catch (SQLException e) {
             error(e);
         }
     }
@@ -243,11 +276,11 @@ public final class Log {
         return s.length() > 255 ? s.substring(0, 255) : s;
     }
 
-    private void write(List<String> lines) {
+    private void write(String day, List<String> lines) {
         if (!settings.fileLog) {
             return;
         }
-        Path p = new File(plugin.getDataFolder(), "kayitlar/" + new SimpleDateFormat("yyyy-MM-dd", Locale.ROOT).format(new Date()) + ".log").toPath();
+        Path p = new File(folder, day + ".log").toPath();
         try {
             Files.createDirectories(p.getParent());
             try (BufferedWriter w = Files.newBufferedWriter(p, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND)) {
@@ -267,13 +300,12 @@ public final class Log {
             List<String> lines = new ArrayList<>();
             lines.add(String.format(Locale.ROOT, "[%s] >>> CEZA %s | %s | %s | VL %.1f | %s", new SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(new Date(r.time)),
                     r.player, kind, r.check, r.vl, r.detail));
-            write(lines);
+            write(Store.day(r.time), lines);
             if (!usable) {
                 return;
             }
             try {
-                connect();
-                try (PreparedStatement s = connection.prepareStatement("INSERT INTO roseac_ceza (zaman, uuid, oyuncu, kontrol, tur, sebep, detay) VALUES (?,?,?,?,?,?,?)")) {
+                try (PreparedStatement s = store.connect().prepareStatement("INSERT INTO roseac_ceza (zaman, uuid, oyuncu, kontrol, tur, sebep, detay) VALUES (?,?,?,?,?,?,?)")) {
                     s.setLong(1, r.time);
                     s.setString(2, r.uuid);
                     s.setString(3, r.player);
@@ -295,8 +327,7 @@ public final class Log {
         submit(() -> {
             int n = 0;
             try {
-                connect();
-                try (PreparedStatement s = connection.prepareStatement("SELECT COUNT(*) FROM roseac_ceza WHERE uuid=? AND tur=? AND zaman>?")) {
+                try (PreparedStatement s = store.connect().prepareStatement("SELECT COUNT(*) FROM roseac_ceza WHERE uuid=? AND tur=? AND zaman>?")) {
                     s.setString(1, uuid);
                     s.setString(2, kind);
                     s.setLong(3, since);
@@ -316,20 +347,23 @@ public final class Log {
             flush();
             Page out = new Page();
             try {
-                connect();
+                Connection connection = store.connect();
+                long cutoff = store.cutoff(System.currentTimeMillis());
                 int total = 0;
-                try (PreparedStatement s = connection.prepareStatement("SELECT COUNT(*) FROM roseac_ihlal WHERE LOWER(oyuncu)=?")) {
+                try (PreparedStatement s = connection.prepareStatement("SELECT COUNT(*) FROM roseac_ihlal WHERE LOWER(oyuncu)=? AND zaman>?")) {
                     s.setString(1, player.toLowerCase(Locale.ROOT));
+                    s.setLong(2, cutoff);
                     try (ResultSet rs = s.executeQuery()) {
                         total = rs.next() ? rs.getInt(1) : 0;
                     }
                 }
                 out.pages = Math.max(1, (total + size - 1) / size);
                 out.page = Math.max(1, Math.min(page, out.pages));
-                try (PreparedStatement s = connection.prepareStatement("SELECT zaman, kontrol, vl, detay FROM roseac_ihlal WHERE LOWER(oyuncu)=? ORDER BY id DESC LIMIT ? OFFSET ?")) {
+                try (PreparedStatement s = connection.prepareStatement("SELECT zaman, kontrol, vl, detay FROM roseac_ihlal WHERE LOWER(oyuncu)=? AND zaman>? ORDER BY id DESC LIMIT ? OFFSET ?")) {
                     s.setString(1, player.toLowerCase(Locale.ROOT));
-                    s.setInt(2, size);
-                    s.setInt(3, (out.page - 1) * size);
+                    s.setLong(2, cutoff);
+                    s.setInt(3, size);
+                    s.setInt(4, (out.page - 1) * size);
                     try (ResultSet rs = s.executeQuery()) {
                         while (rs.next()) {
                             Row r = new Row();
@@ -349,15 +383,14 @@ public final class Log {
     }
 
     public void close() {
+        closing = true;
+        ScheduledFuture<?> p = purge;
+        if (p != null) {
+            p.cancel(false);
+        }
         worker.execute(() -> {
             flush();
-            if (connection != null) {
-                try {
-                    connection.close();
-                } catch (SQLException ignored) {
-                    // Kapaniyor
-                }
-            }
+            store.close();
         });
         worker.shutdown();
         try {

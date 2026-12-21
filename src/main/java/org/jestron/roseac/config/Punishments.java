@@ -85,11 +85,13 @@ public final class Punishments {
         return out;
     }
 
-    /** 30s, 10m, 2h, 7d, 1w; gecersiz ya da 0 ise 0. */
-    public static long duration(String s) {
+    /** 30s, 10m, 2h, 7d, 1w, 1d12h; "3 gün", "12 saat" gibi yazimlar da olur. Gecersiz ya da 0 ise 0. */
+    public static long duration(String text) {
+        String s = text.trim().toLowerCase(Locale.ROOT).replace(" ", "").replaceAll("(?<=\\d)(saniye|sn)", "s").replaceAll("(?<=\\d)(dakika|dk)", "m")
+                .replaceAll("(?<=\\d)(saat|sa)", "h").replaceAll("(?<=\\d)(gün|gun|g)", "d").replaceAll("(?<=\\d)(hafta|hf)", "w");
         long total = 0, n = 0;
         boolean digits = false;
-        for (char c : s.trim().toLowerCase(Locale.ROOT).toCharArray()) {
+        for (char c : s.toCharArray()) {
             if (c >= '0' && c <= '9') {
                 n = n * 10 + c - '0';
                 digits = true;
@@ -120,6 +122,7 @@ public final class Punishments {
         if (m < 60) {
             return m + " dakika";
         }
-        return m < 1440 ? m / 60 + " saat" : m / 1440 + " gün";
+        long d = m / 1440, h = m % 1440 / 60, rest = m % 60;
+        return d > 0 ? d + " gün" + (h > 0 ? " " + h + " saat" : "") : h + " saat" + (rest > 0 ? " " + rest + " dakika" : "");
     }
 }

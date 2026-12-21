@@ -14,6 +14,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.logging.Logger;
 
 /** config.yml */
 public final class Settings {
@@ -34,7 +35,9 @@ public final class Settings {
 
     public final boolean fileLog;
     public final String database;
-    public final int keepDays;
+    /** Ihlal ve ceza kayitlarinin omru (ms), kaydin kendi zamanindan itibaren; 0 = silinmez. */
+    public final long keepViolations;
+    public final long keepPunishments;
     public final String mysqlHost;
     public final int mysqlPort;
     public final String mysqlDatabase;
@@ -55,7 +58,7 @@ public final class Settings {
     public final List<String> bannedBrands;
     public final List<String> bannedChannels;
 
-    private Settings(YamlConfiguration y) {
+    private Settings(YamlConfiguration y, Logger log) {
         level = Checks.name(y.getString("koruma-duzeyi", "orta"));
         onlyAlert = y.getBoolean("sadece-bildirim");
         joinGrace = Math.max(10, y.getInt("giris-bekleme-tik"));
@@ -69,7 +72,8 @@ public final class Settings {
         alertsOnJoin = y.getBoolean("bildirim.giriste-acik");
         fileLog = y.getBoolean("kayit.dosya");
         database = y.getString("kayit.veritabani", "sqlite").toLowerCase(Locale.ROOT);
-        keepDays = y.getInt("kayit.saklama-gun");
+        keepViolations = keep(y, "kayit.ihlal-suresi", 30 * 86_400_000L, log);
+        keepPunishments = keep(y, "kayit.ceza-suresi", 0, log);
         mysqlHost = y.getString("kayit.mysql.adres", "localhost");
         mysqlPort = y.getInt("kayit.mysql.port", 3306);
         mysqlDatabase = y.getString("kayit.mysql.veritabani", "roseac");
@@ -112,7 +116,37 @@ public final class Settings {
             y.set("koruma-duzeyi", moved);
             plugin.getLogger().info("Eski kontroller.yml ayarların duzeyler/" + moved + ".yml olarak taşındı ve kullanılıyor.");
         }
-        return new Settings(y);
+        carryOver(plugin, y);
+        return new Settings(y, plugin.getLogger());
+    }
+
+    /** Yalniz sayi gun sayilir; anlasilmayan deger kayitlari silmesin ya da sonsuza dek tutmasin diye varsayilana doner. */
+    static long keep(YamlConfiguration y, String key, long fallback, Logger log) {
+        String s = y.getString(key);
+        s = s == null ? "" : s.trim().toLowerCase(Locale.ROOT);
+        if (s.equals("0") || s.equals("kapali") || s.equals("sinirsiz") || s.equals("suresiz")) {
+            return 0;
+        }
+        long ms = Punishments.duration(s.matches("\\d+") ? s + "d" : s);
+        if (ms > 0) {
+            return ms;
+        }
+        log.warning("config.yml: " + key + " anlaşılamadı: \"" + s + "\". Örnek: 3d, 12h, 30m, 1w ya da 0 (silinmez). Şimdilik "
+                + (fallback > 0 ? Punishments.format(fallback) : "silinmez") + " kullanılıyor.");
+        return fallback;
+    }
+
+    /** 1.1.0'dan gecis: "saklama-gun: 30" satiri "ihlal-suresi: 30d" olur. */
+    private static void carryOver(JavaPlugin plugin, YamlConfiguration y) throws IOException {
+        if (!y.isSet("kayit.saklama-gun") || y.isSet("kayit.ihlal-suresi")) {
+            return;
+        }
+        int days = Math.max(0, y.getInt("kayit.saklama-gun"));
+        String value = days == 0 ? "0" : days + "d";
+        Path f = new File(plugin.getDataFolder(), "config.yml").toPath();
+        Files.write(f, YamlEditor.renameRetention(Files.readAllLines(f, StandardCharsets.UTF_8), value), StandardCharsets.UTF_8);
+        y.set("kayit.ihlal-suresi", value);
+        plugin.getLogger().info("config.yml: kayit.saklama-gun artık kayit.ihlal-suresi (" + value + ").");
     }
 
     /** Secilen koruma duzeyini config.yml dosyasina yazar; yorumlar korunur. */

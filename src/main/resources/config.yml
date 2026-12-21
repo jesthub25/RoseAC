@@ -44,8 +44,12 @@ kayit:
   dosya: true
   # sqlite, mysql veya kapali
   veritabani: sqlite
-  # Bu günden eski kayıtlar silinir (0 = hiç silinmez)
-  saklama-gun: 30
+  # Her ihlal kendi zamanından itibaren bu kadar saklanır, sonra kalıcı silinir ve kapladığı yer boşaltılır.
+  # Örnek: 3d ise 12.10.2026 18:30'daki ihlal 15.10.2026 18:30'da silinir.
+  # 30m (dakika), 12h (saat), 3d (gün), 1w (hafta); 0 = hiç silinmez. Günlük dosyalar da buna uyar.
+  ihlal-suresi: 30d
+  # Atılma ve ban kayıtları (kademeli ceza bunları sayar). 0 = hiç silinmez
+  ceza-suresi: 0
   mysql:
     adres: localhost
     port: 3306

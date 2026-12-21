@@ -159,6 +159,14 @@ konular:
           - "&7Daha önce hangi korumalara takılmış?"
           - "&7Aynı korumadan çok kayıt varsa güçlü işarettir."
         komut: "/roseac gecmis "
+      - ad: "&fKayıtlar ne kadar durur"
+        simge: CLOCK
+        metin:
+          - "&7Her ihlal kendi saatinden itibaren sayılır."
+          - "&7Süre &f3d &7ise 12.10 18:30'daki ihlal"
+          - "&715.10 18:30'da kalıcı silinir, yer kaplamaz."
+          - "&7config.yml: &fkayit.ihlal-suresi"
+        komut: "/roseac kayit"
       - ad: "&f4. Dondur"
         simge: PACKED_ICE
         metin:
@@ -388,8 +396,10 @@ konular:
       - { ad: "&f/roseac sifirla <oyuncu>", simge: SPONGE, metin: ["&7Puanlarını sil"], komut: "/roseac sifirla " }
       - { ad: "&f/roseac kontrol", simge: COMPARATOR, metin: ["&7Tek korumanın ayarı"], ac: ayarlama }
       - { ad: "&f/roseac durum", simge: CLOCK, metin: ["&7TPS ve eklentinin yükü"], komut: "/roseac durum" }
+      - { ad: "&f/roseac kayit", simge: HOPPER, metin: ["&7Kayıtların süresi ve kapladığı yer"], komut: "/roseac kayit" }
       - { ad: "&f/roseac webhook", simge: FIREWORK_ROCKET, metin: ["&7Discord denemesi"], komut: "/roseac webhook" }
       - { ad: "&f/roseac yenile", simge: SUNFLOWER, metin: ["&7Dosyaları yeniden yükle"], komut: "/roseac yenile" }
+      - { ad: "&f/roseac bandalgasi", simge: TNT, metin: ["&7Bekleyen toplu banları uygula"], komut: "/roseac bandalgasi" }
 
   - kimlik: izinler
     ad: "&#ade8f4&lİzinler"

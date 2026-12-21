@@ -153,7 +153,7 @@ public class ConfigTest {
         for (Guide.Topic t : g.topics) {
             assertNotNull(t.icon, Material.getMaterial(t.icon));
             assertNotNull(t.color, Material.getMaterial(t.color + "_STAINED_GLASS_PANE"));
-            assertTrue(t.id, t.steps.size() > 0 && t.steps.size() <= 14 && !t.about.isEmpty());
+            assertTrue(t.id, t.steps.size() > 0 && t.steps.size() <= 27 && !t.about.isEmpty());
             for (Guide.Step s : t.steps) {
                 assertTrue(t.id + " " + s.icon, Material.getMaterial(s.icon) != null || s.icon.equals("SPYGLASS"));
                 assertFalse(t.id + " " + s.title, s.title.isEmpty() || s.text.isEmpty());
@@ -183,6 +183,12 @@ public class ConfigTest {
     public void durations() {
         assertEquals(7 * 86_400_000L, Punishments.duration("7d"));
         assertEquals(5_400_000L, Punishments.duration("1h30m"));
+        assertEquals(3 * 86_400_000L, Punishments.duration("3 gün"));
+        assertEquals(3 * 86_400_000L, Punishments.duration("3 Gun"));
+        assertEquals(12 * 3_600_000L, Punishments.duration("12 saat"));
+        assertEquals(1_800_000L, Punishments.duration("30 dakika"));
+        assertEquals("1 gün 12 saat", Punishments.format(36 * 3_600_000L));
+        assertEquals("3 gün", Punishments.format(3 * 86_400_000L));
         assertEquals(0, Punishments.duration("0"));
         assertEquals(0, Punishments.duration("abc"));
     }
@@ -194,7 +200,7 @@ public class ConfigTest {
         java.util.regex.Pattern p = java.util.regex.Pattern.compile("\"((?:bildirim|kick|ban|komut|dondurma|menu|duzey|yardim)\\.[a-z-]*[a-z])\"");
         try (java.util.stream.Stream<java.nio.file.Path> s = Files.walk(new File("src/main/java").toPath())) {
             for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) s.filter(x -> x.toString().endsWith(".java"))::iterator) {
-                if (f.endsWith("Settings.java") || f.endsWith("Checks.java") || f.endsWith("Guide.java")) {
+                if (f.endsWith("Settings.java") || f.endsWith("Checks.java") || f.endsWith("Guide.java") || f.endsWith("ConfigFile.java")) {
                     continue;
                 }
                 java.util.regex.Matcher x = p.matcher(new String(Files.readAllBytes(f), StandardCharsets.UTF_8));
@@ -212,6 +218,23 @@ public class ConfigTest {
             assertTrue(t.punishment.equals("yok") || c.isConfigurationSection("cezalar." + t.punishment));
         }
         assertNotNull(resource("config.yml").getString("kayit.veritabani"));
+    }
+
+    @Test
+    public void retentionSetting() {
+        java.util.logging.Logger log = java.util.logging.Logger.getAnonymousLogger();
+        log.setUseParentHandlers(false);
+        YamlConfiguration y = new YamlConfiguration();
+        for (Object[] x : new Object[][]{{"3d", 3 * 86_400_000L}, {3, 3 * 86_400_000L}, {"12h", 43_200_000L}, {0, 0L}, {"suresiz", 0L}, {"abc", 777L}, {"", 777L}}) {
+            y.set("a", x[0]);
+            assertEquals(String.valueOf(x[0]), x[1], Settings.keep(y, "a", 777, log));
+        }
+        List<String> out = YamlEditor.renameRetention(Arrays.asList("kayit:", "  # Bu günden eski kayıtlar silinir (0 = hiç silinmez)", "  saklama-gun: 14", "  mysql:"), "14d");
+        assertTrue(out.contains("  ihlal-suresi: 14d"));
+        assertFalse(String.join("\n", out).contains("saklama-gun"));
+        assertEquals("  mysql:", out.get(out.size() - 1));
+        List<String> shipped = new java.io.BufferedReader(new InputStreamReader(jar("config.yml"), StandardCharsets.UTF_8)).lines().collect(java.util.stream.Collectors.toList());
+        assertTrue(shipped.containsAll(YamlEditor.RETENTION) && shipped.containsAll(YamlEditor.PUNISHED));
     }
 
     @Test

@@ -1,5 +1,26 @@
 # Değişiklikler
 
+## 1.2.0
+
+### Yeni
+
+- **İhlal kayıtlarının ömrü:** `config.yml` içindeki `kayit.ihlal-suresi` (ör. `3d`, `12h`, `30m`, `1w`). Her ihlal kendi zamanından itibaren sayılır: 12.10.2026 18:30'daki ihlal 15.10.2026 18:30'da kalıcı silinir
+- Silinen kayıtların yeri diske geri verilir (SQLite dosyası gerçekten küçülür) ve içeriği dosyadan geri getirilemez. Günlük `.log` dosyalarındaki eski satırlar da silinir
+- Ceza kayıtları için ayrı süre: `kayit.ceza-suresi`
+- `/roseac kayit`: süre, kayıt sayısı, kapladığı yer ve sıradaki silinme zamanı. `/roseac gecmis` her ihlalin silineceği anı da gösterir
+- Hiç değiştirmediğin `config.yml`, `messages.yml` ve `yardim.yml` yeni sürümde kendiliğinden güncellenir
+
+### Düzeltilen hatalar
+
+- Eski kayıtlar yalnızca sunucu açılırken siliniyordu; açık kalan sunucuda birikiyordu
+- Kayıtlar silinse de veritabanı dosyası küçülmüyordu
+- Veritabanı hatasından sonra ceza kayıtları yazılmayabiliyordu
+- Gece yarısı yazılan son satırlar ertesi günün dosyasına düşüyordu
+
+### Yükseltme
+
+`saklama-gun: 30` satırı kendiliğinden `ihlal-suresi: 30d` olur. Eski veritabanı ilk açılışta bir kez dönüştürülür, kayıtlar korunur.
+
 ## 1.1.0
 
 ### Yeni

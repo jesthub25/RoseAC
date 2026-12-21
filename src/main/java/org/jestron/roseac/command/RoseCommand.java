@@ -38,8 +38,8 @@ import java.util.Locale;
 public final class RoseCommand implements CommandExecutor, TabCompleter {
 
     private static final List<String> SUBS = Arrays.asList("help", "menu", "duzey", "bildirim", "ayrinti", "profil", "gecmis", "git", "dondur", "muaf",
-            "sifirla", "kontrol", "durum", "yenile", "webhook", "bandalgasi", "komutlar");
-    private static final List<String> WATCH = Arrays.asList("help", "menu", "duzey", "bildirim", "ayrinti", "profil", "gecmis", "git", "durum", "komutlar");
+            "sifirla", "kontrol", "durum", "kayit", "yenile", "webhook", "bandalgasi", "komutlar");
+    private static final List<String> WATCH = Arrays.asList("help", "menu", "duzey", "bildirim", "ayrinti", "profil", "gecmis", "git", "durum", "kayit", "komutlar");
 
     private final RoseAC plugin;
 
@@ -78,6 +78,10 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
             case "log":
             case "geçmiş":
                 return "gecmis";
+            case "kayıt":
+            case "database":
+            case "db":
+                return "kayit";
             case "tp":
                 return "git";
             case "freeze":
@@ -184,6 +188,9 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
                     s.sendMessage(PlayerData.measured());
                 }
                 break;
+            case "kayit":
+                records(s);
+                break;
             case "yenile":
                 if (plugin.reload()) {
                     say(s, "komut.yenilendi", "adet", plugin.activeChecks());
@@ -285,6 +292,25 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
         }
     }
 
+    /** Kayitlarin omru ve kapladigi yer. */
+    private void records(CommandSender s) {
+        if (!plugin.log().database()) {
+            say(s, "komut.kayit-kapali");
+            return;
+        }
+        plugin.log().stats(r -> {
+            if (r == null) {
+                say(s, "komut.hata");
+                return;
+            }
+            long keep = plugin.settings().keepViolations, punish = plugin.settings().keepPunishments;
+            say(s, "komut.kayit", "sure", keep > 0 ? Punishments.format(keep) : plugin.messages().text("komut.kayit-silinmez"),
+                    "ceza-sure", punish > 0 ? Punishments.format(punish) : plugin.messages().text("komut.kayit-silinmez"),
+                    "ihlal", r.violations, "ceza", r.punishments, "boyut", String.format(Locale.ROOT, "%.1f", Math.max(0, r.size) / 1024.0),
+                    "siradaki", r.next > 0 ? new SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.ROOT).format(new Date(r.next)) : "-");
+        });
+    }
+
     private void history(CommandSender s, String[] a) {
         if (a.length < 2) {
             say(s, "komut.kullanim", "kullanim", "/roseac gecmis <oyuncu> [sayfa]");
@@ -311,7 +337,9 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
                 out.add(plugin.messages().text("komut.gecmis-baslik", "oyuncu", a[1], "sayfa", p.page, "toplam", p.pages));
                 SimpleDateFormat f = new SimpleDateFormat("dd.MM HH:mm:ss", Locale.ROOT);
                 for (Log.Row r : p.rows) {
-                    out.add(plugin.messages().text("komut.gecmis-satir", "zaman", f.format(new Date(r.time)), "kontrol", r.check,
+                    long gone = plugin.log().expiry(r.time);
+                    out.add(plugin.messages().text("komut.gecmis-satir", "silinme", gone > 0 ? plugin.messages().text("komut.gecmis-silinme", "tarih",
+                            new SimpleDateFormat("dd.MM HH:mm", Locale.ROOT).format(new Date(gone))) : "", "zaman", f.format(new Date(r.time)), "kontrol", r.check,
                             "vl", Alerts.number(r.vl), "detay", r.detail));
                 }
             }

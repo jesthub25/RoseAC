@@ -18,6 +18,8 @@ const failures = []
 // SADECE='duvar|reach' gibi: yalnizca adi uyan testler calisir
 // DUZEY=basit|orta|zor: denenecek koruma duzeyi
 const level = process.env.DUZEY || 'orta'
+// VERITABANI=sqlite|mysql (mysql: 127.0.0.1, root/root, roseac)
+const database = process.env.VERITABANI || 'sqlite'
 // YUK=30: test yerine 30 botla yuk olcumu
 const crowd = Number(process.env.YUK || 0)
 const only = process.env.SADECE ? new RegExp(process.env.SADECE) : null
@@ -159,6 +161,7 @@ async function main () {
   }).listen(8199, '127.0.0.1')
   fs.writeFileSync(path.join(dir, 'plugins', 'RoseAC', 'config.yml'), [
     `koruma-duzeyi: ${level}`, 'bildirim:', '  konsol: true',
+    'kayit:', `  veritabani: ${database}`, '  saklama-gun: 30', '  mysql:', '    adres: 127.0.0.1', '    sifre: root',
     'discord:', '  aktif: true', '  uyari-webhook: "http://127.0.0.1:8199/uyari"', '  ceza-webhook: "http://127.0.0.1:8199/ceza"', '  en-az-vl: 2', '  ceza-etiket: "@here"'
   ].join('\n') + '\n')
   fs.writeFileSync(path.join(dir, 'eula.txt'), 'eula=true\n')
@@ -192,6 +195,8 @@ async function main () {
     console.log(`== ${software} ${version}: sunucu aciliyor`)
     await server.start()
     ok(server.lines.some(l => new RegExp(`RoseAC etkin: 60 kontrol, düzey ${level}`).test(l)), `eklenti acildi, duzey ${level}`)
+    const configFile = path.join(dir, 'plugins', 'RoseAC', 'config.yml')
+    ok(/ihlal-suresi: 30d/.test(fs.readFileSync(configFile, 'utf8')) && !/saklama-gun/.test(fs.readFileSync(configFile, 'utf8')), 'eski saklama-gun ayari ihlal-suresi oldu')
     const levelFile = path.join(dir, 'plugins', 'RoseAC', 'duzeyler', level + '.yml')
     for (const rule of atLeast(21, 11) ? ['minecraft:advance_time', 'minecraft:advance_weather', 'minecraft:spawn_monsters', 'minecraft:spawn_mobs'] : ['doMobSpawning', 'doDaylightCycle', 'doWeatherCycle']) server.send(`gamerule ${rule} false`)
 
@@ -1053,9 +1058,46 @@ async function main () {
     server.send = c => realSend(c.replace(/^roseac sifirla Bot$/, 'roseac sifirla Uzak'))
     for (let i = 0; i < (only ? 20 : 1); i++) await legitSuite(far, 'gecikmeli: ')
 
+    console.log('== Kayitlarin omru (' + database + ')')
+    try {
+      const info = async () => {
+        const from = server.lines.length
+        await server.ask('roseac kayit', /Sıradaki ihlal silinecek/)
+        const m = server.lines.slice(from).map(l => l.match(/Kayıtlı ihlal: (\d+) \| Kayıtlı ceza: (\d+) \| Yer: ([\d.]+) KB/)).find(x => x)
+        return { count: Number(m[1]), punished: Number(m[2]), size: Number(m[3]) }
+      }
+      const had = await info()
+      ok(had.count > 0, `sure dolmadan kayitlar duruyor: ${had.count} ihlal, ${had.size} KB`)
+      run('roseac kontrol Fly-B ceza yok')
+      fs.writeFileSync(configFile, fs.readFileSync(configFile, 'utf8').replace('ihlal-suresi: 30d', 'ihlal-suresi: 60s'))
+      const last = await connect('Sureli', 25565)
+      await sleep(65000) // oncekilerin hepsi 60 saniyeyi gecsin
+      await server.ask('roseac yenile', /Ayarlar yenilendi/)
+      await sleep(3000)
+      const cleaned = await info()
+      ok(cleaned.count === 0, `sure kisalinca eskiler hemen silindi: ${had.count} -> ${cleaned.count}`)
+      ok(cleaned.punished === had.punished && had.punished > 0, 'ceza kayitlari ayri sureyle duruyor: ' + cleaned.punished)
+      for (let i = 0; i < 500; i++) { last._client.write('abilities', { flags: 2, flyingSpeed: 0.05, walkingSpeed: 0.1 }); if (i % 5 === 4) await sleep(20) }
+      const born = Date.now()
+      await sleep(2500)
+      const full = await info()
+      ok(full.count >= 300, `yeni ihlaller kaydedildi: ${full.count}, ${full.size} KB`)
+      await server.ask('roseac gecmis Sureli', /silinecek: \d\d\.\d\d \d\d:\d\d/).then(() => ok(true, 'gecmiste silinecegi an yaziyor'), x => ok(false, x.message))
+      await sleep(Math.max(0, born + 45000 - Date.now()))
+      ok((await info()).count >= full.count, 'suresi dolmadan silinmedi')
+      await sleep(Math.max(0, born + 86000 - Date.now()))
+      const empty = await info()
+      ok(empty.count === 0, 'suresi dolunca silindi: ' + empty.count)
+      if (database === 'sqlite') ok(empty.size < full.size / 2, `yer geri verildi: ${full.size} -> ${empty.size} KB`)
+      await server.ask('roseac gecmis Sureli', /Kayıt yok/).then(() => ok(true, 'gecmiste artik yok'), x => ok(false, x.message))
+      const logs = path.join(dir, 'plugins', 'RoseAC', 'kayitlar')
+      ok(!fs.readdirSync(logs).some(f => /Sureli/.test(fs.readFileSync(path.join(logs, f), 'utf8'))), 'gunluk dosyadan da silindi')
+      last.end()
+    } catch (x) { ok(false, 'kayitlarin omru: ' + x.message) }
+
     const status = await server.ask('roseac durum', /yükü: ([\d.]+) ms/).catch(() => null)
     console.log('== Eklenti yuku: ' + (status ? status[1] + ' ms/tik' : '?'))
-    const bad = server.lines.filter(l => /Beklenmeyen hata|org\.jestron|Could not pass event|generated an exception|Error occurred while (en|dis)abling RoseAC|Gecikme paketi bu/i.test(l))
+    const bad = server.lines.filter(l => /Kayıt yazılamadı|Veritabanı açılamadı|Eski günlük temizlenemedi|Beklenmeyen hata|org\.jestron|Could not pass event|generated an exception|Error occurred while (en|dis)abling RoseAC|Gecikme paketi bu/i.test(l))
     ok(bad.length === 0, 'konsolda eklenti hatasi yok' + (bad.length ? '\n' + bad.slice(0, 25).join('\n') : ''))
     for (const b of bots) b.end()
     await server.stop()

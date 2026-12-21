@@ -6,7 +6,7 @@
 
     <groupId>org.jestron</groupId>
     <artifactId>RoseAC</artifactId>
-    <version>1.1.0</version>
+    <version>1.2.0</version>
     <packaging>jar</packaging>
     <name>RoseAC</name>
 
@@ -43,6 +43,13 @@
             <groupId>junit</groupId>
             <artifactId>junit</artifactId>
             <version>4.13.2</version>
+            <scope>test</scope>
+        </dependency>
+        <!-- Yalnizca testte: sunucular kendi SQLite surucusuyle gelir. -->
+        <dependency>
+            <groupId>org.xerial</groupId>
+            <artifactId>sqlite-jdbc</artifactId>
+            <version>3.44.1.0</version>
             <scope>test</scope>
         </dependency>
     </dependencies>

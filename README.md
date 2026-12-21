@@ -66,6 +66,7 @@ Her düzeyin 60 koruması ayrı ayrı `duzeyler/basit.yml`, `orta.yml`, `zor.yml
 | `/roseac webhook` | Discord'a deneme mesajı |
 | `/roseac bandalgasi` | Bekleyen toplu banları hemen uygula |
 | `/roseac durum` | TPS ve eklentinin yükü |
+| `/roseac kayit` | Kayıtların süresi, sayısı ve kapladığı yer |
 | `/roseac yenile` | Dosyaları yeniden yükle |
 | `/roseac komutlar` | Komut listesi (metin) |
 
@@ -100,6 +101,18 @@ LiteBans gibi bir eklenti kullanıyorsan `cezalar.yml` içinde `komutlar` satır
   gecici-ban:
     komutlar: ["tempban {oyuncu} 7d {sebep} [{kontrol}]"]
 ```
+
+### Kayıtların süresi
+
+```yaml
+kayit:
+  ihlal-suresi: 3d   # 30m, 12h, 3d, 1w; 0 = silinmez
+  ceza-suresi: 0
+```
+
+Her ihlal kendi zamanından itibaren sayılır. `3d` ise 12.10.2026 18:30'daki ihlal 15.10.2026 18:30'da (en geç birkaç saniye sonra) veritabanından ve günlük dosyadan kalıcı silinir, kapladığı yer boşaltılır. Sunucu o an kapalıysa açılınca silinir. Süreyi değiştirip `/roseac yenile` yazınca eski kayıtlar da yeni süreye uyar. Durum: `/roseac kayit`.
+
+MySQL'de boşalan yer yeni kayıtlara kullanılır; çok kayıt silindiğinde günde bir kez diske geri verilir.
 
 ### Discord
 
