@@ -174,11 +174,14 @@ public final class PlayerData {
             return;
         }
         serverTick++;
+        view.tick(serverTick);
         net.entityId = player.getEntityId();
         long a = MEASURE ? System.nanoTime() : 0;
         sample();
         long b = MEASURE ? System.nanoTime() : 0;
-        net.tick();
+        if (Sched.FOLIA) {
+            net.tick();
+        }
         long c = MEASURE ? System.nanoTime() : 0;
         drain();
         if (MEASURE) {
@@ -590,6 +593,7 @@ public final class PlayerData {
     }
 
     private Doubt doubt(int x, int y, int z, int untilSeq, int ticks) {
+        view.forget(x, y, z);
         if (Math.abs(x - move.x) > 6 || Math.abs(z - move.z) > 6 || Math.abs(y - move.y) > 8) {
             return null;
         }

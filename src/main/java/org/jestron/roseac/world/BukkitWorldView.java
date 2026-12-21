@@ -7,12 +7,14 @@ import org.bukkit.block.data.BlockData;
 import org.bukkit.block.data.Levelled;
 import org.bukkit.block.data.Openable;
 import org.bukkit.block.data.Waterlogged;
+import org.bukkit.block.data.type.Slab;
 import org.bukkit.util.BoundingBox;
 import org.jestron.roseac.compat.Compat;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Method;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -40,6 +42,19 @@ public final class BukkitWorldView implements WorldView {
         }
     }
 
+    /** Oyuncunun cevresindeki bloklarin kisa omurlu kopyasi: ayni bloklar her harekette dunyadan yeniden okunmaz. */
+    private static final int SIZE = 512;
+    private static final int KEEP = 4;
+    private final int[] xs = new int[SIZE];
+    private final int[] ys = new int[SIZE];
+    private final int[] zs = new int[SIZE];
+    private final int[] until = new int[SIZE];
+    private final BlockInfo[] infos = new BlockInfo[SIZE];
+    private int now;
+    private int chunkX;
+    private int chunkZ;
+    private int chunkUntil;
+
     private World world;
 
     /** 1.16 carpisma tablosunu yukler; 1.17+ surumlerde gerekmez. */
@@ -53,6 +68,25 @@ public final class BukkitWorldView implements WorldView {
 
     public void world(World w) {
         world = w;
+        Arrays.fill(infos, null);
+        chunkUntil = 0;
+    }
+
+    /** Her sunucu tikinde bir kez. */
+    public void tick(int tick) {
+        now = tick;
+    }
+
+    private static int index(int x, int y, int z) {
+        return (x * 73 ^ y * 1291 ^ z * 7919) & SIZE - 1;
+    }
+
+    /** Blok degisti: bir sonraki okuma dunyadan yapilir. */
+    public void forget(int x, int y, int z) {
+        int i = index(x, y, z);
+        if (xs[i] == x && ys[i] == y && zs[i] == z) {
+            infos[i] = null;
+        }
     }
 
     public World world() {
@@ -61,12 +95,33 @@ public final class BukkitWorldView implements WorldView {
 
     @Override
     public boolean loaded(int blockX, int blockZ) {
-        return world.isChunkLoaded(blockX >> 4, blockZ >> 4);
+        int cx = blockX >> 4, cz = blockZ >> 4;
+        if (cx == chunkX && cz == chunkZ && now < chunkUntil) {
+            return true;
+        }
+        boolean yes = world.isChunkLoaded(cx, cz);
+        if (yes) {
+            chunkX = cx;
+            chunkZ = cz;
+            chunkUntil = now + 2;
+        }
+        return yes;
     }
 
     @Override
     public BlockInfo at(int x, int y, int z) {
-        return of(world.getBlockAt(x, y, z));
+        int i = index(x, y, z);
+        BlockInfo b = infos[i];
+        if (b != null && now < until[i] && xs[i] == x && ys[i] == y && zs[i] == z) {
+            return b;
+        }
+        b = of(world.getBlockAt(x, y, z));
+        xs[i] = x;
+        ys[i] = y;
+        zs[i] = z;
+        until[i] = now + KEEP;
+        infos[i] = b;
+        return b;
     }
 
     public static BlockInfo of(Block b) {
@@ -80,6 +135,10 @@ public final class BukkitWorldView implements WorldView {
         if (info == null) {
             info = build(b, m, data);
             CACHE.put(data, info);
+            if (info.cube && info.fluid == 0 && info.traits.flags == 0 && m.isOccluding() && !(data instanceof Slab)) {
+                // Tas, toprak, kutuk: her durumu tam kup. Blok verisini kopyalamadan tanimak yeter.
+                SIMPLE[m.ordinal()] = info;
+            }
         }
         return info;
     }

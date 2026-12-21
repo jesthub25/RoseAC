@@ -5,9 +5,15 @@ import io.netty.channel.ChannelDuplexHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelPipeline;
 import io.netty.channel.ChannelPromise;
+import io.netty.channel.EventLoop;
 import org.jestron.roseac.net.Pkt.Type;
 
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -85,7 +91,7 @@ public final class Connection extends ChannelDuplexHandler {
         return PingPackets.available();
     }
 
-    /** Her sunucu tikinde bir kez cagrilir. */
+    /** Folia: oyuncunun kendi tikinde bir kez cagrilir. */
     public void tick() {
         if (closed || !PingPackets.available()) {
             return;
@@ -95,6 +101,32 @@ public final class Connection extends ChannelDuplexHandler {
                 ping(context, true);
             }
         });
+    }
+
+    /**
+     * Butun baglantilarin tik paketi. Ag is parcacigini oyuncu basina degil, is parcacigi basina bir kez uyandirir:
+     * uyandirma pahali bir sistem cagrisidir.
+     */
+    public static void tickAll(Collection<Connection> all) {
+        if (!PingPackets.available() || all.isEmpty()) {
+            return;
+        }
+        Map<EventLoop, List<Connection>> loops = new IdentityHashMap<>();
+        for (Connection c : all) {
+            if (!c.closed) {
+                loops.computeIfAbsent(c.channel.eventLoop(), k -> new ArrayList<>()).add(c);
+            }
+        }
+        for (Map.Entry<EventLoop, List<Connection>> e : loops.entrySet()) {
+            List<Connection> list = e.getValue();
+            e.getKey().execute(() -> {
+                for (Connection c : list) {
+                    if (c.context != null && c.channel.isActive() && !c.context.isRemoved()) {
+                        c.ping(c.context, true);
+                    }
+                }
+            });
+        }
     }
 
     private void ping(ChannelHandlerContext ctx, boolean flush) {

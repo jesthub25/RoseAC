@@ -30,7 +30,9 @@ import org.jestron.roseac.violation.Violations;
 import org.jestron.roseac.world.BukkitWorldView;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -58,6 +60,7 @@ public final class RoseAC extends JavaPlugin {
     private Alerts alerts;
     private Punisher punisher;
 
+    private final List<Connection> pinged = new ArrayList<>();
     private long lastError;
     private int ticks;
 
@@ -270,9 +273,12 @@ public final class RoseAC extends JavaPlugin {
             return;
         }
         long start = System.nanoTime();
+        pinged.clear();
         for (PlayerData d : players.values()) {
             run(d);
+            pinged.add(d.net);
         }
+        Connection.tickAll(pinged);
         health.spent(System.nanoTime() - start);
     }
 
