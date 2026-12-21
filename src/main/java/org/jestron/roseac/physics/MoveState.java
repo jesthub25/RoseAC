@@ -29,20 +29,25 @@ public final class MoveState {
         resetVelocity();
     }
 
+    /** Sunucu isinlamasi: konum kesin, hiz ya sifirlanmis ya da korunmustur. */
     public void teleport(double nx, double ny, double nz) {
         x = nx;
         y = ny;
         z = nz;
-        double ox = vx[0], oy = vy[0], oz = vz[0];
-        int n = count;
+        int n = Math.min(count, MAX - 4);
+        double[] ox = new double[n], oy = new double[n], oz = new double[n];
+        System.arraycopy(vx, 0, ox, 0, n);
+        System.arraycopy(vy, 0, oy, 0, n);
+        System.arraycopy(vz, 0, oz, 0, n);
         count = 0;
         add(0, 0, 0);
         add(0, -0.0784, 0);
-        if (n > 0) {
-            add(ox, oy, oz);
+        for (int i = 0; i < n; i++) {
+            add(ox[i], oy[i], oz[i]);
         }
         ground = false;
         groundMaybe = true;
+        carry = 0;
     }
 
     /** Kontrol edilmeyen bir hareketi izler: hiz gercek yer degistirmeden alinir. */

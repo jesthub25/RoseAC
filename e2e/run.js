@@ -174,7 +174,7 @@ async function main () {
       // mineflayer 4.39 yeni hiz paketini de 8000'e boluyor; botun geri tepmeyi gercekten almasi icin duzeltilir
       bot._client.on('entity_velocity', p => { const x = bot.entities[p.entityId]; if (x) process.nextTick(() => x.velocity.set(p.velocity.x, p.velocity.y, p.velocity.z)) })
     }
-    await Promise.race([once(bot, 'spawn'), sleep(60000).then(() => { throw new Error(username + ' baglanamadi') })])
+    await Promise.race([once(bot, 'spawn'), sleep(30000).then(() => { bot.end(); throw new Error(username + ' baglanamadi') })])
     return bot
   }
 
@@ -498,7 +498,7 @@ async function main () {
       face(bot, 180)
       bot.setControlState('forward', true)
       const trace = []
-      await ticks(bot, 50, i => { if (i > 12) { e().position.y += 0.2 - e().velocity.y; e().velocity.y = 0.2 } trace.push((e().position.y - F).toFixed(2)) })
+      await ticks(bot, 50, i => { e().position.z = Math.max(e().position.z, -10.69); if (i > 12) { e().position.y += 0.2 - e().velocity.y; e().velocity.y = 0.2 } trace.push((e().position.y - F).toFixed(2)) })
       if (only) console.log('      iz: ' + trace.join(' '))
     })
     await cheat('havada yon degistirme (strafe)', ['Strafe A', 'Speed A'], async () => {
@@ -829,7 +829,10 @@ async function main () {
     console.log('== Yasal oyun, 120 ms gecikmeli baglantiyla')
     laggyProxy(25570, 25565, 120, 35)
     await sleep(1500)
-    const far = await connect('Uzak', 25570)
+    // Bot kutuphanesi yavas baglantida arada bir dunyadan once fizik calistirip dusuyor; yeniden baglanilir
+    let far = null
+    for (let i = 0; i < 4 && !far; i++) far = await connect('Uzak', 25570).catch(async x => { console.log('    ' + x.message); await sleep(5000); return null })
+    if (!far) throw new Error('gecikmeli bot baglanamadi')
     await sleep(3000)
     run('gamemode survival Uzak')
     run('effect give Uzak minecraft:saturation 99999 0')

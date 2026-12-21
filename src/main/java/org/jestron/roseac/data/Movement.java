@@ -40,6 +40,8 @@ public final class Movement {
     private int teleportTick;
     private boolean teleportNext;
     private boolean ownTeleport;
+    /** Isinlanmadan hemen sonraki tiklerde genis tolerans (muafiyet degil: surekli isinlanmayla kacilamaz). */
+    private int softTicks;
     private int ownTeleportTick;
 
     // Paket akisi
@@ -228,7 +230,7 @@ public final class Movement {
             airTicks = 0;
             groundTicks = 0;
             fall = 0;
-            d.exempt(2);
+            softTicks = 2;
             lastPosition = true;
             lastMove = p.time;
             return;
@@ -391,6 +393,11 @@ public final class Movement {
         if (d.legacy) {
             in.extraH += 0.03;
             in.extraV += 0.03;
+        }
+        if (softTicks > 0) {
+            softTicks--;
+            in.extraH += 0.06;
+            in.extraV += 0.1;
         }
         d.copyUncertain(in.uncertain);
     }
