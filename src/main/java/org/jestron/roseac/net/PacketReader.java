@@ -428,15 +428,21 @@ public final class PacketReader {
     }
 
     private static Pkt block(Object p) throws ReflectiveOperationException {
+        Pkt k = null;
+        Object state = null;
         for (Field o : Fields.of(p).objects) {
             Object v = o.get(p);
             if (Fields.isPos(v)) {
-                Pkt k = new Pkt(Type.O_BLOCK);
+                k = new Pkt(Type.O_BLOCK);
                 readPos(k, v);
-                return k;
+            } else if (v != null) {
+                state = v;
             }
         }
-        return null;
+        if (k != null && state != null) {
+            k.states = new Object[]{state};
+        }
+        return k;
     }
 
     private static Pkt blocks(Object p) throws ReflectiveOperationException {
@@ -449,8 +455,21 @@ public final class PacketReader {
                 pos = true;
             } else if (v instanceof short[]) {
                 k.cells = (short[]) v;
+            } else if (v instanceof Object[]) {
+                k.states = (Object[]) v;
             }
         }
         return pos && k.cells != null ? k : null;
+    }
+
+    /** Oyunun blok durumundan ad: Block{minecraft:stone}[...] -> stone. Taninmazsa null. */
+    public static String blockName(Object state) {
+        String s = String.valueOf(state);
+        int a = s.indexOf('{'), b = s.indexOf('}');
+        if (a < 0 || b < a) {
+            return null;
+        }
+        String n = s.substring(a + 1, b);
+        return n.substring(n.indexOf(':') + 1);
     }
 }

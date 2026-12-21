@@ -214,6 +214,8 @@ async function main () {
     run(`fill 30 ${F} -9 30 ${F + 8} -9 ladder[facing=south]`)
     run(`fill 36 ${F} -12 40 ${F + 4} -12 stone`)
     run(`fill 30 ${F} 5 34 ${F} 9 cobweb`)
+    // Ceza bolumune kadar kimse atilmasin
+    for (const m of fs.readFileSync(path.join(dir, 'plugins', 'RoseAC', 'kontroller.yml'), 'utf8').matchAll(/^([A-Za-z]+-[A-Z]):/gm)) run(`roseac kontrol ${m[1]} ceza yok`)
     run('gamemode survival Bot')
     run('gamemode survival Hedef')
     for (const n of ['Bot', 'Hedef']) run(`effect give ${n} minecraft:saturation 99999 0`)
@@ -410,6 +412,8 @@ async function main () {
     // ------------------------------------------------------------------ hileler
     console.log('== Hileler: hepsi yakalanmali')
     current = bot
+    const resist = n => run(`attribute Hedef minecraft:${atLeast(21, 2) ? '' : 'generic.'}knockback_resistance base set ${n}`)
+    resist(1)
     const cheat = async (name, expected, fn) => {
       const from = server.lines.length
       if (bot.wasKicked) throw new Error('bot beklenmedik sekilde atildi: ' + bot.wasKicked)
@@ -457,10 +461,14 @@ async function main () {
       await ticks(bot, 30, i => { if (i === 5) { e().position.y += 0.75; e().velocity.y = 0.7; e().onGround = false } })
     })
     await cheat('adim (step)', ['Step A', 'HighJump A', 'Fly A'], async () => {
-      await tp(bot, -22.5, F, 13.5, -90)
-      face(bot, -90)
-      bot.setControlState('forward', true)
-      await ticks(bot, 40, () => { if (e().isCollidedHorizontally && e().onGround) { e().position.y += 1; e().position.x += 0.1 } })
+      let steps = 0
+      for (let r = 0; r < 3; r++) {
+        await tp(bot, -21.5, F, 13.5, -90)
+        face(bot, -90)
+        bot.setControlState('forward', true)
+        await ticks(bot, 25, () => { if (e().isCollidedHorizontally && e().onGround && e().position.y < F + 0.5) { steps++; e().position.y += 1; e().position.x += 0.1 } })
+      }
+      console.log('      cikilan: ' + steps)
     })
     await cheat('duvara tirmanma', ['Spider A', 'Fly A'], async () => {
       await tp(bot, 38.5, F, -9.5, 180)
@@ -478,10 +486,10 @@ async function main () {
       await ticks(bot, 60, () => { if (!e().onGround) { a += 0.5; const s = 0.3; const v = e().velocity; e().position.x += Math.cos(a) * s - v.x; e().position.z += Math.sin(a) * s - v.z; v.x = Math.cos(a) * s; v.z = Math.sin(a) * s } })
     })
     await cheat('su ustunde yurume', ['Jesus A', 'Fly A'], async () => {
-      await tp(bot, 10.5, F, -14.5, -90)
+      await tp(bot, 11.2, F, -14.5, -90)
       face(bot, -90)
       bot.setControlState('forward', true)
-      await ticks(bot, 70, () => { if (e().position.x > 11.2) { e().position.y = F - 0.05; e().velocity.y = 0; e().onGround = false } })
+      await ticks(bot, 70, () => { if (e().position.x > 12.32) { e().position.y = F - 0.04; e().velocity.y = 0; e().onGround = false } })
     })
     await cheat('dusus hasarini engelleme', ['NoFall A'], async () => {
       await tp(bot, 0.5, F, 0.5)
@@ -562,12 +570,12 @@ async function main () {
     })
     await cheat('iki hedefe ayni anda vurma', ['KillAura A'], async () => {
       const t = await near(2)
-      run(`summon cow 1.5 ${F} 21.5 {NoAI:1b}`)
+      run(`summon armor_stand 1.5 ${F} 21.5`)
       await sleep(900)
-      const cow = Object.values(bot.entities).find(x => x.name === 'cow')
+      const stand = Object.values(bot.entities).find(x => x.name === 'armor_stand')
       await lookAt(bot, t.position.offset(0, 1, 0))
-      for (let i = 0; i < 8; i++) { bot.attack(t); bot.attack(cow); await sleep(500) }
-      run('kill @e[type=cow]')
+      for (let i = 0; i < 8; i++) { bot.attack(t); bot.attack(stand); await sleep(500) }
+      run('kill @e[type=armor_stand]')
     })
     await cheat('duvar arkasindan vurma', ['KillAura C'], async () => {
       const t = await near(2.6)
@@ -668,6 +676,7 @@ async function main () {
     console.log('== Ceza, kayit ve Discord')
     {
       await tp(bot, 0.5, F, 0.5)
+      run('roseac kontrol Fly-A ceza kick')
       run('roseac kontrol Fly-A ceza-vl 6')
       bot.setControlState('jump', true)
       await sleep(250)

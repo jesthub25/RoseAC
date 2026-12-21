@@ -1,0 +1,60 @@
+# Actions > "Release yayınla" > Run workflow
+# pom.xml'deki sürümü test eder ve jar + kaynak kod ile yayınlar. Notlar CHANGELOG.md'den alınır.
+name: Release yayınla
+
+on:
+  workflow_dispatch:
+    inputs:
+      surumler:
+        description: 'Denenecek sürümler: hepsi, hizli ya da liste'
+        default: 'hepsi'
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test
+    uses: ./.github/workflows/build.yml
+    with:
+      surumler: ${{ inputs.surumler || 'hepsi' }}
+
+  yayinla:
+    name: Yayınla
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: RoseAC
+          path: jar
+      - name: Jar ve kaynak kodunu yayınla
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          surum="$(basename jar/RoseAC-*.jar .jar)"
+          surum="${surum#RoseAC-}"
+          etiket="v$surum"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$etiket" ]; then
+            echo "::error::Etiket ($GITHUB_REF_NAME) ile pom.xml sürümü ($etiket) farklı."
+            exit 1
+          fi
+          git archive --format=zip --prefix="RoseAC-$surum/" -o "RoseAC-$surum-kaynak.zip" HEAD
+          awk -v s="## $surum" '$0==s{f=1;next} /^## /{f=0} f' CHANGELOG.md > notlar.md
+          dosyalar=("jar/RoseAC-$surum.jar" "RoseAC-$surum-kaynak.zip")
+          if varlik="$(gh release view "$etiket" --json assets --jq '.assets[].name' 2>/dev/null)"; then
+            if grep -qx "RoseAC-$surum.jar" <<< "$varlik"; then
+              echo "::error::$etiket zaten yayınlanmış. Önce pom.xml sürümünü yükselt."
+              exit 1
+            fi
+            gh release upload "$etiket" "${dosyalar[@]}" --clobber
+            gh release edit "$etiket" --title "RoseAC $surum" --notes-file notlar.md
+          else
+            gh release create "$etiket" "${dosyalar[@]}" --target "$GITHUB_SHA" \
+              --title "RoseAC $surum" --notes-file notlar.md
+          fi

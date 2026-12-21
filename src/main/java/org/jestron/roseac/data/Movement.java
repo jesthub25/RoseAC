@@ -165,6 +165,18 @@ public final class Movement {
             emptyAcks = 0;
         }
         packetsSinceAck = 0;
+        if (emptyAcks >= 10 && emptyAcks % 10 == 0 && p.time - emptyAckStart > emptyAcks * 35_000_000L && floating()) {
+            // Dusen vanilla istemci her tik konum gonderir; havada susmak asili kalmaktir.
+            if (d.flag(CheckType.FLY_A, 1.5, "havada hareketsiz: " + (p.time - emptyAckStart) / 1_000_000L + " ms")) {
+                d.setback();
+            }
+        }
+    }
+
+    private boolean floating() {
+        return airTicks > 0 && !d.move.groundMaybe && last.mode == Mode.NORMAL && last.floor > 0.05 && !last.webNear && !last.waterNear
+                && !last.nearDynamic && !last.honeyNear && d.levitation.max() == 0 && d.slowFalling.max() == 0 && waitingTeleports == 0 && !ownTeleport
+                && !d.isExempt() && !d.bypassed() && !d.inVehicle && !d.player.isDead() && d.gliding.max() == 0 && !excused(last);
     }
 
     /** Geri tepme kesin ulastigi halde hic kipirdamayan oyuncu. */
@@ -211,6 +223,9 @@ public final class Movement {
             d.move.teleport(p.x, p.y, p.z);
             rotate(p);
             advantage = Math.min(advantage, 0.1);
+            airTicks = 0;
+            groundTicks = 0;
+            fall = 0;
             d.exempt(2);
             lastPosition = true;
             lastMove = p.time;
@@ -366,7 +381,7 @@ public final class Movement {
             in.extraH += 0.03;
             in.extraV += 0.03;
         }
-        in.uncertain.addAll(d.uncertain);
+        d.copyUncertain(in.uncertain);
     }
 
     // ------------------------------------------------------------------ simulasyon sonucu

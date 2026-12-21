@@ -40,6 +40,8 @@ public final class Pkt {
     public boolean[] input;
     public String name = "";
     public short[] cells;
+    /** Istemciye gosterilen blok durumu ya da durumlari (oyunun kendi nesnesi). */
+    public Object[] states;
     /** Yalnizca ACK icin: gecikme (ms) ve onaylanan islemin gonderildigi an. */
     public double latency;
     public long clock;

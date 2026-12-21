@@ -11,6 +11,7 @@ import org.jestron.roseac.check.CheckType;
 import org.jestron.roseac.compat.Compat;
 import org.jestron.roseac.compat.Sched;
 import org.jestron.roseac.net.Connection;
+import org.jestron.roseac.net.PacketReader;
 import org.jestron.roseac.net.Pkt;
 import org.jestron.roseac.physics.MoveState;
 import org.jestron.roseac.world.BukkitWorldView;
@@ -94,13 +95,30 @@ public final class PlayerData {
 
     private int exemptSeq;
     private int exemptTicks;
+    private int exemptUntil;
     /** Yonetici muafiyeti (ms). */
     public long bypassUntil;
     private boolean bypass;
     private int bypassTick = -100;
 
-    /** x, y, z, bitis islem sirasi, bitis tiki */
-    public final List<long[]> uncertain = new ArrayList<>();
+    /** Istemcide sunucudakinden farkli olabilecek blok. */
+    private static final class Doubt {
+        final int x;
+        final int y;
+        final int z;
+        int untilSeq;
+        int untilTick;
+        /** Istemciye en son gosterilen blok; bilinmiyorsa null. */
+        String shown;
+
+        Doubt(int x, int y, int z) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
+        }
+    }
+
+    private final List<Doubt> doubts = new ArrayList<>();
     public final Map<Integer, Tracked> tracked = new HashMap<>();
 
     private final Queue<Integer> forgotten = new ConcurrentLinkedQueue<>();
@@ -260,11 +278,13 @@ public final class PlayerData {
                 break;
             }
             case O_BLOCK:
-                changed(p.bx, p.by, p.bz, p.sent + 3, 3);
+                shown(p.bx, p.by, p.bz, p.sent + 3, p.states == null ? null : p.states[0]);
                 break;
             case O_BLOCKS:
-                for (short c : p.cells) {
-                    changed((p.bx << 4) + (c >>> 8 & 15), (p.by << 4) + (c & 15), (p.bz << 4) + (c >>> 4 & 15), p.sent + 3, 3);
+                for (int i = 0; i < p.cells.length; i++) {
+                    short c = p.cells[i];
+                    shown((p.bx << 4) + (c >>> 8 & 15), (p.by << 4) + (c & 15), (p.bz << 4) + (c >>> 4 & 15), p.sent + 3,
+                            p.states != null && i < p.states.length ? p.states[i] : null);
                 }
                 break;
             case ATTACK:
@@ -412,12 +432,19 @@ public final class PlayerData {
         gliding.prune(acked);
         height.prune(acked);
         serverSprint.prune(acked);
-        if (!uncertain.isEmpty()) {
-            for (Iterator<long[]> it = uncertain.iterator(); it.hasNext(); ) {
-                long[] u = it.next();
-                if (u[3] <= acked && u[4] <= serverTick) {
-                    it.remove();
+        if (!doubts.isEmpty()) {
+            for (Iterator<Doubt> it = doubts.iterator(); it.hasNext(); ) {
+                Doubt u = it.next();
+                if (u.untilSeq > acked || u.untilTick > serverTick) {
+                    continue;
                 }
+                if (u.shown != null && Math.abs(u.x - move.x) < 24 && Math.abs(u.z - move.z) < 24 && view.loaded(u.x, u.z)
+                        && !u.shown.equalsIgnoreCase(w.getBlockAt(u.x, u.y, u.z).getType().name())) {
+                    // Eklentinin yalnizca bu oyuncuya gosterdigi sahte blok: gosterildigi surece belirsiz kalir.
+                    u.untilTick = serverTick + 20;
+                    continue;
+                }
+                it.remove();
             }
         }
     }
@@ -467,7 +494,7 @@ public final class PlayerData {
     private void worldChanged(World w) {
         view.world(w);
         tracked.clear();
-        uncertain.clear();
+        doubts.clear();
         Location l = player.getLocation();
         move.teleport(l.getX(), l.getY(), l.getZ());
         safe = l.clone();
@@ -487,6 +514,8 @@ public final class PlayerData {
     public void exempt(int ticks) {
         exemptSeq = Math.max(exemptSeq, net.sent + 3);
         exemptTicks = Math.max(exemptTicks, ticks);
+        // Hareket etmeyen oyuncunun muafiyeti de zamanla biter.
+        exemptUntil = Math.max(exemptUntil, serverTick + ticks * 2 + 10);
     }
 
     /** Hareket paketi basina cagrilir. */
@@ -494,7 +523,7 @@ public final class PlayerData {
         if (acked < exemptSeq && Connection.canPing()) {
             return true;
         }
-        if (exemptTicks > 0) {
+        if (exemptTicks > 0 && serverTick <= exemptUntil) {
             exemptTicks--;
             return true;
         }
@@ -502,34 +531,58 @@ public final class PlayerData {
     }
 
     public boolean isExempt() {
-        return exemptTicks > 0 || acked < exemptSeq && Connection.canPing();
+        return exemptTicks > 0 && serverTick <= exemptUntil || acked < exemptSeq && Connection.canPing();
     }
 
+    /** Blogun istemcideki hali kisa sure bilinmiyor. */
     public void changed(int x, int y, int z, int untilSeq, int ticks) {
-        if (Math.abs(x - move.x) > 6 || Math.abs(z - move.z) > 6 || Math.abs(y - move.y) > 8) {
-            return;
+        doubt(x, y, z, untilSeq, ticks);
+    }
+
+    private void shown(int x, int y, int z, int untilSeq, Object state) {
+        Doubt u = doubt(x, y, z, untilSeq, 3);
+        if (u != null) {
+            u.shown = state == null ? null : PacketReader.blockName(state);
         }
-        for (long[] u : uncertain) {
-            if (u[0] == x && u[1] == y && u[2] == z) {
-                u[3] = Math.max(u[3], untilSeq);
-                u[4] = Math.max(u[4], serverTick + ticks);
-                return;
+    }
+
+    private Doubt doubt(int x, int y, int z, int untilSeq, int ticks) {
+        if (Math.abs(x - move.x) > 6 || Math.abs(z - move.z) > 6 || Math.abs(y - move.y) > 8) {
+            return null;
+        }
+        Doubt found = null;
+        for (Doubt u : doubts) {
+            if (u.x == x && u.y == y && u.z == z) {
+                found = u;
+                break;
             }
         }
-        if (uncertain.size() > 96) {
-            exempt(5);
-            return;
+        if (found == null) {
+            if (doubts.size() > 128) {
+                exempt(5);
+                return null;
+            }
+            found = new Doubt(x, y, z);
+            doubts.add(found);
         }
-        uncertain.add(new long[]{x, y, z, untilSeq, serverTick + ticks});
+        found.untilSeq = Math.max(found.untilSeq, untilSeq);
+        found.untilTick = Math.max(found.untilTick, serverTick + ticks);
+        return found;
     }
 
     public boolean isUncertain(int x, int y, int z) {
-        for (long[] u : uncertain) {
-            if (u[0] == x && u[1] == y && u[2] == z) {
+        for (Doubt u : doubts) {
+            if (u.x == x && u.y == y && u.z == z) {
                 return true;
             }
         }
         return false;
+    }
+
+    void copyUncertain(List<long[]> to) {
+        for (Doubt u : doubts) {
+            to.add(new long[]{u.x, u.y, u.z});
+        }
     }
 
     /** Hic kontrol edilmeyecek mi (izin, bedrock, gecici muafiyet, kapali dunya). */
