@@ -6,6 +6,7 @@ import org.bukkit.entity.Player;
 import org.jestron.roseac.RoseAC;
 import org.jestron.roseac.api.RosePunishEvent;
 import org.jestron.roseac.check.CheckType;
+import org.jestron.roseac.compat.Compat;
 import org.jestron.roseac.compat.Sched;
 import org.jestron.roseac.config.Punishments;
 import org.jestron.roseac.config.Punishments.Kind;
@@ -127,7 +128,7 @@ public final class Punisher {
             }
         }
         if (p.announce) {
-            Bukkit.broadcastMessage(plugin.messages().text("ban.duyuru", "oyuncu", r.player, "sebep", p.reason, "sure", duration));
+            Compat.broadcast(plugin.messages().text("ban.duyuru", "oyuncu", r.player, "sebep", p.reason, "sure", duration));
         }
     }
 

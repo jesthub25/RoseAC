@@ -908,7 +908,7 @@ async function main () {
         await click(3, 0, 6)
         ok(bot.inventory.items().length === before, 'menuden esya alinamiyor')
         await click(49)
-        ok(bot.currentWindow && [4, 10, 11, 12, 14, 15, 16, 20, 22, 24, 30, 31, 32, 40].every(i => bot.currentWindow.slots[i]) && bot.currentWindow.slots[4].name === 'rose_bush', 'ana menu eksiksiz, basinda gul')
+        ok(bot.currentWindow && [4, 10, 11, 12, 14, 15, 16, 20, 22, 24, 29, 30, 31, 32, 33, 40].every(i => bot.currentWindow.slots[i]) && bot.currentWindow.slots[4].name === 'rose_bush', 'ana menu eksiksiz, basinda gul')
         await click(22)
         ok(bot.currentWindow && JSON.stringify(bot.currentWindow.title).includes('Oyuncular'), 'oyuncu menusu')
         await shut()

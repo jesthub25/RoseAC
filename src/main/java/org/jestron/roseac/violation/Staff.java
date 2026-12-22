@@ -260,7 +260,7 @@ public final class Staff {
         if (t.isEmpty()) {
             return fail("komut.gecersiz", "deger", "mesaj");
         }
-        Bukkit.broadcastMessage(plugin.messages().text("duyuru.mesaj", "mesaj", Messages.color(t)));
+        Compat.broadcast(plugin.messages().text("duyuru.mesaj", "mesaj", Messages.color(t)));
         for (Player p : Bukkit.getOnlinePlayers()) {
             if (title) {
                 p.sendTitle(plugin.messages().text("duyuru.baslik"), Messages.color(t), 10, 80, 20);
@@ -313,7 +313,7 @@ public final class Staff {
         if (!plugin.countdown().cancel()) {
             return fail("kapatma.yok");
         }
-        Bukkit.broadcastMessage(plugin.messages().text("kapatma.iptal"));
+        Compat.broadcast(plugin.messages().text("kapatma.iptal"));
         return done(by, "kapatma.iptal-edildi");
     }
 

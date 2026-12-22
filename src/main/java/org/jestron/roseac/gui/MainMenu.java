@@ -49,7 +49,19 @@ public final class MainMenu extends Menu {
         set(24, item(Material.CLOCK, text("menu.durum-ad"), lines("menu.durum", "duzey", level, "tps", String.format(Locale.ROOT, "%.1f", plugin.health().tps()),
                 "yuk", String.format(Locale.ROOT, "%.2f", plugin.health().load()), "oyuncu", plugin.all().size(),
                 "isaret", plugin.violations().total.get(), "ceza", plugin.punisher().total.get())), k -> redraw(viewer));
+        set(29, item(Material.PAPER, text("menu.raporlar-ad", "adet", plugin.reports().open().size()), lines("menu.raporlar")), k -> {
+            viewer.closeInventory();
+            viewer.performCommand("roseac raporlar");
+        });
         if (viewer.hasPermission("roseac.admin")) {
+            boolean closed = plugin.gate().closed();
+            set(33, item(Material.IRON_DOOR, text("menu.bakim-ad", "durum", text(closed ? "menu.acik" : "menu.kapali")), lines("menu.bakim")), k -> {
+                // Yanlis tikla herkes atilmasin
+                if (k.isShiftClick()) {
+                    viewer.closeInventory();
+                    viewer.performCommand("roseac bakim " + (closed ? "kapat" : "ac"));
+                }
+            });
             List<String> about = new ArrayList<>(Collections.singletonList(plugin.discord().summary()));
             about.addAll(lines("menu.discord"));
             set(30, item(material("CORNFLOWER", Material.LAPIS_LAZULI), text("menu.discord-ad"), about), k -> {

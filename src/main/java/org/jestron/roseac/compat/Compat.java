@@ -169,6 +169,14 @@ public final class Compat {
         return -1;
     }
 
+    /** Herkese ve konsola ileti. Bukkit'in kendi duyurusu Folia'da oyunculara ulasmiyor. */
+    public static void broadcast(String message) {
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            p.sendMessage(message);
+        }
+        Bukkit.getConsoleSender().sendMessage(message);
+    }
+
     public static void teleport(Player p, org.bukkit.Location to) {
         if (Sched.FOLIA && TELEPORT_ASYNC != null) {
             try {

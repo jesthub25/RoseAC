@@ -355,6 +355,17 @@ menu:
     - "&7Hile logları sohbetine düşsün mü?"
     - ""
     - "&eTıkla: aç/kapat"
+  raporlar-ad: "&#ffd166&lAçık raporlar: &f{adet}"
+  raporlar:
+    - "&7Oyuncuların /rapor ile bildirdikleri"
+    - ""
+    - "&eTıkla: listele"
+  bakim-ad: "&#ff8fab&lBakım modu: {durum}"
+  bakim:
+    - "&7Açıkken yalnızca yetkililer girebilir,"
+    - "&7diğer oyuncular atılır."
+    - ""
+    - "&eShift + tık: aç/kapat"
   discord-ad: "&#8ea1ff&lDiscord"
   discord:
     - ""

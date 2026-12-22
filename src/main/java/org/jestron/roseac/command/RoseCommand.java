@@ -15,7 +15,6 @@ import org.jestron.roseac.Rose;
 import org.jestron.roseac.check.CheckType;
 import org.jestron.roseac.compat.ClientName;
 import org.jestron.roseac.compat.Compat;
-import org.jestron.roseac.compat.Sched;
 import org.jestron.roseac.config.Checks;
 import org.jestron.roseac.config.Guide;
 import org.jestron.roseac.config.Punishments;

@@ -82,7 +82,7 @@ public final class Countdown {
     private void announce() {
         String key = restart ? "kapatma.yeniden" : "kapatma.kapat";
         String chat = plugin.messages().text(key, "sure", time(left), "sebep", reason.isEmpty() ? "" : " (" + reason + ")");
-        Bukkit.broadcastMessage(chat);
+        Compat.broadcast(chat);
         if (left <= 10 || left == 60 || left == 30) {
             String title = plugin.messages().text("kapatma.ekran", "sure", time(left));
             for (Player p : Bukkit.getOnlinePlayers()) {

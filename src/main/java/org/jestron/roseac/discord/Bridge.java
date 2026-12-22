@@ -3,8 +3,8 @@ package org.jestron.roseac.discord;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import org.bukkit.Bukkit;
 import org.jestron.roseac.RoseAC;
+import org.jestron.roseac.compat.Compat;
 import org.jestron.roseac.compat.Sched;
 import org.jestron.roseac.config.Messages;
 import org.jestron.roseac.config.Settings;
@@ -204,7 +204,7 @@ final class Bridge {
         }
         String clean = name.replaceAll("[\\p{Cntrl}\u00a7]+", "").trim();
         String shown = plugin.messages().text("sohbet.discorddan", "ad", Messages.color(color.isEmpty() ? "&f" : "&" + color) + Look.cut(clean, 32), "mesaj", text);
-        Sched.later(plugin, () -> Bukkit.broadcastMessage(shown), 1);
+        Sched.later(plugin, () -> Compat.broadcast(shown), 1);
     }
 
     /** Etiketler ada, ozel emojiler :ad: yazisina doner; ekler belirtilir. */

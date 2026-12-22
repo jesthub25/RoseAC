@@ -10,7 +10,6 @@ import org.jestron.roseac.check.CheckConfig;
 import org.jestron.roseac.check.CheckType;
 import org.jestron.roseac.compat.Compat;
 import org.jestron.roseac.config.Checks;
-import org.jestron.roseac.config.Guide;
 import org.jestron.roseac.config.Guide.Step;
 import org.jestron.roseac.config.Guide.Topic;
 
