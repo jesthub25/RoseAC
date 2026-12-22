@@ -56,10 +56,19 @@ final class Look {
     }
 
     static void field(JsonObject embed, String name, String value) {
+        field(embed, name, value, true);
+    }
+
+    /** Kendi satirinda duran alan. */
+    static void wide(JsonObject embed, String name, String value) {
+        field(embed, name, value, false);
+    }
+
+    private static void field(JsonObject embed, String name, String value, boolean inline) {
         if (!embed.has("fields")) {
             embed.add("fields", new JsonArray());
         }
-        embed.getAsJsonArray("fields").add(Json.object("name", name, "value", value.isEmpty() ? "-" : cut(value, 1000), "inline", true));
+        embed.getAsJsonArray("fields").add(Json.object("name", name, "value", value.trim().isEmpty() ? "-" : cut(value, 1000), "inline", inline));
     }
 
     static void head(JsonObject embed, Settings s, String player, String uuid) {
@@ -108,6 +117,12 @@ final class Look {
         JsonObject o = Json.object("embeds", Json.array(embed), "allowed_mentions", Json.object("parse", new JsonArray()));
         o.add("components", Json.array((Object[]) rows));
         return o;
+    }
+
+    /** Ikinci sira: daha seyrek kullanilanlar. */
+    static JsonObject moreButtons(String player) {
+        return row(button(GREEN_BUTTON, "Temiz", "\u2705", "temiz|" + player), button(GRAY_BUTTON, "Uyar", "\u26A0\uFE0F", "uyar|" + player),
+                button(GRAY_BUTTON, "Envanter", "\uD83C\uDF92", "envanter|" + player), button(GRAY_BUTTON, "Sicil", "\uD83D\uDDC2\uFE0F", "sicil|" + player));
     }
 
     static JsonObject suspectButtons(String player) {

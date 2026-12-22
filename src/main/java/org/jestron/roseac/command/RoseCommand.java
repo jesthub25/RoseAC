@@ -12,7 +12,6 @@ import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.entity.Player;
 import org.jestron.roseac.RoseAC;
 import org.jestron.roseac.Rose;
-import org.jestron.roseac.check.CheckConfig;
 import org.jestron.roseac.check.CheckType;
 import org.jestron.roseac.compat.ClientName;
 import org.jestron.roseac.compat.Compat;
@@ -25,6 +24,7 @@ import org.jestron.roseac.gui.HelpMenu;
 import org.jestron.roseac.gui.LevelMenu;
 import org.jestron.roseac.gui.MainMenu;
 import org.jestron.roseac.gui.ProfileMenu;
+import org.jestron.roseac.server.Reports;
 import org.jestron.roseac.violation.Alerts;
 import org.jestron.roseac.violation.Log;
 import org.jestron.roseac.violation.Staff;
@@ -42,8 +42,10 @@ import java.util.Locale;
 public final class RoseCommand implements CommandExecutor, TabCompleter {
 
     private static final List<String> SUBS = Arrays.asList("help", "menu", "duzey", "bildirim", "ayrinti", "profil", "gecmis", "git", "izle", "dondur", "at", "ban", "af",
-            "muaf", "sifirla", "kontrol", "durum", "kayit", "yenile", "discord", "bagla", "webhook", "bandalgasi", "hakkinda", "komutlar");
-    private static final List<String> WATCH = Arrays.asList("help", "menu", "duzey", "bildirim", "ayrinti", "profil", "gecmis", "git", "durum", "kayit", "bagla", "hakkinda", "komutlar");
+            "uyar", "not", "sicil", "raporlar", "temiz", "muaf", "sifirla", "kontrol", "durum", "kayit", "yenile", "bakim", "kapat", "discord", "bagla", "webhook", "bandalgasi",
+            "hakkinda", "komutlar");
+    private static final List<String> WATCH = Arrays.asList("help", "menu", "duzey", "bildirim", "ayrinti", "profil", "gecmis", "git", "sicil", "raporlar", "durum", "kayit", "bagla",
+            "hakkinda", "komutlar");
 
     private final RoseAC plugin;
 
@@ -106,6 +108,19 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
                 return "bagla";
             case "bot":
                 return "discord";
+            case "warn":
+                return "uyar";
+            case "note":
+                return "not";
+            case "reports":
+            case "rapor":
+                return "raporlar";
+            case "bakım":
+            case "maintenance":
+                return "bakim";
+            case "stop":
+            case "shutdown":
+                return "kapat";
             case "about":
             case "version":
             case "surum":
@@ -213,6 +228,39 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
                 if (named(s, a, "/roseac af <oyuncu>")) {
                     answer(s, plugin.staff().unban(new Staff.Actor(s), a[1]));
                 }
+                break;
+            case "uyar": {
+                PlayerData d = target(s, a, "/roseac uyar <oyuncu> [sebep]");
+                if (d != null) {
+                    answer(s, plugin.staff().warn(new Staff.Actor(s), d.name, rest(a, 2)));
+                }
+                break;
+            }
+            case "not":
+                if (named(s, a, "/roseac not <oyuncu> <metin>")) {
+                    answer(s, plugin.staff().remark(new Staff.Actor(s), a[1], rest(a, 2)));
+                }
+                break;
+            case "temiz": {
+                PlayerData d = target(s, a, "/roseac temiz <oyuncu>");
+                if (d != null) {
+                    answer(s, plugin.staff().clean(new Staff.Actor(s), d.name));
+                }
+                break;
+            }
+            case "sicil":
+                if (named(s, a, "/roseac sicil <oyuncu>")) {
+                    marks(s, a[1]);
+                }
+                break;
+            case "raporlar":
+                reports(s, a);
+                break;
+            case "bakim":
+                maintenance(s, a);
+                break;
+            case "kapat":
+                shutdown(s, a);
                 break;
             case "muaf":
                 exempt(s, a);
@@ -449,6 +497,80 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
         return a.length <= from ? "" : String.join(" ", Arrays.copyOfRange(a, from, a.length));
     }
 
+    private void marks(CommandSender s, String player) {
+        if (!plugin.log().database()) {
+            say(s, "komut.kayit-kapali");
+            return;
+        }
+        plugin.log().marks(player, 12, all -> {
+            if (all.isEmpty()) {
+                say(s, "sicil.temiz", "oyuncu", player);
+                return;
+            }
+            say(s, "sicil.baslik", "oyuncu", player);
+            SimpleDateFormat f = new SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.ROOT);
+            for (Log.Mark m : all) {
+                say(s, "sicil.satir", "tarih", f.format(new Date(m.time)), "tur", m.kind.replace("yetkili-", ""), "sebep", m.reason, "yetkili", m.by);
+            }
+        });
+    }
+
+    /** raporlar | raporlar haklı|asılsız|üstlen no */
+    private void reports(CommandSender s, String[] a) {
+        if (a.length > 2) {
+            Reports.Stage to = a[1].startsWith("hak") ? Reports.Stage.HAKLI : a[1].startsWith("as") ? Reports.Stage.ASILSIZ
+                    : a[1].startsWith("u") || a[1].startsWith("ü") ? Reports.Stage.INCELENIYOR : null;
+            Reports.Report r = a[2].matches("\\d{1,8}") ? plugin.reports().get(Integer.parseInt(a[2])) : null;
+            if (to == null || r == null) {
+                say(s, "komut.gecersiz", "deger", to == null ? a[1] : a[2]);
+            } else if (!s.hasPermission("roseac.admin")) {
+                say(s, "komut.izin-yok");
+            } else {
+                say(s, plugin.reports().move(r, to, s.getName()) ? to == Reports.Stage.INCELENIYOR ? "rapor.ustlenildi" : "rapor.kapatildi" : "rapor.zaten-kapali", "no", r.id);
+            }
+            return;
+        }
+        List<Reports.Report> all = plugin.reports().open();
+        if (all.isEmpty()) {
+            say(s, "rapor.yok");
+            return;
+        }
+        say(s, "rapor.baslik", "adet", all.size());
+        for (Reports.Report r : all.subList(Math.max(0, all.size() - 15), all.size())) {
+            TextComponent c = ReportCommand.line(plugin, r, "rapor.satir");
+            if (s instanceof Player) {
+                ((Player) s).spigot().sendMessage(c);
+            } else {
+                s.sendMessage(c.toLegacyText());
+            }
+        }
+    }
+
+    private void maintenance(CommandSender s, String[] a) {
+        String what = a.length > 1 ? a[1].toLowerCase(Locale.ROOT) : "";
+        boolean on = what.equals("ac") || what.equals("aç") || what.equals("on");
+        if (!on && !what.equals("kapat") && !what.equals("off")) {
+            say(s, "komut.kullanim", "kullanim", "/roseac bakim <ac|kapat> [sebep]");
+            return;
+        }
+        answer(s, plugin.staff().maintenance(new Staff.Actor(s), on, rest(a, 2)));
+    }
+
+    private void shutdown(CommandSender s, String[] a) {
+        String t = a.length > 1 ? a[1].toLowerCase(Locale.ROOT) : "";
+        if (t.equals("iptal") || t.equals("cancel")) {
+            answer(s, plugin.staff().cancelShutdown(new Staff.Actor(s)));
+            return;
+        }
+        long ms = Punishments.duration(t);
+        if (ms < 1000 || ms > 3_600_000L) {
+            say(s, "komut.kullanim", "kullanim", "/roseac kapat <5m|30s|iptal> [yeniden] [sebep]");
+            return;
+        }
+        boolean again = a.length > 2 && a[2].equalsIgnoreCase("yeniden");
+        answer(s, plugin.staff().shutdown(new Staff.Actor(s), (int) (ms / 1000), again, rest(a, again ? 3 : 2)));
+    }
+
     private void watch(CommandSender s, String[] a) {
         if (!player(s)) {
             return;
@@ -543,68 +665,22 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
             say(s, "komut.kontrol-yok", "kontrol", a[1]);
             return;
         }
-        CheckConfig c = plugin.checks().get(t);
-        String key = a[2].toLowerCase(Locale.ROOT), v = a[3].toLowerCase(Locale.ROOT);
+        String key = a[2].toLowerCase(Locale.ROOT);
+        if (!Checks.KEYS.contains(key)) {
+            say(s, "komut.gecersiz", "deger", a[2]);
+            return;
+        }
         try {
-            switch (key) {
-                case "aktif":
-                case "engelle": {
-                    boolean on = v.equals("true") || v.equals("ac") || v.equals("aç") || v.equals("evet") || v.equals("on");
-                    if (!on && !v.equals("false") && !v.equals("kapat") && !v.equals("hayir") && !v.equals("hayır") && !v.equals("off")) {
-                        say(s, "komut.gecersiz", "deger", a[3]);
-                        return;
-                    }
-                    if (key.equals("aktif")) {
-                        c.enabled = on;
-                    } else {
-                        c.block = on;
-                    }
-                    v = String.valueOf(on);
-                    break;
-                }
-                case "seviye":
-                    if (!Arrays.asList("dusuk", "düşük", "orta", "yuksek", "yüksek").contains(v)) {
-                        say(s, "komut.gecersiz", "deger", a[3]);
-                        return;
-                    }
-                    c.level = CheckConfig.levelOf(v);
-                    v = CheckConfig.levelName(c.level);
-                    break;
-                case "ceza":
-                    if (!plugin.punishments().names().contains(v)) {
-                        say(s, "komut.gecersiz", "deger", a[3]);
-                        return;
-                    }
-                    c.punishment = v;
-                    break;
-                case "ceza-vl":
-                    c.punishAt = points(v, 1);
-                    v = Checks.number(c.punishAt);
-                    break;
-                case "bildirim-vl":
-                    c.alertAt = points(v, 0);
-                    v = Checks.number(c.alertAt);
-                    break;
-                default:
-                    say(s, "komut.gecersiz", "deger", a[2]);
-                    return;
+            String v = plugin.checks().change(t, key, a[3], plugin.punishments());
+            if (v == null) {
+                say(s, "komut.gecersiz", "deger", a[3]);
+            } else {
+                say(s, "komut.degisti", "kontrol", t.display(), "ayar", key, "deger", v);
             }
-            plugin.checks().save(t, key, v);
-            say(s, "komut.degisti", "kontrol", t.display(), "ayar", key, "deger", v);
-        } catch (NumberFormatException e) {
-            say(s, "komut.gecersiz", "deger", a[3]);
         } catch (IOException e) {
             plugin.getLogger().warning("Düzey dosyası yazılamadı: " + e.getMessage());
+            say(s, "komut.hata");
         }
-    }
-
-    /** "nan" ya da "infinity" yazilirsa ceza hic gelmezdi. */
-    private static double points(String v, double least) {
-        double d = Double.parseDouble(v.replace(',', '.'));
-        if (Double.isNaN(d) || d < least || d > 1000) {
-            throw new NumberFormatException(v);
-        }
-        return d;
     }
 
     @Override
@@ -623,7 +699,7 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
                         out.add(t.key());
                     }
                 } else if (a.length == 3) {
-                    out.addAll(Arrays.asList("aktif", "engelle", "seviye", "ceza", "ceza-vl", "bildirim-vl"));
+                    out.addAll(Checks.KEYS);
                 } else if (a.length == 4) {
                     String k = a[2].toLowerCase(Locale.ROOT);
                     if (k.equals("aktif") || k.equals("engelle")) {
@@ -645,7 +721,7 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
                 for (Guide.Topic t : plugin.guide().topics) {
                     out.add(t.id);
                 }
-            } else if (a.length == 2 && Arrays.asList("profil", "gecmis", "git", "izle", "dondur", "at", "ban", "muaf", "sifirla").contains(sub)) {
+            } else if (a.length == 2 && Arrays.asList("profil", "gecmis", "git", "izle", "dondur", "at", "ban", "uyar", "not", "sicil", "temiz", "muaf", "sifirla").contains(sub)) {
                 for (Player p : Bukkit.getOnlinePlayers()) {
                     out.add(p.getName());
                 }
@@ -653,6 +729,18 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
                 out.addAll(Arrays.asList("10m", "1h", "1d", "kapat"));
             } else if (a.length == 3 && sub.equals("ban")) {
                 out.addAll(Arrays.asList("1d", "7d", "30d", "0"));
+            } else if (a.length == 2 && sub.equals("bakim")) {
+                out.addAll(Arrays.asList("ac", "kapat"));
+            } else if (a.length == 2 && sub.equals("kapat")) {
+                out.addAll(Arrays.asList("5m", "1m", "30s", "iptal"));
+            } else if (a.length == 3 && sub.equals("kapat")) {
+                out.add("yeniden");
+            } else if (a.length == 2 && sub.equals("raporlar")) {
+                out.addAll(Arrays.asList("ustlen", "hakli", "asilsiz"));
+            } else if (a.length == 3 && sub.equals("raporlar")) {
+                for (Reports.Report r : plugin.reports().open()) {
+                    out.add(String.valueOf(r.id));
+                }
             } else if (a.length == 2 && sub.equals("discord")) {
                 out.add("dene");
             } else if (a.length == 2 && sub.equals("bagla")) {

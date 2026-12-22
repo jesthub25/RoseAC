@@ -197,7 +197,7 @@ public class ConfigTest {
     public void everyUsedMessageExists() throws Exception {
         YamlConfiguration m = resource("messages.yml");
         Set<String> used = new HashSet<>();
-        java.util.regex.Pattern p = java.util.regex.Pattern.compile("\"((?:bildirim|kick|ban|komut|dondurma|menu|duzey|yardim|discord)\\.[a-z-]*[a-z])\"");
+        java.util.regex.Pattern p = java.util.regex.Pattern.compile("\"((?:bildirim|kick|ban|komut|dondurma|menu|duzey|yardim|discord|sohbet|rapor|uyari|sicil|duyuru|bakim|kapatma|beyazliste|izleme)\\.[a-z-]*[a-z])\"");
         try (java.util.stream.Stream<java.nio.file.Path> s = Files.walk(new File("src/main/java").toPath())) {
             for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) s.filter(x -> x.toString().endsWith(".java"))::iterator) {
                 if (f.endsWith("Settings.java") || f.endsWith("Checks.java") || f.endsWith("Guide.java") || f.endsWith("ConfigFile.java") || f.endsWith("Punishments.java")) {
@@ -274,6 +274,33 @@ public class ConfigTest {
         rest.removeAll(bot);
         rest.removeIf(String::isEmpty);
         assertEquals(old.stream().filter(l -> !l.isEmpty()).collect(java.util.stream.Collectors.toList()), rest);
+    }
+
+    /** 1.3.0 config.yml (token yazilmis): yeni bolumler gelir, yazilanlar aynen kalir. */
+    @Test
+    public void newDiscordSectionsAreAddedOnce() throws Exception {
+        List<String> shipped = new java.io.BufferedReader(new InputStreamReader(jar("config.yml"), StandardCharsets.UTF_8)).lines().collect(java.util.stream.Collectors.toList());
+        List<String> old = Arrays.asList("discord:", "  aktif: false", "  bot:", "    aktif: true", "    token: \"abc\"", "    kanal: 123456789012345678", "", "# benim notum", "istemci:", "  yasakli-markalar: [x]");
+        List<String> now = old;
+        for (String s : Settings.SECTIONS) {
+            assertTrue(s, YamlEditor.section(shipped, s).size() > 3);
+            if (!s.equals("bot")) {
+                now = YamlEditor.addSection(now, "discord", YamlEditor.section(shipped, s));
+            }
+        }
+        YamlConfiguration y = new YamlConfiguration(), full = resource("config.yml");
+        y.loadFromString(String.join("\n", now));
+        assertEquals("abc", y.getString("discord.bot.token"));
+        assertEquals(Arrays.asList("x"), y.getStringList("istemci.yasakli-markalar"));
+        assertTrue(now.contains("# benim notum"));
+        for (String s : Settings.SECTIONS) {
+            for (String k : full.getConfigurationSection("discord." + s).getKeys(false)) {
+                assertTrue(s + "." + k, s.equals("bot") || y.isSet("discord." + s + "." + k));
+            }
+        }
+        assertFalse(y.getBoolean("discord.konsol.aktif"));
+        assertEquals(Arrays.asList("op", "deop"), y.getStringList("discord.konsol.yasakli"));
+        assertTrue(y.getStringList("discord.konsol.onay").contains("whitelist off"));
     }
 
     @Test

@@ -21,14 +21,18 @@ final class Rest {
 
     /** Ayni sinira giren istekler: kanal ayri, ileti numarasi ortak. */
     private static String route(String method, String path) {
-        return method + " " + path.replaceAll("(messages|members|roles)/\\d+", "$1/x");
+        return method + " " + path.replaceAll("(messages|members|roles)/\\d+(?:/reactions/.*)?", "$1/x");
     }
 
     Http.Reply call(String method, String path, JsonElement body) throws IOException {
+        return call(method, path, body, null);
+    }
+
+    Http.Reply call(String method, String path, JsonElement body, Http.Attachment file) throws IOException {
         String route = route(method, path);
         for (int attempt = 0; ; attempt++) {
             pause(Math.max(everything, blocked.getOrDefault(route, 0L)) - System.currentTimeMillis());
-            Http.Reply r = Http.send(method, api + path, token, body == null ? method.equals("PUT") ? "{}" : null : body.toString());
+            Http.Reply r = Http.send(method, api + path, token, body == null ? method.equals("PUT") ? "{}" : null : body.toString(), file);
             if (r.code == 429 && attempt < 4) {
                 long until = System.currentTimeMillis() + r.retryAfter();
                 if (r.headers.containsKey("x-ratelimit-global")) {

@@ -171,6 +171,6 @@ final class Cards {
         Look.facts(embed, r);
         Look.footer(embed, "RoseAC " + plugin.getDescription().getVersion() + " • düzey " + plugin.checks().level);
         Look.time(embed, r.time);
-        return s.botButtons ? Look.message(embed, Look.suspectButtons(r.player)) : Look.message(embed);
+        return s.botButtons ? Look.message(embed, Look.suspectButtons(r.player), Look.moreButtons(r.player)) : Look.message(embed);
     }
 }

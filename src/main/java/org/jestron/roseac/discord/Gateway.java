@@ -9,6 +9,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiConsumer;
+import java.util.function.IntSupplier;
 import java.util.function.Supplier;
 
 /** Discord Gateway v10: kimlik, kalp atisi, kopunca kaldigi yerden surdurme. Kendi is parcaciginda calisir. */
@@ -32,6 +33,9 @@ final class Gateway implements Runnable {
     private final String token;
     private final ScheduledExecutorService timer;
     private final Supplier<JsonObject> presence;
+    private final IntSupplier intents;
+    /** Discord mesaj icerigi iznini vermedi: onsuz devam edilir. */
+    private volatile boolean denied;
     private final BiConsumer<String, JsonObject> events;
     private final Watcher watcher;
 
@@ -46,10 +50,11 @@ final class Gateway implements Runnable {
     private long wait = 1000;
     private ScheduledFuture<?> beat;
 
-    Gateway(Rest rest, String token, ScheduledExecutorService timer, Supplier<JsonObject> presence, BiConsumer<String, JsonObject> events, Watcher watcher) {
+    Gateway(Rest rest, String token, ScheduledExecutorService timer, IntSupplier intents, Supplier<JsonObject> presence, BiConsumer<String, JsonObject> events, Watcher watcher) {
         this.rest = rest;
         this.token = token;
         this.timer = timer;
+        this.intents = intents;
         this.presence = presence;
         this.events = events;
         this.watcher = watcher;
@@ -133,7 +138,7 @@ final class Gateway implements Runnable {
                     stopBeat();
                     beat = timer.scheduleAtFixedRate(() -> beat(ws), (long) (every * ThreadLocalRandom.current().nextDouble()), every, TimeUnit.MILLISECONDS);
                     send(ws, resume ? 6 : 2, resume ? Json.object("token", token, "session_id", session, "seq", sequence)
-                            : Json.object("token", token, "intents", 0, "presence", presence.get(),
+                            : Json.object("token", token, "intents", denied ? 0 : intents.getAsInt(), "presence", presence.get(),
                             "properties", Json.object("os", "linux", "browser", "RoseAC", "device", "RoseAC")));
                     break;
                 }
@@ -189,6 +194,12 @@ final class Gateway implements Runnable {
     }
 
     private String closing(WebSocket ws) throws Fatal {
+        if (ws.closeCode == 4014 && !denied && intents.getAsInt() != 0) {
+            denied = true;
+            forget();
+            wait = 200;
+            return "oturum yenileniyor";
+        }
         switch (ws.closeCode) {
             case 4004:
                 throw new Fatal("Token geçersiz. Discord Developer Portal > Bot > Reset Token ile yenisini alıp config.yml'ye yaz");
@@ -233,6 +244,11 @@ final class Gateway implements Runnable {
 
     private static void send(WebSocket ws, int op, JsonElement d) throws IOException {
         ws.send(Json.object("op", op, "d", d).toString());
+    }
+
+    /** Developer Portal'da "Message Content Intent" acilmamis mi. */
+    boolean denied() {
+        return denied;
     }
 
     /** Botun altindaki durum yazisini degistirir. */

@@ -26,10 +26,10 @@ final class ConfigFile {
     private static final Map<String, List<Long>> SHIPPED = new HashMap<>();
 
     static {
-        SHIPPED.put("config.yml", Arrays.asList(3924764169L, 4001322284L, 2212436067L));
-        SHIPPED.put("messages.yml", Arrays.asList(1350701959L, 2892821311L, 3952830542L));
-        SHIPPED.put("cezalar.yml", Arrays.asList(1066168258L, 2942075626L));
-        SHIPPED.put("yardim.yml", Arrays.asList(3173601689L, 1610671581L));
+        SHIPPED.put("config.yml", Arrays.asList(3924764169L, 4001322284L, 2212436067L, 3721986526L));
+        SHIPPED.put("messages.yml", Arrays.asList(1350701959L, 2892821311L, 3952830542L, 3783340648L));
+        SHIPPED.put("cezalar.yml", Arrays.asList(1066168258L, 2942075626L, 1298473694L));
+        SHIPPED.put("yardim.yml", Arrays.asList(3173601689L, 1610671581L, 866514177L));
     }
 
     private static long crc(File f) throws IOException {

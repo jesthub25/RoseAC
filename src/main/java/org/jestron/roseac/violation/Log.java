@@ -47,6 +47,16 @@ public final class Log {
         public int pages;
     }
 
+    /** Sicil satiri: ceza, uyari ya da not. */
+    public static final class Mark {
+        public long time;
+        public String kind;
+        /** Yetkili ya da yakalayan kontrol. */
+        public String by;
+        public String reason;
+        public String detail;
+    }
+
     /** Gunluk ozet. */
     public static final class Summary {
         public int violations;
@@ -222,6 +232,11 @@ public final class Log {
         });
     }
 
+    /** Kucuk disk isleri ayni arka plan is parcaciginda. */
+    public void background(Runnable r) {
+        submit(r);
+    }
+
     private void submit(Runnable r) {
         if (!worker.isShutdown()) {
             worker.execute(r);
@@ -366,6 +381,33 @@ public final class Log {
                 error(e);
             }
             result.accept(n);
+        });
+    }
+
+    /** Oyuncunun sicili, yeniden eskiye; okunamazsa bos liste. */
+    public void marks(String player, int limit, Consumer<List<Mark>> result) {
+        submit(() -> {
+            List<Mark> out = new ArrayList<>();
+            if (usable) {
+                try (PreparedStatement s = store.connect().prepareStatement("SELECT zaman, tur, kontrol, sebep, detay FROM roseac_ceza WHERE LOWER(oyuncu)=? ORDER BY id DESC LIMIT ?")) {
+                    s.setString(1, player.toLowerCase(Locale.ROOT));
+                    s.setInt(2, limit);
+                    try (ResultSet rs = s.executeQuery()) {
+                        while (rs.next()) {
+                            Mark m = new Mark();
+                            m.time = rs.getLong(1);
+                            m.kind = rs.getString(2);
+                            m.by = rs.getString(3);
+                            m.reason = rs.getString(4);
+                            m.detail = rs.getString(5);
+                            out.add(m);
+                        }
+                    }
+                } catch (SQLException | ClassNotFoundException | IOException e) {
+                    error(e);
+                }
+            }
+            result.accept(out);
         });
     }
 

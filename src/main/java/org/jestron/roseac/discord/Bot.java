@@ -5,7 +5,9 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import org.jestron.roseac.RoseAC;
 import org.jestron.roseac.config.Settings;
+import org.jestron.roseac.server.Reports;
 import org.jestron.roseac.violation.Alerts;
+import org.jestron.roseac.violation.Log;
 import org.jestron.roseac.violation.Violations;
 
 import java.io.ByteArrayOutputStream;
@@ -18,6 +20,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
@@ -26,17 +29,35 @@ import java.util.concurrent.TimeUnit;
 /** Discord botu: baglanti, kanal denetimi, canli kartlar, durum yazisi ve gunluk ozet. */
 final class Bot implements Gateway.Watcher {
 
+    private static final class Role {
+        int color;
+        int position;
+        boolean administrator;
+    }
+
     enum State { CONNECTING, NO_GUILD, READY, FAILED }
 
     private static final String API = System.getProperty("roseac.discord", "https://discord.com/api/v10");
-    /** Kanali gor, mesaj gonder, baglanti yerlestir, gecmisi oku. */
-    private static final long PERMISSIONS = 1L << 10 | 1L << 11 | 1L << 14 | 1L << 16;
+    /** Kanali gor, mesaj gonder, baglanti yerlestir, gecmisi oku, dosya ekle, tepki ver. */
+    private static final long PERMISSIONS = 1L << 10 | 1L << 11 | 1L << 14 | 1L << 16 | 1L << 15 | 1L << 6;
     private static final long MANAGE_ROLES = 1L << 28;
+    private static final long MANAGE_WEBHOOKS = 1L << 29;
+    /** GUILD_MESSAGES + MESSAGE_CONTENT. */
+    private static final int READ_MESSAGES = 1 << 9 | 1 << 15;
 
     final RoseAC plugin;
     final Links links;
     final Rest rest;
     final Cards cards;
+    final Console console;
+    final Panel panel;
+    private final Bridge bridge;
+    private final Alarm alarm;
+    /** Sunucudaki roller: rengi, sirasi ve yonetici olup olmadigi. */
+    private final Map<String, Role> roles = new ConcurrentHashMap<>();
+    private volatile String owner = "";
+    private final boolean reading;
+    private long nextStream;
     private final String token;
     private final String wantedGuild;
     private final boolean starting;
@@ -59,6 +80,7 @@ final class Bot implements Gateway.Watcher {
     private boolean invited;
     private int summaryDay = -1;
     private long nextSetup;
+    private long nextRoles;
     private String lastPresence = "";
     private long nextPresence;
     private volatile boolean closed;
@@ -81,8 +103,13 @@ final class Bot implements Gateway.Watcher {
         this.starting = starting;
         this.rest = new Rest(API, token);
         this.cards = new Cards(plugin, rest);
+        this.console = new Console(plugin);
+        this.panel = new Panel(plugin, rest);
+        this.bridge = new Bridge(plugin, rest);
+        this.alarm = new Alarm(plugin, this);
+        this.reading = s.readsMessages();
         this.desk = new Desk(this);
-        this.gateway = new Gateway(rest, token, timer, this::presence, this::event, this);
+        this.gateway = new Gateway(rest, token, timer, () -> reading ? READ_MESSAGES : 0, this::presence, this::event, this);
     }
 
     void start() {
@@ -90,10 +117,11 @@ final class Bot implements Gateway.Watcher {
         t.setDaemon(true);
         t.start();
         worker.scheduleWithFixedDelay(this::tick, 1, 1, TimeUnit.SECONDS);
+        console.tune(plugin.settings().console);
     }
 
     boolean same(Settings s) {
-        return token.equals(s.botToken) && wantedGuild.equals(s.botGuild);
+        return token.equals(s.botToken) && wantedGuild.equals(s.botGuild) && reading == s.readsMessages() && !gateway.denied();
     }
 
     /** Ayarlar yenilendi, baglanti ayni: kanallar yeniden denetlenir. */
@@ -101,6 +129,8 @@ final class Bot implements Gateway.Watcher {
         synchronized (channels) {
             channels.clear();
         }
+        bridge.forget();
+        console.tune(plugin.settings().console);
         if (state == State.READY || state == State.NO_GUILD) {
             run(this::setup);
         }
@@ -163,7 +193,76 @@ final class Bot implements Gateway.Watcher {
     private void event(String type, JsonObject d) {
         if (type.equals("INTERACTION_CREATE")) {
             desk.handle(d);
+        } else if (type.equals("MESSAGE_CREATE")) {
+            message(d);
         }
+    }
+
+    /** Kanallara yazilan mesajlar: sohbet koprusu ve konsol kanali. */
+    private void message(JsonObject m) {
+        JsonObject author = Json.child(m, "author");
+        if (guild.isEmpty() || !Json.text(m, "guild_id").equals(guild) || !Json.text(m, "webhook_id").isEmpty()
+                || author.has("bot") && author.get("bot").getAsBoolean()) {
+            return;
+        }
+        Settings s = plugin.settings();
+        String channel = Json.text(m, "channel_id");
+        JsonObject member = Json.child(m, "member");
+        if (s.chatIn && channel.equals(s.chatChannel)) {
+            String nick = Json.text(member, "nick"), shown = Json.text(author, "global_name");
+            bridge.received(m, !nick.isEmpty() ? nick : shown.isEmpty() ? Json.text(author, "username") : shown, color(Json.list(member, "roles")));
+        } else if (s.consoleWrite && channel.equals(s.consoleChannel) && !Json.text(m, "content").trim().isEmpty()) {
+            desk.typed(m);
+        }
+    }
+
+    /** En ustteki renkli rolun rengi. */
+    private String color(JsonArray mine) {
+        Role best = null;
+        for (JsonElement e : mine) {
+            Role r = roles.get(e.getAsString());
+            if (r != null && r.color != 0 && (best == null || r.position > best.position)) {
+                best = r;
+            }
+        }
+        return best == null ? "" : String.format(Locale.ROOT, "#%06x", best.color);
+    }
+
+    /** Mesajlarda yetki alani gelmez; rollerden bulunur. */
+    boolean administrator(String user, JsonArray mine) {
+        if (user.equals(owner)) {
+            return true;
+        }
+        for (JsonElement e : mine) {
+            Role r = roles.get(e.getAsString());
+            if (r != null && r.administrator) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void readRoles(String id) throws IOException {
+        Http.Reply r = rest.call("GET", "/guilds/" + id, null);
+        if (!r.ok()) {
+            return;
+        }
+        owner = Json.text(r.json(), "owner_id");
+        Map<String, Role> now = new LinkedHashMap<>();
+        for (JsonElement e : Json.list(r.json(), "roles")) {
+            JsonObject o = e.getAsJsonObject();
+            Role x = new Role();
+            x.color = Json.number(o, "color", 0);
+            x.position = Json.number(o, "position", 0);
+            try {
+                x.administrator = (Long.parseUnsignedLong(Json.text(o, "permissions")) & 8) != 0;
+            } catch (NumberFormatException ignored) {
+                // Yetkisiz sayilir
+            }
+            now.put(Json.text(o, "id"), x);
+        }
+        roles.keySet().retainAll(now.keySet());
+        roles.putAll(now);
     }
 
     /** Sunucuyu bulur, komutlari yukler, kanallari denetler. */
@@ -203,8 +302,13 @@ final class Bot implements Gateway.Watcher {
             }
             guild = id;
             Settings s = plugin.settings();
-            check(s.botAlertChannel);
-            check(s.botPunishChannel);
+            for (String c : s.botChannels()) {
+                check(c);
+            }
+            if (reading) {
+                readRoles(id);
+                nextRoles = System.currentTimeMillis() + 1_800_000L;
+            }
             boolean was = state == State.READY;
             state = State.READY;
             if (!was) {
@@ -274,7 +378,8 @@ final class Bot implements Gateway.Watcher {
     }
 
     String invite() {
-        long p = PERMISSIONS | (plugin.settings().botLinkRole.isEmpty() ? 0 : MANAGE_ROLES);
+        Settings s = plugin.settings();
+        long p = PERMISSIONS | (s.botLinkRole.isEmpty() ? 0 : MANAGE_ROLES) | (s.chatOut && s.chatFaces ? MANAGE_WEBHOOKS : 0);
         return app.isEmpty() ? "" : "https://discord.com/oauth2/authorize?client_id=" + app + "&scope=bot+applications.commands&permissions=" + p;
     }
 
@@ -296,6 +401,34 @@ final class Bot implements Gateway.Watcher {
                     broken(s.botAlertChannel, error);
                 }
             }
+            if (usable(s.consoleChannel) && now > nextStream) {
+                String lines = console.next();
+                if (lines != null) {
+                    nextStream = now + 1500;
+                    Http.Reply r = rest.call("POST", "/channels/" + s.consoleChannel + "/messages",
+                            Json.object("content", lines, "flags", 4096, "allowed_mentions", Json.object("parse", new JsonArray())));
+                    if (!r.ok()) {
+                        broken(s.consoleChannel, r.error());
+                    }
+                }
+            }
+            if (usable(s.chatChannel)) {
+                String error = bridge.flush(s);
+                if (error != null) {
+                    broken(s.chatChannel, error);
+                }
+            }
+            if (usable(s.panelChannel)) {
+                String error = panel.tick(s, false);
+                if (error != null) {
+                    broken(s.panelChannel, error);
+                }
+            }
+            alarm.tick(s);
+            if (reading && now > nextRoles) {
+                nextRoles = now + 1_800_000L;
+                readRoles(guild);
+            }
             if (now > nextPresence) {
                 nextPresence = now + 30_000;
                 String p = status();
@@ -309,13 +442,30 @@ final class Bot implements Gateway.Watcher {
             if (s.botSummary >= 0 && minute == s.botSummary && summaryDay != day) {
                 summaryDay = day;
                 if (usable(s.botAlertChannel)) {
-                    plugin.log().summary(86_400_000L, x -> run(() -> post(false, Look.message(Desk.summary(plugin, x)))));
+                    plugin.log().summary(86_400_000L, x -> run(() -> daily(x)));
                 }
             }
         } catch (IOException e) {
             problem = "Gönderilemedi: " + e.getMessage();
         } catch (RuntimeException e) {
             plugin.error(e);
+        }
+    }
+
+    private void daily(Log.Summary x) {
+        JsonObject e = Desk.summary(plugin, x);
+        byte[] png = Chart.png(plugin.stats().last(1440), 1440);
+        if (png != null) {
+            e.add("image", Json.object("url", "attachment://grafik.png"));
+        }
+        post(plugin.settings().botAlertChannel, Look.message(e), png == null ? null : new Http.Attachment("grafik.png", png));
+    }
+
+    /** Oyun sohbetinden Discord'a. */
+    void chat(String player, String uuid, String text) {
+        Settings s = plugin.settings();
+        if (s.chatOut && state != State.FAILED) {
+            bridge.say(player, uuid, text);
         }
     }
 
@@ -335,14 +485,48 @@ final class Bot implements Gateway.Watcher {
     /** Uyari ya da ceza kanalina ileti; yalniz arka plan is parcaciginda cagrilir. */
     void post(boolean punish, JsonObject message) {
         Settings s = plugin.settings();
-        String channel = punish ? s.botPunishChannel : s.botAlertChannel;
+        post(punish ? s.botPunishChannel : s.botAlertChannel, message, null);
+    }
+
+    /** @return iletinin numarasi; gonderilemediyse bos */
+    String post(String channel, JsonObject message, Http.Attachment file) {
         if (!usable(channel)) {
-            return;
+            return "";
         }
         try {
-            Http.Reply r = rest.call("POST", "/channels/" + channel + "/messages", message);
-            if (!r.ok()) {
-                broken(channel, r.error());
+            Http.Reply r = rest.call("POST", "/channels/" + channel + "/messages", message, file);
+            if (r.code == 403 && file != null) {
+                // Dosya ekleme izni yok: resimsiz gider
+                for (JsonElement e : Json.list(message, "embeds")) {
+                    e.getAsJsonObject().remove("image");
+                }
+                r = rest.call("POST", "/channels/" + channel + "/messages", message);
+            }
+            if (r.ok()) {
+                return Json.text(r.json(), "id");
+            }
+            broken(channel, r.error());
+        } catch (IOException e) {
+            problem = "Gönderilemedi: " + e.getMessage();
+        }
+        return "";
+    }
+
+    /** Rapor karti: ilk seferde yollanir, durum degistikce ayni ileti guncellenir. Arka planda cagrilir. */
+    void report(Reports.Report r) {
+        Settings s = plugin.settings();
+        JsonObject m = Desk.report(s, r);
+        String[] at = r.message.split("/");
+        try {
+            if (at.length == 2) {
+                Http.Reply x = rest.call("PATCH", "/channels/" + at[0] + "/messages/" + at[1], m);
+                if (x.code != 404) {
+                    return;
+                }
+            }
+            String id = post(s.reportChannel, m, null);
+            if (!id.isEmpty()) {
+                plugin.reports().placed(r, s.reportChannel + "/" + id);
             }
         } catch (IOException e) {
             problem = "Gönderilemedi: " + e.getMessage();
@@ -408,6 +592,9 @@ final class Bot implements Gateway.Watcher {
         if (!problem.isEmpty()) {
             out.add(problem);
         }
+        if (reading && gateway.denied()) {
+            out.add("Discord mesajları okunamıyor: discord.com/developers/applications > botun > Bot > Message Content Intent aç, sonra /roseac yenile");
+        }
         return out;
     }
 
@@ -429,6 +616,7 @@ final class Bot implements Gateway.Watcher {
     /** @param stopping sunucu kapaniyor mu; yalniz bot degisiyorsa haber verilmez */
     void close(boolean stopping) {
         closed = true;
+        console.tune(false);
         if (state == State.READY) {
             run(() -> {
                 try {
@@ -437,6 +625,15 @@ final class Bot implements Gateway.Watcher {
                     }
                 } catch (IOException ignored) {
                     // Kapanirken beklenmez
+                }
+                if (stopping) {
+                    try {
+                        if (usable(plugin.settings().panelChannel)) {
+                            panel.send(plugin.settings(), panel.embed(false));
+                        }
+                    } catch (IOException ignored) {
+                        // Kapanirken beklenmez
+                    }
                 }
                 if (stopping && plugin.settings().botPower) {
                     say(false, "\uD83D\uDD34 Sunucu kapandı", "", Look.GRAY);

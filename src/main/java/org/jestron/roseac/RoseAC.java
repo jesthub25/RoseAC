@@ -6,6 +6,7 @@ import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jestron.roseac.check.CheckType;
+import org.jestron.roseac.command.ReportCommand;
 import org.jestron.roseac.command.RoseCommand;
 import org.jestron.roseac.compat.ClientName;
 import org.jestron.roseac.compat.Compat;
@@ -21,9 +22,15 @@ import org.jestron.roseac.data.Sessions;
 import org.jestron.roseac.discord.Discord;
 import org.jestron.roseac.gui.MenuListener;
 import org.jestron.roseac.listener.PlayerListener;
+import org.jestron.roseac.listener.ServerListener;
 import org.jestron.roseac.listener.WorldListener;
 import org.jestron.roseac.net.Connection;
 import org.jestron.roseac.net.Injector;
+import org.jestron.roseac.server.Countdown;
+import org.jestron.roseac.server.Gate;
+import org.jestron.roseac.server.OpWatch;
+import org.jestron.roseac.server.Reports;
+import org.jestron.roseac.server.State;
 import org.jestron.roseac.violation.Alerts;
 import org.jestron.roseac.violation.Log;
 import org.jestron.roseac.violation.Punisher;
@@ -32,6 +39,7 @@ import org.jestron.roseac.violation.Violations;
 import org.jestron.roseac.violation.Watch;
 import org.jestron.roseac.world.BukkitWorldView;
 
+import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -64,6 +72,12 @@ public final class RoseAC extends JavaPlugin {
     private Punisher punisher;
     private Staff staff;
     private Watch watch;
+    private Stats stats;
+    private State state;
+    private Gate gate;
+    private Countdown countdown;
+    private OpWatch opWatch;
+    private Reports reports;
 
     private final List<Connection> pinged = new ArrayList<>();
     private long lastError;
@@ -97,16 +111,29 @@ public final class RoseAC extends JavaPlugin {
         punisher = new Punisher(this);
         staff = new Staff(this);
         watch = new Watch(this);
+        stats = new Stats(new File(getDataFolder(), "istatistik.csv"));
+        state = new State(new File(getDataFolder(), "durum.yml"), getLogger());
+        gate = new Gate(this);
+        countdown = new Countdown(this);
+        opWatch = new OpWatch(this);
+        reports = new Reports(this);
         discord = new Discord(this);
 
         getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
         getServer().getPluginManager().registerEvents(new WorldListener(this), this);
         getServer().getPluginManager().registerEvents(new MenuListener(this), this);
+        getServer().getPluginManager().registerEvents(new ServerListener(this), this);
         PluginCommand c = getCommand("roseac");
         if (c != null) {
             RoseCommand r = new RoseCommand(this);
             c.setExecutor(r);
             c.setTabCompleter(r);
+        }
+        PluginCommand report = getCommand("rapor");
+        if (report != null) {
+            ReportCommand r = new ReportCommand(this);
+            report.setExecutor(r);
+            report.setTabCompleter(r);
         }
         if (!Connection.canPing()) {
             getLogger().warning("Gecikme paketi bu sunucu yazılımında bulunamadı: gecikme telafisi olmadan çalışılacak.");
@@ -144,6 +171,11 @@ public final class RoseAC extends JavaPlugin {
         }
         if (discord != null) {
             discord.close();
+        }
+        if (state != null) {
+            // Panel iletisinin numarasi en son kapanista degisebilir
+            state.save();
+            stats.save();
         }
     }
 
@@ -289,6 +321,19 @@ public final class RoseAC extends JavaPlugin {
             punisher.tickWave();
             sessions.clean();
         }
+        if (ticks % 20 == 0) {
+            stats.add(health.tps(), players.size());
+        }
+        if (ticks % 100 == 0) {
+            opWatch.check();
+            // Disk isi oyunu bekletmesin
+            log.background(() -> {
+                state.save();
+                if (ticks % 12_000 < 100) {
+                    stats.save();
+                }
+            });
+        }
         if (Sched.FOLIA) {
             health.spent(work.getAndSet(0));
             return;
@@ -396,6 +441,30 @@ public final class RoseAC extends JavaPlugin {
 
     public Watch watch() {
         return watch;
+    }
+
+    public Stats stats() {
+        return stats;
+    }
+
+    public State state() {
+        return state;
+    }
+
+    public Gate gate() {
+        return gate;
+    }
+
+    public Countdown countdown() {
+        return countdown;
+    }
+
+    public OpWatch opWatch() {
+        return opWatch;
+    }
+
+    public Reports reports() {
+        return reports;
     }
 
     public WorldEvents world() {

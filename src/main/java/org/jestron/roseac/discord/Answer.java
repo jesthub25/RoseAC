@@ -25,12 +25,12 @@ final class Answer {
         this.update = update;
     }
 
-    private void callback(int type, JsonObject data) throws IOException {
+    private void callback(int type, JsonObject data, Http.Attachment file) throws IOException {
         JsonObject o = Json.object("type", type);
         if (data != null) {
             o.add("data", data);
         }
-        Http.send("POST", callback, "", o.toString());
+        Http.send("POST", callback, "", o.toString(), file);
     }
 
     /** Sonuc hala hazir degilse sure kazanir. */
@@ -40,25 +40,30 @@ final class Answer {
         }
         deferred = true;
         try {
-            callback(update ? 6 : 5, update || !hidden ? null : Json.object("flags", 64));
+            callback(update ? 6 : 5, update || !hidden ? null : Json.object("flags", 64), null);
         } catch (IOException ignored) {
             // Sonuc gonderilirken yeniden denenir
         }
     }
 
-    synchronized void message(JsonObject m) throws IOException {
+    void message(JsonObject m) throws IOException {
+        message(m, null);
+    }
+
+    /** @param file ek dosya; yoksa null */
+    synchronized void message(JsonObject m, Http.Attachment file) throws IOException {
         if (done) {
             return;
         }
         done = true;
         if (deferred) {
-            Http.send("PATCH", original, "", m.toString());
+            Http.send("PATCH", original, "", m.toString(), file);
             return;
         }
         if (hidden && !update) {
             m.addProperty("flags", 64);
         }
-        callback(update ? 7 : 4, m);
+        callback(update ? 7 : 4, m, file);
     }
 
     void text(String title, String text, int color) throws IOException {
@@ -68,14 +73,14 @@ final class Answer {
     synchronized void modal(JsonObject modal) throws IOException {
         if (!done && !deferred) {
             done = true;
-            callback(9, modal);
+            callback(9, modal, null);
         }
     }
 
     synchronized void choices(JsonArray choices) throws IOException {
         if (!done) {
             done = true;
-            callback(8, Json.object("choices", choices));
+            callback(8, Json.object("choices", choices), null);
         }
     }
 }

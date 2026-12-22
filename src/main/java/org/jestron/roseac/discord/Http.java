@@ -71,10 +71,40 @@ final class Http {
         }
     }
 
+    /** Iletiye eklenen dosya. */
+    static final class Attachment {
+        final String name;
+        final byte[] data;
+
+        Attachment(String name, byte[] data) {
+            this.name = name;
+            this.data = data;
+        }
+    }
+
     /** @param token bossa yetki basligi gonderilmez */
     static Reply send(String method, String url, String token, String json) throws IOException {
+        return send(method, url, token, json == null ? null : json.getBytes(StandardCharsets.UTF_8), "application/json");
+    }
+
+    /** Dosyali ileti: JSON ve dosya ayni istekte (multipart/form-data). */
+    static Reply send(String method, String url, String token, String json, Attachment file) throws IOException {
+        if (file == null) {
+            return send(method, url, token, json);
+        }
+        String line = "RoseAC" + Long.toHexString(System.nanoTime()) + "x";
+        ByteArrayOutputStream b = new ByteArrayOutputStream(file.data.length + json.length() + 512);
+        b.write(("--" + line + "\r\nContent-Disposition: form-data; name=\"payload_json\"\r\nContent-Type: application/json\r\n\r\n" + json + "\r\n--" + line
+                + "\r\nContent-Disposition: form-data; name=\"files[0]\"; filename=\"" + file.name + "\"\r\nContent-Type: application/octet-stream\r\n\r\n")
+                .getBytes(StandardCharsets.UTF_8));
+        b.write(file.data);
+        b.write(("\r\n--" + line + "--\r\n").getBytes(StandardCharsets.UTF_8));
+        return send(method, url, token, b.toByteArray(), "multipart/form-data; boundary=" + line);
+    }
+
+    private static Reply send(String method, String url, String token, byte[] data, String type) throws IOException {
         if (method.equals("PATCH")) {
-            return raw(method, url, token, json);
+            return raw(method, url, token, data == null ? new byte[0] : data, type);
         }
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         c.setRequestMethod(method);
@@ -85,11 +115,10 @@ final class Http {
         if (!token.isEmpty()) {
             c.setRequestProperty("Authorization", "Bot " + token);
         }
-        if (json != null) {
-            byte[] data = json.getBytes(StandardCharsets.UTF_8);
+        if (data != null) {
             c.setDoOutput(true);
             c.setFixedLengthStreamingMode(data.length);
-            c.setRequestProperty("Content-Type", "application/json");
+            c.setRequestProperty("Content-Type", type);
             try (OutputStream o = c.getOutputStream()) {
                 o.write(data);
             }
@@ -123,13 +152,12 @@ final class Http {
     }
 
     /** HttpURLConnection PATCH bilmez. */
-    private static Reply raw(String method, String url, String token, String json) throws IOException {
+    private static Reply raw(String method, String url, String token, byte[] data, String type) throws IOException {
         URI u = URI.create(url);
-        byte[] data = json == null ? new byte[0] : json.getBytes(StandardCharsets.UTF_8);
         try (Socket s = Wire.open(u, TIMEOUT)) {
             String head = method + " " + Wire.path(u) + " HTTP/1.1\r\nHost: " + Wire.host(u) + "\r\nUser-Agent: " + AGENT
                     + (token.isEmpty() ? "" : "\r\nAuthorization: Bot " + token)
-                    + "\r\nContent-Type: application/json\r\nContent-Length: " + data.length + "\r\nAccept: */*\r\nConnection: close\r\n\r\n";
+                    + "\r\nContent-Type: " + type + "\r\nContent-Length: " + data.length + "\r\nAccept: */*\r\nConnection: close\r\n\r\n";
             OutputStream o = s.getOutputStream();
             o.write(head.getBytes(StandardCharsets.ISO_8859_1));
             o.write(data);

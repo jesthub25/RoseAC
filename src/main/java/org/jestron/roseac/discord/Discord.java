@@ -1,8 +1,12 @@
 package org.jestron.roseac.discord;
 
+import com.google.gson.JsonObject;
+import org.bukkit.ChatColor;
 import org.bukkit.configuration.InvalidConfigurationException;
+import org.bukkit.entity.Player;
 import org.jestron.roseac.RoseAC;
 import org.jestron.roseac.config.Settings;
+import org.jestron.roseac.server.Reports;
 import org.jestron.roseac.violation.Violations;
 
 import java.io.File;
@@ -99,6 +103,60 @@ public final class Discord {
         }
     }
 
+    /** Oyuncunun sohbet mesaji. */
+    public void chat(Player p, String text) {
+        Bot b = bot;
+        if (b != null && plugin.settings().chatOut) {
+            b.chat(p.getName(), p.getUniqueId().toString(), Bridge.escape(ChatColor.stripColor(text)));
+        }
+    }
+
+    /** Giris, cikis, olum. */
+    public void system(Player p, String text) {
+        Bot b = bot;
+        if (b != null && plugin.settings().chatOut && !Panel.hidden(p)) {
+            b.chat("", "", Bridge.escape(text));
+        }
+    }
+
+    /** Rapor acildi ya da durumu degisti. */
+    public void report(Reports.Report r) {
+        Settings s = plugin.settings();
+        Bot b = bot;
+        if (b != null && b.usable(s.reportChannel)) {
+            b.run(() -> b.report(r));
+        } else if (r.stage == Reports.Stage.ACIK) {
+            JsonObject e = Look.embed("Rapor #" + r.id + ": " + Look.plain(r.target), "**" + Look.plain(r.reason) + "**", Look.AMBER);
+            Look.field(e, "Raporlayan", Look.plain(r.reporter));
+            Look.field(e, "Konum", Look.plain(r.place));
+            Look.field(e, "O andaki ölçüm", Look.plain(r.facts));
+            webhook.text(false, e);
+        }
+    }
+
+    /** OP listesi degisti. */
+    public void op(String player, boolean given, String how) {
+        JsonObject e = Look.embed((given ? "\uD83D\uDEA8 OP verildi: " : "OP alındı: ") + Look.plain(player), Look.plain(how), given ? Look.RED : Look.GRAY);
+        Look.time(e, System.currentTimeMillis());
+        warn(e, given ? Look.row(Look.button(Look.RED_BUTTON, "OP'u geri al", "\u21A9\uFE0F", "opal|" + player)) : null);
+    }
+
+    /** Kisa surede cok sayida yeni hesap girdi. */
+    public void flood(int count) {
+        JsonObject e = Look.embed("\uD83D\uDEA8 Giriş saldırısı olabilir", "Son 10 saniyede **" + count + "** hiç oynamamış hesap girmeye çalıştı.", Look.RED);
+        Look.time(e, System.currentTimeMillis());
+        warn(e, Look.row(Look.button(Look.RED_BUTTON, "Yeni hesapları 10 dk durdur", "\u26D4", "yenihesap|-|10m"), Look.button(Look.GRAY_BUTTON, "Serbest bırak", "\u2705", "yenihesap|-|0")));
+    }
+
+    private void warn(JsonObject embed, JsonObject buttons) {
+        Bot b = bot;
+        if (b != null && b.usable(plugin.settings().botAlertChannel)) {
+            b.run(() -> b.post(false, buttons == null || !plugin.settings().botButtons ? Look.message(embed) : Look.message(embed, buttons)));
+        } else {
+            webhook.text(false, embed);
+        }
+    }
+
     /** Oyuncunun acik uyari kartina not dusurur. */
     public void note(String player, String text) {
         Bot b = bot;
@@ -168,9 +226,17 @@ public final class Discord {
             if (!s.botPunishChannel.equals(s.botAlertChannel)) {
                 out.add(text("satir", "ad", "Ceza kanalı", "durum", channel(b, s.botPunishChannel)));
             }
+            if (s.reports && !s.reportChannel.equals(s.botAlertChannel)) {
+                out.add(text("satir", "ad", "Rapor kanalı", "durum", channel(b, s.reportChannel)));
+            }
+            out.add(text("satir", "ad", "Sohbet", "durum", s.chatChannel.isEmpty() ? text("kapali") : channel(b, s.chatChannel)));
+            out.add(text("satir", "ad", "Panel", "durum", s.panelChannel.isEmpty() ? text("kapali") : channel(b, s.panelChannel)));
+            out.add(text("satir", "ad", "Konsol", "durum", !s.console ? text("kapali") : s.consoleChannel.isEmpty() ? text("webhook-acik") : channel(b, s.consoleChannel)));
             out.add(text("satir", "ad", "Eşlenen hesap", "durum", links == null ? text("kapali") : "\u00a7f" + links.size()));
-            if (b.state == Bot.State.READY && !b.problem.isEmpty()) {
-                out.add(text("satir", "ad", "Sorun", "durum", text("hata", "hata", b.problem)));
+            if (b.state == Bot.State.READY) {
+                for (String p : b.problems()) {
+                    out.add(text("satir", "ad", "Sorun", "durum", text("hata", "hata", p)));
+                }
             }
         }
         return out;

@@ -90,6 +90,13 @@ komut:
   affedildi: "{onek}&f{oyuncu} &aadlı oyuncunun yasağı kaldırıldı."
   yasakli-degil: "{onek}&c{oyuncu} yasaklı değil. &7Ban eklentin varsa cezalar.yml > yetkili bölümünü doldur."
   varsayilan-sebep: "Hile kullanımı"
+  uyarildi: "{onek}&f{oyuncu} &7uyarıldı. &8({sebep})"
+  not-eklendi: "{onek}&f{oyuncu} &7siciline not eklendi: &f{not}"
+  temiz: "{onek}&f{oyuncu} &atemiz işaretlendi: &7puanları silindi, 10 dakika kontrol edilmeyecek."
+  duyuruldu: "{onek}&aDuyuru {adet} oyuncuya gitti."
+  mesaj-gitti: "{onek}&f{oyuncu} &7oyuncusuna gitti: &f{mesaj}"
+  op-alindi: "{onek}&f{oyuncu} &7artık OP değil."
+  op-degil: "{onek}&c{oyuncu} zaten OP değil."
   taninmiyor: "{onek}&c{oyuncu} adında bir oyuncu bulunamadı."
   korumali: "{onek}&c{oyuncu} sunucu yetkilisi. Ona yalnızca Discord yöneticileri işlem yapabilir."
   sifirlandi: "{onek}&a{oyuncu} için bütün ihlaller sıfırlandı."
@@ -125,11 +132,18 @@ komut:
     - "&f/roseac at <oyuncu> [sebep] &8- &7Sunucudan at"
     - "&f/roseac ban <oyuncu> [süre] [sebep] &8- &7Yasakla (7d, 12h; 0 = süresiz)"
     - "&f/roseac af <oyuncu> &8- &7Yasağı kaldır"
+    - "&f/roseac uyar <oyuncu> [sebep] &8- &7Ekranında uyar, siciline işle"
+    - "&f/roseac sicil <oyuncu> &8- &7Cezaları, uyarıları, notları"
+    - "&f/roseac not <oyuncu> <metin> &8- &7Siciline yetkili notu ekle"
+    - "&f/roseac temiz <oyuncu> &8- &7Yanlış uyarı: puanlarını sil, 10 dakika kontrol etme"
+    - "&f/roseac raporlar &8- &7Açık raporlar (ustlen, hakli, asilsiz <no>)"
     - "&f/roseac muaf <oyuncu> <süre|kapat> &8- &7Geçici muafiyet (10m, 1h)"
     - "&f/roseac sifirla <oyuncu> &8- &7İhlalleri sıfırla"
     - "&f/roseac kontrol <ad> <ayar> <değer> &8- &7Kontrol ayarı"
     - "&f/roseac durum &8- &7TPS ve eklenti yükü"
     - "&f/roseac kayit &8- &7Kayıtların süresi ve kapladığı yer"
+    - "&f/roseac bakim <ac|kapat> [sebep] &8- &7Bakım modu"
+    - "&f/roseac kapat <5m|iptal> [yeniden] [sebep] &8- &7Geri sayımla kapat"
     - "&f/roseac discord &8- &7Bot ve webhook durumu, deneme, davet bağlantısı"
     - "&f/roseac bagla &8- &7Discord hesabını eşle"
     - "&f/roseac hakkinda &8- &7Sürüm bilgisi"
@@ -154,6 +168,90 @@ discord:
   eslesme-yok: "{onek}&7Hesabın zaten eşli değil."
   # Discord'dan yapılan işlem oyundaki yetkililere böyle duyurulur
   islem: "{onek}&#8ea1ff[Discord] &f{yetkili}&7: {islem}"
+
+# Discord sohbet köprüsü
+sohbet:
+  discorddan: "&#8ea1ff[Discord] {ad}&8: &f{mesaj}"
+  girdi: "➕ {oyuncu} oyuna girdi"
+  ilk-giris: "⭐ {oyuncu} sunucuya ilk kez girdi"
+  cikti: "➖ {oyuncu} oyundan çıktı"
+  oldu: "☠ {mesaj}"
+
+rapor:
+  kapali: "{onek}&cRaporlar kapalı."
+  kullanim: "{onek}&7Kullanım: &f/rapor <oyuncu> <sebep>"
+  bekle: "{onek}&cYeni rapor için {sure} saniye bekle."
+  alindi: "{onek}&aRaporun alındı, teşekkürler. &7Yetkililer {oyuncu} için bilgilendirildi."
+  yetkili: "{onek}&#ffd166Rapor #{no}: &f{oyuncu} &8- &7{sebep} &8({raporlayan})"
+  ustune-gelince: "&7Konum: &f{konum}\n&7Ölçüm: &f{olcum}\n&eTıkla: &f{oyuncu} &eyanına ışınlan"
+  baslik: "{onek}&7Açık raporlar: &f{adet}"
+  satir: "&#ffd166#{no} &f{oyuncu} &8- &7{sebep} &8({raporlayan}){inceleyen}"
+  inceleyen: " &8[&a{yetkili}&8]"
+  yok: "{onek}&aAçık rapor yok."
+  ustlenildi: "{onek}&aRapor #{no} sende."
+  kapatildi: "{onek}&aRapor #{no} kapatıldı."
+  zaten-kapali: "{onek}&cRapor #{no} zaten kapanmış."
+  sonuc-hakli: "{onek}&a{oyuncu} hakkındaki raporun haklı bulundu, teşekkürler!"
+  sonuc-asilsiz: "{onek}&7{oyuncu} hakkındaki raporun incelendi, sorun bulunamadı."
+
+uyari:
+  baslik: "&#ff2e63&lUYARI"
+  alt: "&f{sebep}"
+  mesaj:
+    - "{onek}&cBir yetkili seni uyardı: &f{sebep}"
+    - "&7Bu uyarı siciline işlendi."
+
+sicil:
+  baslik: "{onek}&f{oyuncu} &7sicili"
+  satir: "&8{tarih} &#ff8fab{tur} &f{sebep} &8({yetkili})"
+  temiz: "{onek}&a{oyuncu} için hiç kayıt yok."
+
+duyuru:
+  mesaj: "&#ff2e63&lDUYURU &8» &f{mesaj}"
+  baslik: "&#ff2e63&lDUYURU"
+  ozel: "{onek}&#8ea1ff{yetkili} &7sana yazdı: &f{mesaj}"
+
+bakim:
+  varsayilan-sebep: "Bakım çalışması"
+  mesaj:
+    - "&#ffd166&lSunucu bakımda"
+    - ""
+    - "&7{sebep}"
+    - "&8Birazdan yeniden dene."
+  motd: "&#ffd166&lBakımdayız &8- &7{sebep}"
+  acildi: "{onek}&#ffd166Bakım modu açıldı. &7Atılan: &f{adet} &8({sebep})"
+  kapandi: "{onek}&aBakım modu kapandı, herkes girebilir."
+  zaten-acik: "{onek}&cBakım modu zaten açık."
+  zaten-kapali: "{onek}&cBakım modu zaten kapalı."
+  yeni-hesap: "&cSunucu şu an yeni oyuncu kabul etmiyor. &7Birazdan yeniden dene."
+  yeni-durdu: "{onek}&#ffd166Yeni hesaplar {sure} boyunca giremez."
+  yeni-serbest: "{onek}&aYeni hesaplar girebilir."
+
+kapatma:
+  kapat: "&#ffd166&lSunucu {sure} sonra kapanacak&7{sebep}"
+  yeniden: "&#ffd166&lSunucu {sure} sonra yeniden başlayacak&7{sebep}"
+  ekran: "&#ffd166&l{sure}"
+  alt-kapat: "&fSunucu kapanıyor"
+  alt-yeniden: "&fSunucu yeniden başlıyor"
+  basladi: "{onek}&#ffd166Sunucu {sure} sonra kapanacak. &7İptal: /roseac kapat iptal"
+  basladi-yeniden: "{onek}&#ffd166Sunucu {sure} sonra yeniden başlayacak. &7İptal: /roseac kapat iptal"
+  iptal: "&aSunucunun kapanması iptal edildi."
+  iptal-edildi: "{onek}&aGeri sayım iptal edildi."
+  yok: "{onek}&cSüren bir geri sayım yok."
+
+beyazliste:
+  eklendi: "{onek}&f{oyuncu} &abeyaz listeye eklendi."
+  cikarildi: "{onek}&f{oyuncu} &7beyaz listeden çıkarıldı."
+  zaten-var: "{onek}&c{oyuncu} zaten beyaz listede."
+  zaten-yok: "{onek}&c{oyuncu} beyaz listede değil."
+  acildi: "{onek}&aBeyaz liste açıldı."
+  kapandi: "{onek}&7Beyaz liste kapatıldı."
+
+izleme:
+  konsol: "Konsol"
+  op-verildi: "{onek}&c&lOP verildi: &f{oyuncu} &8({nasil})"
+  op-bilinmiyor: "komut görülmedi: bir eklenti ya da ops.json üzerinden verilmiş olabilir"
+  saldiri: "{onek}&c&lGiriş saldırısı olabilir: &710 saniyede {adet} yeni hesap. &fDurdurmak için Discord'da /yonet yenihesap"
 
 dondurma:
   cikti: "{onek}&c{oyuncu} dondurulmuşken çıktı. &7Geri girerse donuk kalır."

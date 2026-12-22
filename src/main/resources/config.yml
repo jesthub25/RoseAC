@@ -116,6 +116,67 @@ discord:
     # Botun profil resmi yoksa gül logosunu yükle
     gul-resmi: true
 
+  # Discord'dan konsol komutu: /konsol komut. Çıktısı Discord'a gelir, yazarken komutlar tamamlanır.
+  # DİKKAT: Bu yetkiyi alan kişi sunucuda her şeyi yapabilir. Rolü yalnızca güvendiğin kişilere ver, hesaplarında 2FA açık olsun.
+  konsol:
+    aktif: false
+    # Bu rollerdekiler konsol kullanabilir (boş = yalnızca Discord yöneticileri)
+    roller: []
+    # Discord'dan hiç çalışmayacak komutlar. "execute ... run op" gibi gizlemeler de yakalanır. "lp user" gibi iki kelime de yazabilirsin
+    yasakli: [op, deop]
+    # Doluysa yalnızca bu listedekiler çalışır
+    izinli: []
+    # Çalışmadan önce "Emin misin?" diye sorulacaklar
+    onay: [stop, restart, reload, kill, clear, ban-ip, "whitelist off", "kick @a"]
+    # /konsol yazıp komut vermeyince çıkan hızlı düğmeler (en fazla 20)
+    kisayollar: ["list", "tps", "save-all", "time set day", "weather clear"]
+    # Konsolun canlı aktığı kanal (boş = kapalı)
+    kanal: ""
+    # O kanala yazılan mesaj da komut olarak çalışsın (Message Content Intent gerekir, aşağıya bak)
+    kanaldan-komut: false
+    # Oyuncu IP adresleri Discord'da *** görünsün
+    ip-gizle: true
+
+  # Oyun sohbeti ile Discord kanalı birbirine bağlansın
+  sohbet:
+    # Sohbet kanalı (boş = kapalı)
+    kanal: ""
+    oyundan-discorda: true
+    # Message Content Intent gerekir: discord.com/developers/applications > botun > Bot > "Message Content Intent" aç
+    discorddan-oyuna: true
+    # Mesajlar oyuncunun adı ve kafasıyla gitsin (bota Webhook'ları Yönet izni gerekir)
+    oyuncu-gorunumu: true
+    giris-cikis: true
+    olum: true
+
+  # Kendini güncelleyen canlı durum mesajı: açık/kapalı, oyuncular, TPS, grafik
+  panel:
+    # Panelin duracağı kanal (boş = kapalı)
+    kanal: ""
+    # Panelde ve /sunucu komutunda yazacak ad ve adres
+    ad: "Sunucu"
+    adres: ""
+    oyuncu-listesi: true
+    # /sunucu komutunu herkes kullanabilsin
+    herkese-acik: true
+
+  # Oyuncu raporları: oyunda /rapor <oyuncu> <sebep>
+  rapor:
+    aktif: true
+    # Raporların gideceği kanal (boş = uyarı kanalı)
+    kanal: ""
+    # Aynı oyuncunun iki raporu arasında geçecek saniye
+    bekleme: 60
+
+  # Sunucu uyarıları (uyarı kanalına düşer)
+  izleme:
+    # TPS bir süre bunun altında kalırsa haber ver (0 = kapalı)
+    dusuk-tps: 15
+    # Birine OP verilince ya da alınınca haber ver
+    op-bekcisi: true
+    # 10 saniyede bu kadar hiç oynamamış hesap girerse haber ver (0 = kapalı)
+    giris-saldirisi: 12
+
 istemci:
   # İstemci markasında bu kelimelerden biri geçerse Client-A işaretlenir
   yasakli-markalar:

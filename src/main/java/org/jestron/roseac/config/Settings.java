@@ -14,6 +14,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -22,6 +23,9 @@ import java.util.stream.Collectors;
 
 /** config.yml */
 public final class Settings {
+
+    /** discord altindaki bolumler. */
+    static final List<String> SECTIONS = Arrays.asList("bot", "konsol", "sohbet", "panel", "rapor", "izleme");
 
     /** duzeyler/ icindeki kullanilan dosyanin adi. */
     public final String level;
@@ -74,6 +78,39 @@ public final class Settings {
     public final String botHead;
     public final String botLinkRole;
     public final boolean botAvatar;
+
+    /** Discord'dan konsol. */
+    public final boolean console;
+    public final Set<String> consoleRoles;
+    public final List<String> consoleDenied;
+    public final List<String> consoleAllowed;
+    public final List<String> consoleConfirm;
+    public final List<String> consoleShortcuts;
+    public final String consoleChannel;
+    public final boolean consoleWrite;
+    public final boolean hideIp;
+
+    /** Sohbet koprusu; kanal bossa kapali. */
+    public final String chatChannel;
+    public final boolean chatOut;
+    public final boolean chatIn;
+    public final boolean chatFaces;
+    public final boolean chatJoins;
+    public final boolean chatDeaths;
+
+    public final String panelChannel;
+    public final String panelName;
+    public final String panelAddress;
+    public final boolean panelPlayers;
+    public final boolean panelPublic;
+
+    public final boolean reports;
+    public final String reportChannel;
+    public final int reportWait;
+
+    public final double lowTps;
+    public final boolean opWatch;
+    public final int joinFlood;
 
     public final List<String> bannedBrands;
     public final List<String> bannedChannels;
@@ -128,6 +165,36 @@ public final class Settings {
         botHead = url(String.valueOf(y.getString("discord.bot.kafa-resmi")));
         botLinkRole = id(y, "discord.bot.eslesen-rol", log);
         botAvatar = y.getBoolean("discord.bot.gul-resmi");
+        console = y.getBoolean("discord.konsol.aktif");
+        consoleRoles = ids(y, "discord.konsol.roller", log);
+        consoleDenied = y.getStringList("discord.konsol.yasakli");
+        consoleAllowed = y.getStringList("discord.konsol.izinli");
+        consoleConfirm = y.getStringList("discord.konsol.onay");
+        List<String> quick = y.getStringList("discord.konsol.kisayollar");
+        consoleShortcuts = quick.size() > 20 ? quick.subList(0, 20) : quick;
+        consoleChannel = console ? id(y, "discord.konsol.kanal", log) : "";
+        consoleWrite = y.getBoolean("discord.konsol.kanaldan-komut") && !consoleChannel.isEmpty();
+        hideIp = y.getBoolean("discord.konsol.ip-gizle");
+        chatChannel = id(y, "discord.sohbet.kanal", log);
+        chatOut = y.getBoolean("discord.sohbet.oyundan-discorda") && !chatChannel.isEmpty();
+        chatIn = y.getBoolean("discord.sohbet.discorddan-oyuna") && !chatChannel.isEmpty();
+        chatFaces = y.getBoolean("discord.sohbet.oyuncu-gorunumu");
+        chatJoins = y.getBoolean("discord.sohbet.giris-cikis");
+        chatDeaths = y.getBoolean("discord.sohbet.olum");
+        panelChannel = id(y, "discord.panel.kanal", log);
+        String shown = String.valueOf(y.getString("discord.panel.ad")).trim();
+        panelName = shown.isEmpty() || shown.equals("null") ? "Sunucu" : shown;
+        String address = y.getString("discord.panel.adres");
+        panelAddress = address == null ? "" : address.trim();
+        panelPlayers = y.getBoolean("discord.panel.oyuncu-listesi");
+        panelPublic = y.getBoolean("discord.panel.herkese-acik");
+        reports = y.getBoolean("discord.rapor.aktif");
+        String third = id(y, "discord.rapor.kanal", log);
+        reportChannel = third.isEmpty() ? botAlertChannel : third;
+        reportWait = Math.max(0, y.getInt("discord.rapor.bekleme"));
+        lowTps = y.getDouble("discord.izleme.dusuk-tps");
+        opWatch = y.getBoolean("discord.izleme.op-bekcisi");
+        joinFlood = y.getInt("discord.izleme.giris-saldirisi");
         bannedBrands = lower(y.getStringList("istemci.yasakli-markalar"));
         bannedChannels = lower(y.getStringList("istemci.yasakli-kanallar"));
     }
@@ -202,7 +269,7 @@ public final class Settings {
             plugin.getLogger().info("Eski kontroller.yml ayarların duzeyler/" + moved + ".yml olarak taşındı ve kullanılıyor.");
         }
         carryOver(plugin, y);
-        addBot(plugin);
+        addSections(plugin);
         return new Settings(y, plugin.getLogger());
     }
 
@@ -235,23 +302,44 @@ public final class Settings {
         plugin.getLogger().info("config.yml: kayit.saklama-gun artık kayit.ihlal-suresi (" + value + ").");
     }
 
-    /** 1.2.0'dan gecis: bot ayarlari dosyada yoksa aciklamalariyla eklenir. */
-    private static void addBot(JavaPlugin plugin) throws IOException, InvalidConfigurationException {
+    /** Botun yazacagi butun kanallar. */
+    public Set<String> botChannels() {
+        Set<String> out = new LinkedHashSet<>(Arrays.asList(botAlertChannel, botPunishChannel, reports ? reportChannel : "", consoleChannel, chatChannel, panelChannel));
+        out.remove("");
+        return out;
+    }
+
+    /** Mesaj icerigini okumak gerekiyor mu (Discord'da ayrica acilmasi gereken izin). */
+    public boolean readsMessages() {
+        return chatIn || consoleWrite;
+    }
+
+    /** Eski surumden gecis: Discord'un yeni alt bolumleri dosyada yoksa aciklamalariyla eklenir; var olan satirlara dokunulmaz. */
+    private static void addSections(JavaPlugin plugin) throws IOException, InvalidConfigurationException {
         Path f = new File(plugin.getDataFolder(), "config.yml").toPath();
         List<String> lines = Files.readAllLines(f, StandardCharsets.UTF_8);
         YamlConfiguration own = new YamlConfiguration();
         own.loadFromString(String.join("\n", lines));
-        if (own.isConfigurationSection("discord.bot") || !own.isConfigurationSection("discord")) {
+        List<String> missing = new ArrayList<>();
+        for (String s : SECTIONS) {
+            if (!own.isConfigurationSection("discord." + s)) {
+                missing.add(s);
+            }
+        }
+        if (missing.isEmpty() || !own.isConfigurationSection("discord")) {
             return;
         }
         List<String> jar;
         try (BufferedReader r = new BufferedReader(new InputStreamReader(plugin.getResource("config.yml"), StandardCharsets.UTF_8))) {
             jar = r.lines().collect(Collectors.toList());
         }
-        List<String> next = YamlEditor.addSection(lines, "discord", YamlEditor.section(jar, "bot"));
+        List<String> next = lines;
+        for (String s : missing) {
+            next = YamlEditor.addSection(next, "discord", YamlEditor.section(jar, s));
+        }
         new YamlConfiguration().loadFromString(String.join("\n", next));
         Files.write(f, next, StandardCharsets.UTF_8);
-        plugin.getLogger().info("config.yml: Discord botu ayarları eklendi (discord.bot).");
+        plugin.getLogger().info("config.yml: yeni Discord ayarları eklendi: " + String.join(", ", missing));
     }
 
     /** Secilen koruma duzeyini config.yml dosyasina yazar; yorumlar korunur. */

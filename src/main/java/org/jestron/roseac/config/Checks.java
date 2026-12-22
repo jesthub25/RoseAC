@@ -25,6 +25,8 @@ import java.util.function.Function;
 public final class Checks {
 
     public static final String FOLDER = "duzeyler";
+    /** Komutla degistirilebilen ayarlar. */
+    public static final List<String> KEYS = Arrays.asList("aktif", "engelle", "seviye", "ceza", "ceza-vl", "bildirim-vl");
     public static final List<String> BUILTIN = Arrays.asList("basit", "orta", "zor");
     private static final String FALLBACK = "orta";
 
@@ -222,6 +224,70 @@ public final class Checks {
             n += c.enabled && !c.punishment.equals("yok") ? 1 : 0;
         }
         return n;
+    }
+
+    /**
+     * Oyundan ya da Discord'dan gelen ayar degisikligi: denetlenir, uygulanir ve dosyaya yazilir.
+     *
+     * @return yazilan deger; ayar ya da deger gecersizse null
+     */
+    public String change(CheckType t, String key, String raw, Punishments punishments) throws IOException {
+        CheckConfig c = get(t);
+        String v = raw.trim().toLowerCase(Locale.ROOT);
+        try {
+            switch (key) {
+                case "aktif":
+                case "engelle": {
+                    boolean on = Arrays.asList("true", "ac", "aç", "açık", "acik", "evet", "on").contains(v);
+                    if (!on && !Arrays.asList("false", "kapat", "kapalı", "kapali", "hayir", "hayır", "off").contains(v)) {
+                        return null;
+                    }
+                    if (key.equals("aktif")) {
+                        c.enabled = on;
+                    } else {
+                        c.block = on;
+                    }
+                    v = String.valueOf(on);
+                    break;
+                }
+                case "seviye":
+                    if (!Arrays.asList("dusuk", "düşük", "orta", "yuksek", "yüksek").contains(v)) {
+                        return null;
+                    }
+                    c.level = CheckConfig.levelOf(v);
+                    v = CheckConfig.levelName(c.level);
+                    break;
+                case "ceza":
+                    if (!punishments.names().contains(v)) {
+                        return null;
+                    }
+                    c.punishment = v;
+                    break;
+                case "ceza-vl":
+                    c.punishAt = points(v, 1);
+                    v = number(c.punishAt);
+                    break;
+                case "bildirim-vl":
+                    c.alertAt = points(v, 0);
+                    v = number(c.alertAt);
+                    break;
+                default:
+                    return null;
+            }
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        save(t, key, v);
+        return v;
+    }
+
+    /** "nan" ya da "infinity" yazilirsa ceza hic gelmezdi. */
+    private static double points(String v, double least) {
+        double d = Double.parseDouble(v.replace(',', '.'));
+        if (Double.isNaN(d) || d < least || d > 1000) {
+            throw new NumberFormatException(v);
+        }
+        return d;
     }
 
     /** Tek bir ayari dosyada degistirir (yorumlar korunur). Bellekteki deger cagiran tarafindan guncellenir. */

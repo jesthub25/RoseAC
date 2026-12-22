@@ -16,6 +16,7 @@ import org.jestron.roseac.config.Punishments;
 import org.jestron.roseac.config.Settings;
 import org.jestron.roseac.data.PlayerData;
 import org.jestron.roseac.gui.LevelMenu;
+import org.jestron.roseac.server.Reports;
 import org.jestron.roseac.violation.Alerts;
 import org.jestron.roseac.violation.Log;
 import org.jestron.roseac.violation.Staff;
@@ -40,21 +41,28 @@ import java.util.function.Supplier;
 /** Discord'dan gelen her sey: /roseac ve /bagla komutlari, dugmeler, pencereler. Yetki her seferinde yeniden denetlenir. */
 final class Desk {
 
-    private static final int VIEW = 1;
-    private static final int ADMIN = 2;
+    static final int VIEW = 1;
+    static final int ADMIN = 2;
     private static final int PAGE = 10;
+    /** Bir sey degistirenler: yetkili ister, cevabi herkese gorunur. */
+    private static final List<String> CHANGES = Arrays.asList("dondur", "at", "ban", "af", "sifirla", "muaf", "duzey", "uyar", "not", "temiz", "duyuru", "mesaj", "yenile",
+            "bakim", "kapat", "kapatma-iptal", "yenihesap", "opal", "beyazliste", "rapor");
+    private static final List<String> CONSOLE = Arrays.asList("konsol", "kisayol", "komutyaz");
 
     /** Etkilesimi yapan kisi. */
-    private static final class Who {
+    static final class Who {
         String id;
         String name;
         String tag;
         boolean top;
         int rank;
+        /** Konsol komutu gonderebilir. */
+        boolean console;
     }
 
     private final Bot bot;
     private final RoseAC plugin;
+    private final ServerDesk server;
     /** Cevaplar oyunu ve baglantiyi bekletmesin; ayni anda birkac yetkili calisabilir. */
     private final ScheduledExecutorService pool = Executors.newScheduledThreadPool(3, Desk::thread);
     /** Sure uzatma ayri: butun cevaplar sunucuyu beklerken de zamaninda gitmeli. */
@@ -63,6 +71,7 @@ final class Desk {
     Desk(Bot bot) {
         this.bot = bot;
         this.plugin = bot.plugin;
+        this.server = new ServerDesk(bot, this);
     }
 
     private static Thread thread(Runnable r) {
@@ -90,6 +99,16 @@ final class Desk {
         return Json.object("type", 1, "name", name, "description", about, "options", Json.array(options));
     }
 
+    private static JsonObject pick(String name, String about, boolean required, String... pairs) {
+        JsonObject o = option(3, name, about, required, false);
+        JsonArray c = new JsonArray();
+        for (int i = 0; i < pairs.length; i += 2) {
+            c.add(Json.object("name", pairs[i], "value", pairs[i + 1]));
+        }
+        o.add("choices", c);
+        return o;
+    }
+
     static JsonArray commands(RoseAC plugin) {
         JsonObject player = option(3, "oyuncu", "Oyuncu adı", true, true);
         JsonObject level = option(3, "duzey", "Koruma düzeyi", true, true);
@@ -108,7 +127,34 @@ final class Desk {
                         sub("muaf", "Oyuncuyu geçici olarak kontrol etme", player, option(3, "sure", "Örnek: 10m, 1h. 0 = muafiyeti bitir (boş = 10m)", false, false)),
                         sub("duzey", "Koruma düzeyini değiştir", level),
                         sub("ozet", "Son 24 saatin özeti"),
+                        sub("sicil", "Oyuncunun cezaları, uyarıları ve notları", player),
+                        sub("uyar", "Oyuncuyu ekranında uyar, siciline işle", player, option(3, "sebep", "Oyuncuya gösterilen sebep", true, false)),
+                        sub("not", "Oyuncunun siciline yalnızca yetkililerin gördüğü not ekle", player, option(3, "metin", "Not", true, false)),
+                        sub("temiz", "Yanlış uyarı: puanlarını sil, 10 dakika kontrol etme", player),
+                        sub("envanter", "Oyuncunun envanteri ve ender sandığı", player),
+                        sub("koruma", "Korumaları listele ya da birini değiştir", option(3, "ad", "Koruma, örnek: Fly-A", false, true),
+                                pick("ayar", "Değiştirilecek ayar", false, "aktif", "aktif", "engelle", "engelle", "seviye", "seviye", "ceza", "ceza", "ceza-vl", "ceza-vl", "bildirim-vl", "bildirim-vl"),
+                                option(3, "deger", "Yeni değer: true, orta, kick, 20...", false, false)),
+                        sub("raporlar", "Oyuncuların açık raporları"),
+                        sub("grafik", "Oyuncu sayısı ve TPS grafiği", pick("saat", "Ne kadar geriye", false, "Son 1 saat", "1", "Son 6 saat", "6", "Son 24 saat", "24")),
+                        sub("duyuru", "Sunucuya duyuru yap", option(3, "metin", "Duyuru; &a gibi renkler olur", true, false), option(5, "ekranda", "Ekranın ortasında da göster", false, false)),
+                        sub("mesaj", "Oyuncuya özel mesaj gönder", player, option(3, "metin", "Mesaj", true, false)),
+                        sub("yenile", "RoseAC ayar dosyalarını yeniden yükle"),
                         sub("yardim", "Botun komutları"))),
+                Json.object("type", 1, "name", "konsol", "description", "Sunucu konsolunda komut çalıştır",
+                        "options", Json.array(option(3, "komut", "Komut; yazarken tamamlanır. Boş bırakırsan kısayollar çıkar", false, true))),
+                Json.object("type", 1, "name", "yonet", "description", "Sunucu yönetimi", "options", Json.array(
+                        sub("bilgi", "Bellek, dünyalar, eklentiler, çalışma süresi"),
+                        sub("bakim", "Bakım modu: yalnızca yetkililer girebilir", pick("durum", "Aç ya da kapat", true, "Aç", "ac", "Kapat", "kapat"),
+                                option(3, "sebep", "Oyunculara gösterilen sebep", false, false)),
+                        sub("kapat", "Geri sayımla kapat ya da yeniden başlat", option(4, "dakika", "Kaç dakika sonra (0-60, boş = 5)", false, false),
+                                option(5, "yeniden", "Yeniden başlat", false, false), option(3, "sebep", "Oyunculara gösterilen sebep", false, false)),
+                        sub("kapatma-iptal", "Geri sayımı iptal et"),
+                        sub("beyazliste", "Beyaz liste", pick("islem", "Ne yapılsın", true, "Listele", "liste", "Ekle", "ekle", "Çıkar", "cikar", "Aç", "ac", "Kapat", "kapat"),
+                                option(3, "oyuncu", "Ekle ve çıkar için oyuncu adı", false, false)),
+                        sub("banlar", "Yasaklı oyuncular", option(4, "sayfa", "Sayfa numarası", false, false)),
+                        sub("yenihesap", "Hiç oynamamış hesapların girişini durdur", option(3, "sure", "Örnek: 10m, 1h. 0 = serbest bırak", false, false)))),
+                Json.object("type", 1, "name", "sunucu", "description", "Sunucu açık mı, kimler oyunda"),
                 Json.object("type", 1, "name", "bagla", "description", "Discord hesabını Minecraft hesabınla eşle",
                         "options", Json.array(option(3, "kod", "Oyunda /roseac bagla yazınca çıkan kod", true, false))));
     }
@@ -124,7 +170,12 @@ final class Desk {
     }
 
     private static boolean changes(String action) {
-        return Arrays.asList("dondur", "at", "ban", "af", "sifirla", "muaf", "duzey").contains(action);
+        return CHANGES.contains(action);
+    }
+
+    /** Bu dugmeler once pencere acar. */
+    private static boolean asks(String action) {
+        return Arrays.asList("at", "ban", "uyar", "komutyaz").contains(action);
     }
 
     private void run(JsonObject i) {
@@ -135,7 +186,7 @@ final class Desk {
         if (type == 2 || type == 4) {
             action = Json.text(data, "name");
             JsonArray list = Json.list(data, "options");
-            if (action.equals("roseac") && list.size() > 0) {
+            if ((action.equals("roseac") || action.equals("yonet")) && list.size() > 0) {
                 action = Json.text(list.get(0).getAsJsonObject(), "name");
                 list = Json.list(list.get(0).getAsJsonObject(), "options");
             }
@@ -160,13 +211,13 @@ final class Desk {
         } else {
             return;
         }
-        boolean turning = type == 3 && action.equals("gecmis") && !extra.isEmpty();
+        boolean turning = type == 3 && ((action.equals("gecmis") || action.equals("banlar")) && !extra.isEmpty() || action.equals("onayla") || action.equals("vazgec"));
         // Bakma cevaplari yalniz sorana, degistiren komutlar herkese gorunur
-        boolean hidden = !(type == 2 && changes(action) || action.equals("af"));
+        boolean hidden = !(type == 2 && changes(action) && !action.equals("not") || Arrays.asList("af", "opal", "yenihesap", "sunucu").contains(action));
         Answer answer = new Answer(bot.rest.api, bot.app, i, hidden, turning);
         try {
             // Pencere acan dugmeler ve ad tamamlama ertelenemez
-            if (type == 2 || type == 5 || type == 3 && !action.equals("at") && !action.equals("ban")) {
+            if (type == 2 || type == 5 || type == 3 && !asks(action)) {
                 late.schedule(answer::defer, 1500, TimeUnit.MILLISECONDS);
             }
             if (bot.guild.isEmpty() || !Json.text(i, "guild_id").equals(bot.guild)) {
@@ -177,18 +228,33 @@ final class Desk {
             }
             Who who = who(i);
             if (type == 4) {
-                answer.choices(who.rank >= VIEW ? choices(action, options) : new JsonArray());
+                answer.choices(action.equals("konsol") ? who.console ? list(game(() -> bot.console.complete(Json.text(options, "komut")))) : new JsonArray()
+                        : who.rank >= VIEW ? choices(action, options) : new JsonArray());
                 return;
             }
             if (action.equals("bagla")) {
                 link(answer, who, Json.text(options, "kod"));
                 return;
             }
-            if (who.rank < (changes(action) ? ADMIN : VIEW)) {
-                answer.text("Yetkin yok", "Bunu yapabilmek için ayarlı bir yetkili rolün olmalı ya da oyunda `/roseac bagla` yazıp hesabını eşlemelisin.", Look.GRAY);
+            if (CONSOLE.contains(action)) {
+                if (!plugin.settings().console) {
+                    answer.text("Konsol kapalı", "Açmak için config.yml içinde `discord.konsol.aktif: true` yap ve `/roseac yenile` yaz.", Look.GRAY);
+                    return;
+                }
+                if (!who.console) {
+                    answer.text("Konsol yetkin yok", "Bunu yalnızca Discord yöneticileri ve `discord.konsol.roller` listesindeki roller kullanabilir.", Look.GRAY);
+                    return;
+                }
+            } else if (action.equals("opal") ? !who.top && !who.console : who.rank < (changes(action) ? ADMIN : VIEW)
+                    && !(action.equals("sunucu") && plugin.settings().panelPublic) && !action.equals("onayla") && !action.equals("vazgec")) {
+                refuse(answer);
                 return;
             }
-            if (type == 3 && (action.equals("at") || action.equals("ban"))) {
+            if (type == 3 && action.equals("komutyaz")) {
+                answer.modal(ServerDesk.window());
+                return;
+            }
+            if (type == 3 && asks(action)) {
                 answer.modal(window(action, player));
                 return;
             }
@@ -213,8 +279,44 @@ final class Desk {
         }
     }
 
+    void refuse(Answer a) throws IOException {
+        a.text("Yetkin yok", "Bunu yapabilmek için ayarlı bir yetkili rolün olmalı ya da oyunda `/roseac bagla` yazıp hesabını eşlemelisin.", Look.GRAY);
+    }
+
+    /** Konsol kanalina yazilan mesaj. */
+    void typed(JsonObject m) {
+        try {
+            pool.execute(() -> {
+                try {
+                    server.typed(m);
+                } catch (IOException | TimeoutException e) {
+                    bot.problem = "Konsol kanalı: " + e.getClass().getSimpleName();
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                } catch (ExecutionException | RuntimeException e) {
+                    plugin.error(e instanceof ExecutionException ? e.getCause() : e);
+                }
+            });
+        } catch (RejectedExecutionException ignored) {
+            // Kapaniyor
+        }
+    }
+
+    /** Oyuncunun kendi is parcaciginda (Folia'da bolgesi). */
+    <T> T near(PlayerData d, Supplier<T> what) throws InterruptedException, ExecutionException, TimeoutException {
+        CompletableFuture<T> f = new CompletableFuture<>();
+        Sched.player(plugin, d.player, () -> {
+            try {
+                f.complete(what.get());
+            } catch (Throwable t) {
+                f.completeExceptionally(t);
+            }
+        });
+        return f.get(12, TimeUnit.SECONDS);
+    }
+
     /** Oyun verisine dokunan is ana (Folia'da genel) is parcaciginda yapilir. */
-    private <T> T game(Supplier<T> what) throws InterruptedException, ExecutionException, TimeoutException {
+    <T> T game(Supplier<T> what) throws InterruptedException, ExecutionException, TimeoutException {
         CompletableFuture<T> f = new CompletableFuture<>();
         Sched.later(plugin, () -> {
             try {
@@ -245,7 +347,9 @@ final class Desk {
         for (JsonElement e : Json.list(member, "roles")) {
             String role = e.getAsString();
             w.rank = Math.max(w.rank, s.botAdmins.contains(role) ? ADMIN : s.botViewers.contains(role) ? VIEW : 0);
+            w.console |= s.consoleRoles.contains(role);
         }
+        w.console = s.console && (w.console || w.top);
         Links.Link l = bot.links == null || w.rank == ADMIN ? null : bot.links.of(w.id);
         if (l != null) {
             w.rank = Math.max(w.rank, game(() -> plugin.staff().rank(l.player)));
@@ -254,18 +358,27 @@ final class Desk {
     }
 
     private JsonArray choices(String action, JsonObject options) {
-        String key = action.equals("duzey") ? "duzey" : "oyuncu", typed = Json.text(options, key).toLowerCase(Locale.ROOT);
+        String key = action.equals("duzey") ? "duzey" : action.equals("koruma") ? "ad" : "oyuncu", typed = Json.text(options, key).toLowerCase(Locale.ROOT);
         List<String> all = new ArrayList<>();
         if (key.equals("duzey")) {
             all.addAll(plugin.levels().keySet());
+        } else if (key.equals("ad")) {
+            for (CheckType t : CheckType.ALL) {
+                all.add(t.key());
+            }
         } else {
             for (PlayerData d : ranked()) {
                 all.add(d.name);
             }
         }
+        all.removeIf(s -> !s.toLowerCase(Locale.ROOT).contains(typed));
+        return list(all);
+    }
+
+    private static JsonArray list(List<String> all) {
         JsonArray out = new JsonArray();
         for (String s : all) {
-            if (out.size() < 25 && s.toLowerCase(Locale.ROOT).contains(typed)) {
+            if (out.size() < 25 && !s.isEmpty() && s.length() <= 100) {
                 out.add(Json.object("name", s, "value", s));
             }
         }
@@ -296,13 +409,16 @@ final class Desk {
             rows.add(Look.row(Json.object("type", 4, "custom_id", "sure", "label", "Süre: 7d, 12h, 30m (0 = süresiz)", "style", 1, "required", true, "max_length", 20, "value", "7d")));
         }
         rows.add(Look.row(reason));
-        return Json.object("custom_id", Look.ID + action + "|" + player, "title", Look.cut((ban ? "Yasakla: " : "Sunucudan at: ") + player, 45), "components", rows);
+        return Json.object("custom_id", Look.ID + action + "|" + player, "title", Look.cut((ban ? "Yasakla: " : action.equals("uyar") ? "Uyar: " : "Sunucudan at: ") + player, 45), "components", rows);
     }
 
     // ------------------------------------------------------------------ isler
 
     private void act(Answer a, Who who, String action, String player, String extra, JsonObject options, int type)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        if (server.act(a, who, action, player, extra, options)) {
+            return;
+        }
         Staff staff = plugin.staff();
         Staff.Actor by = new Staff.Actor(who.name, who.top);
         switch (action) {
@@ -386,7 +502,7 @@ final class Desk {
         }
     }
 
-    private static int page(String s) {
+    static int page(String s) {
         try {
             return Math.max(1, Integer.parseInt(s.trim()));
         } catch (NumberFormatException e) {
@@ -394,7 +510,7 @@ final class Desk {
         }
     }
 
-    private void result(Answer a, Who who, Staff.Result r) throws IOException {
+    void result(Answer a, Who who, Staff.Result r) throws IOException {
         a.text(null, (r.ok ? "\u2705 " : "\u274C ") + Look.plain(r.plain()) + (r.ok ? "\nYapan: <@" + who.id + ">" : ""), r.ok ? Look.GREEN : Look.GRAY);
     }
 
@@ -463,7 +579,7 @@ final class Desk {
         return Look.embed("Çevrimiçi: " + all.size(), all.isEmpty() ? "Kimse yok." : b.toString(), Look.RED);
     }
 
-    private PlayerData find(String player) {
+    PlayerData find(String player) {
         for (PlayerData d : plugin.all()) {
             if (d.name.equalsIgnoreCase(player)) {
                 return d;
@@ -495,10 +611,11 @@ final class Desk {
         Look.field(e, "Sürüm", ClientName.of(d.protocol));
         Look.field(e, "İstemci", d.brand == null ? "?" : Look.plain(ChatColor.stripColor(d.brand)));
         Look.field(e, "Oturum", Punishments.format(System.currentTimeMillis() - d.joined));
+        server.details(e, d);
         if (d.frozen) {
-            Look.field(e, "Durum", "\u2744\uFE0F Donduruldu");
+            Look.field(e, "Dondurma", "\u2744\uFE0F Donduruldu");
         }
-        a.message(Look.message(e, Look.suspectButtons(d.name)));
+        a.message(Look.message(e, Look.suspectButtons(d.name), Look.moreButtons(d.name)));
     }
 
     private void history(Answer a, String player, int page) throws IOException, InterruptedException, ExecutionException, TimeoutException {
@@ -558,12 +675,34 @@ final class Desk {
         return e;
     }
 
+    static JsonObject report(Settings s, Reports.Report r) {
+        boolean open = r.open();
+        String state = r.stage == Reports.Stage.ACIK ? "\uD83D\uDD34 Açık" : r.stage == Reports.Stage.INCELENIYOR ? "\uD83D\uDC40 İnceleyen: " + Look.plain(r.by)
+                : (r.stage == Reports.Stage.HAKLI ? "\u2705 Haklı bulundu: " : "\u274C Asılsız bulundu: ") + Look.plain(r.by);
+        JsonObject e = Look.embed("Rapor #" + r.id + ": " + Look.plain(r.target), "**" + Look.plain(r.reason) + "**\n\n" + state,
+                r.stage == Reports.Stage.ACIK ? Look.RED : r.stage == Reports.Stage.INCELENIYOR ? Look.AMBER : r.stage == Reports.Stage.HAKLI ? Look.GREEN : Look.GRAY);
+        Look.head(e, s, r.target, "");
+        Look.field(e, "Raporlayan", Look.plain(r.reporter));
+        Look.field(e, "Konum", Look.plain(r.place));
+        Look.field(e, "O andaki ölçüm", Look.plain(r.facts));
+        Look.time(e, r.time);
+        if (!open) {
+            return Look.message(e);
+        }
+        String id = "rapor|" + r.id + "|";
+        return Look.message(e, Look.row(Look.button(Look.BLUE_BUTTON, "Üstlen", "\uD83D\uDC40", id + "ustlen"), Look.button(Look.GREEN_BUTTON, "Haklı", "\u2705", id + "hakli"),
+                Look.button(Look.GRAY_BUTTON, "Asılsız", "\u274C", id + "asilsiz")), Look.suspectButtons(r.target));
+    }
+
     private static JsonObject help() {
         return Look.embed("Yardım", "**Bakma** (izleyici ve yetkili)\n"
                 + "`/roseac durum` TPS, yük, koruma düzeyi\n`/roseac oyuncular` en şüpheli en üstte\n`/roseac profil` oyuncunun şu anki durumu\n"
-                + "`/roseac gecmis` kayıtlı ihlaller\n`/roseac ozet` son 24 saat\n\n**Yönetim** (yetkili)\n"
+                + "`/roseac gecmis` kayıtlı ihlaller\n`/roseac sicil` cezaları, uyarıları, notları\n`/roseac envanter` üstündekiler\n`/roseac ozet` son 24 saat\n"
+                + "`/roseac grafik` oyuncu ve TPS grafiği\n`/roseac raporlar` açık raporlar\n`/yonet bilgi` bellek, dünyalar, eklentiler\n`/yonet banlar` yasaklılar\n\n**Yönetim** (yetkili)\n"
                 + "`/roseac dondur` dondur ya da çöz\n`/roseac at` sunucudan at\n`/roseac ban` yasakla\n`/roseac af` yasağı kaldır\n"
                 + "`/roseac sifirla` ihlal puanlarını sıfırla\n`/roseac muaf` geçici muafiyet\n`/roseac duzey` basit, orta, zor\n\n"
+                + "`/roseac uyar`, `not`, `temiz`, `mesaj`, `duyuru`, `koruma`, `yenile`\n`/yonet bakim`, `kapat`, `beyazliste`, `yenihesap`\n\n"
+                + "**Konsol** (konsol rolü)\n`/konsol` komut çalıştır, çıktısını gör\n\n**Herkes**\n`/sunucu` sunucu durumu\n\n"
                 + "**Hesap eşleme**\nOyunda `/roseac bagla` yaz, çıkan kodu burada `/bagla` ile gir. Oyundaki yetkin burada da geçerli olur.\n\n"
                 + "Uyarıların altındaki düğmeler aynı işleri tek tıkla yapar.", Look.RED);
     }

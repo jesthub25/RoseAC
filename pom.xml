@@ -6,7 +6,7 @@
 
     <groupId>org.jestron</groupId>
     <artifactId>RoseAC</artifactId>
-    <version>1.3.0</version>
+    <version>1.4.0</version>
     <packaging>jar</packaging>
     <name>RoseAC</name>
 
@@ -37,6 +37,13 @@
             <groupId>io.netty</groupId>
             <artifactId>netty-transport</artifactId>
             <version>4.1.50.Final</version>
+            <scope>provided</scope>
+        </dependency>
+        <!-- Sunucuyla birlikte gelir: konsol ciktisini okumak icin. 1.16'daki surume gore derlenir. -->
+        <dependency>
+            <groupId>org.apache.logging.log4j</groupId>
+            <artifactId>log4j-core</artifactId>
+            <version>2.8.1</version>
             <scope>provided</scope>
         </dependency>
         <dependency>

@@ -11,6 +11,11 @@ commands:
     description: RoseAC yönetimi
     usage: /roseac
     aliases: [rac, rose, anticheat]
+  rapor:
+    description: Hile kullanan oyuncuyu yetkililere bildir
+    usage: /rapor <oyuncu> <sebep>
+    aliases: [report, sikayet]
+    permission: roseac.rapor
 permissions:
   roseac.admin:
     description: Bütün komutlar ve menü
@@ -18,11 +23,18 @@ permissions:
     children:
       roseac.bildirim: true
       roseac.izle: true
+      roseac.bakim: true
   roseac.izle:
     description: Profil, geçmiş, ışınlanma ve durum
     default: op
   roseac.bildirim:
     description: Hile bildirimlerini görür
+    default: op
+  roseac.rapor:
+    description: Oyuncu raporlayabilir
+    default: true
+  roseac.bakim:
+    description: Bakım modunda girebilir
     default: op
   roseac.muaf:
     description: Hiç kontrol edilmez

@@ -252,7 +252,7 @@ public class DiscordTest {
         });
         port[0] = server.getLocalPort();
         ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor();
-        Gateway g = new Gateway(new Rest("http://127.0.0.1:" + port[0], "gizli"), "gizli", timer, JsonObject::new, (t, d) -> log.add(t + Json.number(d, "x", 0)), new Gateway.Watcher() {
+        Gateway g = new Gateway(new Rest("http://127.0.0.1:" + port[0], "gizli"), "gizli", timer, () -> 0, JsonObject::new, (t, d) -> log.add(t + Json.number(d, "x", 0)), new Gateway.Watcher() {
             @Override
             public void up(boolean resumed, JsonObject ready) {
                 log.add(resumed ? "surdu" : "hazir");
@@ -324,6 +324,100 @@ public class DiscordTest {
         assertNull("dogru kod da kabul edilmez", again.redeem(again.code(a, "Ali"), "7", "x"));
         assertNotNull(again.remove(b));
         assertEquals(0, new Links(f).size());
+    }
+
+    @Test
+    public void consoleRulesSeeThroughDisguises() {
+        List<String> denied = Arrays.asList("op", "deop", "lp user");
+        java.util.function.UnaryOperator<String> real = n -> n.equals("operator") ? "op" : n;
+        for (String bad : new String[]{"op Ali", "/op Ali", "  //OP Ali", "minecraft:op Ali", "operator Ali", "execute as @a run op @s", "execute as @a run minecraft:op @s",
+                "execute at @a RUN execute as @s run deop Ali", "lp user Ali permission set *", "luckperms:lp user Ali", "op\nAli", "LP  USER Ali x"}) {
+            assertNotNull(bad, Policy.match(bad, Policy.names(bad, real), denied));
+        }
+        for (String good : new String[]{"say op Ali", "lp info", "list", "opsiyon", "tell Ali run"}) {
+            assertNull(good, Policy.match(good, Policy.names(good, real), denied));
+        }
+        assertEquals("say a b", Policy.clean(" /say a\r\nb "));
+        assertNotNull(Policy.match("whitelist off", Policy.names("whitelist off", real), Arrays.asList("whitelist off")));
+        assertNull(Policy.match("whitelist list", Policy.names("whitelist list", real), Arrays.asList("whitelist off")));
+    }
+
+    @Test
+    public void consoleOutputIsCleaned() {
+        String s = Policy.tidy("\u00a7aAli\u00a7x\u00a7f\u00a7f\u00a70\u00a70\u00a70\u00a70 girdi [/192.168.1.44:51234] \u001b[38;2;1;2;3mrenk\u001b[m sifrem1234 1.21.11", true, Arrays.asList("sifrem1234", ""));
+        assertEquals("Ali girdi [/***] renk *** 1.21.11", s);
+        assertEquals("10.0.0.1", Policy.tidy("10.0.0.1", false, Collections.emptyList()));
+        assertEquals("***", Policy.tidy("[2001:db8::1]:25565", true, Collections.emptyList()));
+        assertEquals("[12:30:05 INFO]: 5 oyuncu", Policy.tidy("[12:30:05 INFO]: 5 oyuncu", true, Collections.emptyList()));
+        assertFalse(Policy.box("a```b").substring(4, 10).contains("```"));
+    }
+
+    @Test
+    public void chatIsSafeInBothDirections() {
+        assertEquals("\\*\\*merhaba\\*\\* https://a.b/c_d_e @\u200beveryone", Bridge.escape("**merhaba** https://a.b/c_d_e @everyone"));
+        assertFalse(Bridge.nick("xDiscordx clyde").toLowerCase().contains("discord") || Bridge.nick("Clyde").toLowerCase().contains("clyde"));
+        JsonObject m = Http.parse("{\"content\":\"selam <@12> <#5> <@&7> <:gul:99> \u00a7c<a:x:1>\\nalt\",\"mentions\":[{\"id\":\"12\",\"username\":\"ali\",\"global_name\":\"Ali $1\"}],"
+                + "\"attachments\":[{},{}]}").getAsJsonObject();
+        assertEquals("selam @Ali $1 #kanal @rol :gul: c:x: alt [2 dosya]", Bridge.readable(m));
+    }
+
+    @Test
+    public void chartSurvivesEmptyAndLongDays() throws Exception {
+        List<org.jestron.roseac.Stats.Sample> day = new ArrayList<>();
+        assertEquals("", Chart.spark(day, 40));
+        assertTrue(Chart.png(day, 60).length > 500);
+        for (int i = 0; i < 1440; i++) {
+            if (i < 500 || i > 600) {
+                day.add(new org.jestron.roseac.Stats.Sample(29_000_000 + i, i == 700 ? 3 : 20, i % 300));
+            }
+        }
+        byte[] png = Chart.png(day, 1440);
+        assertEquals(900, javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(png)).getWidth());
+        List<org.jestron.roseac.Stats.Sample> thin = Chart.thin(day, 5);
+        assertTrue(thin.size() < 300 && thin.stream().anyMatch(s -> s.tps == 3) && thin.stream().anyMatch(s -> s.players == 299));
+        assertEquals(40, Chart.spark(day, 40).length());
+        assertEquals(1, Chart.step(0));
+        assertEquals(20, Chart.step(87));
+    }
+
+    @Test(timeout = 20000)
+    public void filesAreSentAsMultipart() throws Exception {
+        LinkedBlockingQueue<String> seen = new LinkedBlockingQueue<>();
+        try (ServerSocket server = serve((s, in, out, n) -> {
+            int length = 0;
+            String type = "";
+            for (String l : head(in)) {
+                length = l.toLowerCase().startsWith("content-length: ") ? Integer.parseInt(l.substring(16)) : length;
+                type = l.toLowerCase().startsWith("content-type: ") ? l.substring(14) : type;
+            }
+            seen.add(type + "\n" + new String(Wire.exactly(in, length), StandardCharsets.UTF_8));
+            out.write("HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}".getBytes());
+        })) {
+            for (String method : new String[]{"POST", "PATCH"}) {
+                assertTrue(Http.send(method, "http://127.0.0.1:" + server.getLocalPort() + "/x", "", "{\"a\":\"ş\"}", new Http.Attachment("cikti.txt", "gül".getBytes(StandardCharsets.UTF_8))).ok());
+                String[] p = seen.poll(5, TimeUnit.SECONDS).split("\n", 2);
+                String line = "--" + p[0].substring(p[0].indexOf("boundary=") + 9);
+                assertTrue(p[0].startsWith("multipart/form-data; boundary="));
+                assertTrue(p[1].startsWith(line + "\r\n") && p[1].endsWith("\r\ngül\r\n" + line + "--\r\n"));
+                assertTrue(p[1].contains("name=\"payload_json\"\r\nContent-Type: application/json\r\n\r\n{\"a\":\"ş\"}\r\n"));
+                assertTrue(p[1].contains("name=\"files[0]\"; filename=\"cikti.txt\""));
+            }
+        }
+    }
+
+    /** Konsol dinleyicisi gercek log4j ile: satir ve is parcacigi dogru gelir, birakinca susar. */
+    @Test
+    public void tapHearsTheConsole() {
+        List<Tap.Line> heard = Collections.synchronizedList(new ArrayList<>());
+        Tap t = Tap.open(heard::add);
+        assertNotNull(t);
+        org.apache.logging.log4j.LogManager.getLogger("Deneme").error("merhaba {}", 5);
+        t.close();
+        org.apache.logging.log4j.LogManager.getLogger("Deneme").error("duyulmaz");
+        assertEquals(1, heard.size());
+        assertEquals("merhaba 5", heard.get(0).text);
+        assertEquals("Deneme", heard.get(0).logger);
+        assertEquals(Thread.currentThread().getName(), heard.get(0).thread);
     }
 
     @Test

@@ -5,12 +5,16 @@ import org.bukkit.BanList;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 import org.jestron.roseac.RoseAC;
+import org.jestron.roseac.compat.Compat;
 import org.jestron.roseac.compat.Sched;
+import org.jestron.roseac.config.Messages;
 import org.jestron.roseac.config.Punishments;
 import org.jestron.roseac.data.PlayerData;
+import org.jestron.roseac.server.Countdown;
 
 import java.util.Arrays;
 import java.util.Date;
@@ -49,6 +53,10 @@ public final class Staff {
             this.name = sender.getName();
             this.sender = sender;
             this.top = true;
+        }
+
+        public String name() {
+            return name;
         }
 
         public Actor(String discordName, boolean top) {
@@ -198,6 +206,145 @@ public final class Staff {
     }
 
     // ------------------------------------------------------------------ digerleri
+
+    /** Oyuncuya ekranda gorunen uyari; sicile islenir. */
+    public Result warn(Actor by, String name, String why) {
+        Player p = find(name);
+        if (p == null) {
+            return fail("komut.oyuncu-yok", "oyuncu", name);
+        }
+        String reason = reason(why);
+        plugin.log().punishment(new Violations.Record(p.getName(), p.getUniqueId().toString(), by.name, ""), "uyari", reason);
+        Sched.player(plugin, p, () -> {
+            p.sendTitle(plugin.messages().text("uyari.baslik"), plugin.messages().text("uyari.alt", "sebep", reason), 5, 80, 15);
+            plugin.messages().send(p, "uyari.mesaj", "sebep", reason);
+            Compat.sound(p, "block.note_block.bass", 1f, 0.6f);
+        });
+        plugin.discord().note(p.getName(), "\u26A0\uFE0F Uyarıldı: " + reason + " - " + by.name);
+        return done(by, "komut.uyarildi", "oyuncu", p.getName(), "sebep", reason);
+    }
+
+    /** Yalnizca yetkililerin gordugu sicil notu. */
+    public Result remark(Actor by, String name, String text) {
+        if (!valid(name)) {
+            return fail("komut.gecersiz", "deger", name);
+        }
+        if (text == null || text.trim().isEmpty()) {
+            return fail("komut.gecersiz", "deger", "not");
+        }
+        if (!plugin.log().database()) {
+            return fail("komut.kayit-kapali");
+        }
+        Player p = find(name);
+        String t = reason(text), shown = p == null ? name : p.getName();
+        plugin.log().punishment(new Violations.Record(shown, p == null ? "-" : p.getUniqueId().toString(), by.name, ""), "not", t);
+        return done(by, "komut.not-eklendi", "oyuncu", shown, "not", t);
+    }
+
+    /** Yanlis uyari: puanlar silinir, oyuncu kisa sure rahat birakilir. */
+    public Result clean(Actor by, String name) {
+        PlayerData d = data(name);
+        if (d == null) {
+            return fail("komut.oyuncu-yok", "oyuncu", name);
+        }
+        Arrays.fill(d.vl, 0);
+        d.bypassUntil = Math.max(d.bypassUntil, System.currentTimeMillis() + 600_000L);
+        plugin.discord().note(d.name, "\u2705 Temiz işaretlendi - " + by.name);
+        return done(by, "komut.temiz", "oyuncu", d.name);
+    }
+
+    // ------------------------------------------------------------------ sunucu
+
+    public Result announce(Actor by, String text, boolean title) {
+        String t = line(text, 500);
+        if (t.isEmpty()) {
+            return fail("komut.gecersiz", "deger", "mesaj");
+        }
+        Bukkit.broadcastMessage(plugin.messages().text("duyuru.mesaj", "mesaj", Messages.color(t)));
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (title) {
+                p.sendTitle(plugin.messages().text("duyuru.baslik"), Messages.color(t), 10, 80, 20);
+            }
+            Compat.sound(p, "block.note_block.pling", 0.6f, 1.2f);
+        }
+        return done(by, "komut.duyuruldu", "adet", Bukkit.getOnlinePlayers().size());
+    }
+
+    public Result tell(Actor by, String name, String text) {
+        Player p = find(name);
+        if (p == null) {
+            return fail("komut.oyuncu-yok", "oyuncu", name);
+        }
+        String t = line(text, 300);
+        if (t.isEmpty()) {
+            return fail("komut.gecersiz", "deger", "mesaj");
+        }
+        plugin.messages().send(p, "duyuru.ozel", "yetkili", by.name, "mesaj", Messages.color(t));
+        Sched.player(plugin, p, () -> Compat.sound(p, "entity.experience_orb.pickup", 0.7f, 1f));
+        return done(by, "komut.mesaj-gitti", "oyuncu", p.getName(), "mesaj", ChatColor.stripColor(Messages.color(t)));
+    }
+
+    /** Tek satir; oyuncu renk kodu kullanabilir. */
+    private static String line(String s, int max) {
+        String t = s == null ? "" : s.replaceAll("[\\p{Cntrl}\u00a7]+", " ").trim();
+        return t.length() > max ? t.substring(0, max) : t;
+    }
+
+    public Result maintenance(Actor by, boolean on, String why) {
+        if (on == plugin.gate().closed()) {
+            return fail(on ? "bakim.zaten-acik" : "bakim.zaten-kapali");
+        }
+        int kicked = plugin.gate().maintenance(on, line(why, 200));
+        return done(by, on ? "bakim.acildi" : "bakim.kapandi", "adet", kicked, "sebep", plugin.gate().reason());
+    }
+
+    /** @param ms 0 = yeniden girebilsinler */
+    public Result newcomers(Actor by, long ms) {
+        plugin.gate().stopNewcomers(ms);
+        return ms > 0 ? done(by, "bakim.yeni-durdu", "sure", Punishments.format(ms)) : done(by, "bakim.yeni-serbest");
+    }
+
+    public Result shutdown(Actor by, int seconds, boolean restart, String why) {
+        plugin.countdown().start(seconds, restart, line(why, 200));
+        return done(by, restart ? "kapatma.basladi-yeniden" : "kapatma.basladi", "sure", Countdown.time(seconds));
+    }
+
+    public Result cancelShutdown(Actor by) {
+        if (!plugin.countdown().cancel()) {
+            return fail("kapatma.yok");
+        }
+        Bukkit.broadcastMessage(plugin.messages().text("kapatma.iptal"));
+        return done(by, "kapatma.iptal-edildi");
+    }
+
+    @SuppressWarnings("deprecation")
+    public Result whitelist(Actor by, String name, boolean add) {
+        if (!valid(name)) {
+            return fail("komut.gecersiz", "deger", name);
+        }
+        OfflinePlayer p = Bukkit.getOfflinePlayer(name);
+        if (p.isWhitelisted() == add) {
+            return fail(add ? "beyazliste.zaten-var" : "beyazliste.zaten-yok", "oyuncu", name);
+        }
+        p.setWhitelisted(add);
+        return done(by, add ? "beyazliste.eklendi" : "beyazliste.cikarildi", "oyuncu", name);
+    }
+
+    public Result whitelist(Actor by, boolean on) {
+        Bukkit.setWhitelist(on);
+        return done(by, on ? "beyazliste.acildi" : "beyazliste.kapandi");
+    }
+
+    /** Izinsiz verilen OP geri alinir. */
+    public Result deop(Actor by, String name) {
+        for (OfflinePlayer o : Bukkit.getOperators()) {
+            if (name.equalsIgnoreCase(o.getName()) || name.equalsIgnoreCase(o.getUniqueId().toString())) {
+                o.setOp(false);
+                return done(by, "komut.op-alindi", "oyuncu", o.getName() == null ? name : o.getName());
+            }
+        }
+        return fail("komut.op-degil", "oyuncu", name);
+    }
 
     private PlayerData data(String name) {
         Player p = find(name);

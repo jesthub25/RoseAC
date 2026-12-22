@@ -227,17 +227,16 @@ final class Store {
         try (Statement s = connection.createStatement()) {
             o.violations = (int) number(s, "SELECT COUNT(*) FROM " + VIOLATIONS + " WHERE zaman>" + from);
             o.players = (int) number(s, "SELECT COUNT(DISTINCT uuid) FROM " + VIOLATIONS + " WHERE zaman>" + from);
-            o.punishments = (int) number(s, "SELECT COUNT(*) FROM " + PUNISHMENTS + " WHERE zaman>" + since);
-            top(s, o.topPlayers, "oyuncu", VIOLATIONS, from);
-            top(s, o.topChecks, "kontrol", VIOLATIONS, from);
-            top(s, o.kinds, "tur", PUNISHMENTS, since);
+            o.punishments = (int) number(s, "SELECT COUNT(*) FROM " + PUNISHMENTS + " WHERE tur<>'not' AND zaman>" + since);
+            top(s, o.topPlayers, "oyuncu", VIOLATIONS + " WHERE zaman>" + from);
+            top(s, o.topChecks, "kontrol", VIOLATIONS + " WHERE zaman>" + from);
+            top(s, o.kinds, "tur", PUNISHMENTS + " WHERE tur<>'not' AND zaman>" + since);
         }
         return o;
     }
 
-    private static void top(Statement s, Map<String, Integer> to, String column, String table, long since) throws SQLException {
-        try (ResultSet r = s.executeQuery("SELECT " + column + ", COUNT(*) AS adet FROM " + table + " WHERE zaman>" + since
-                + " GROUP BY " + column + " ORDER BY adet DESC LIMIT 5")) {
+    private static void top(Statement s, Map<String, Integer> to, String column, String from) throws SQLException {
+        try (ResultSet r = s.executeQuery("SELECT " + column + ", COUNT(*) AS adet FROM " + from + " GROUP BY " + column + " ORDER BY adet DESC LIMIT 5")) {
             while (r.next()) {
                 to.put(r.getString(1), r.getInt(2));
             }
