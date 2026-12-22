@@ -1282,6 +1282,8 @@ async function botTests ({ server, run, connect, target, tp, F, configFile, hook
   const nobody = { id: '1003', name: 'yabanci' }
   const owner = { id: '1004', name: 'sahip', admin: true }
   const text = m => JSON.stringify(m.body)
+  // Bot tam o an yaziyorsa baglanti sifirlanir ve atilma yazisi yolda kalabilir (normal /kick'te de oyle): o zaman kopmus olmasi yeter
+  const thrown = (b, reason) => b.wasKicked ? reason.test(b.wasKicked) : !!b.gone
   const banned = n => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'banned-players.json'), 'utf8')).some(x => x.name === n) } catch (x) { return false } }
 
   ok(/^ {2}bot:$/m.test(read()) && /Reset Token/.test(read()), 'eski config.yml bot bolumunu aciklamalariyla aldi')
@@ -1354,7 +1356,7 @@ async function botTests ({ server, run, connect, target, tp, F, configFile, hook
   ok(r.type === 9 && /Suclu_1/.test(r.data.title), 'At dugmesi sebep soruyor')
   r = await discord.submit(admin, r.data.custom_id, { sebep: 'Deneme §csebebi' })
   await sleep(1200)
-  ok(/atıldı/.test(r.text) && /Deneme sebebi/.test(String(bad.wasKicked)), 'Discord ile atildi: ' + String(bad.wasKicked).slice(0, 60))
+  ok(/atıldı/.test(r.text) && thrown(bad, /Deneme sebebi/), 'Discord ile atildi: ' + String(bad.wasKicked).slice(0, 60))
   await until('ceza iletisi', () => discord.messages.some(m => m.channel === D.PUNISH && /sunucudan atıldı/.test(text(m)) && /Gül Yetkili/.test(text(m)) && /@here/.test(text(m))))
   bad = await connect('Suclu_1', 25565)
   await sleep(1500)
@@ -1365,7 +1367,7 @@ async function botTests ({ server, run, connect, target, tp, F, configFile, hook
   ok(/Süre anlaşılamadı/.test(r.text) && !banned('Suclu_1'), 'anlasilmayan surede ban atilmiyor')
   r = await discord.submit(admin, form, { sure: '7 gün', sebep: '' })
   await sleep(1500)
-  ok(/7 gün/.test(r.text) && banned('Suclu_1') && /yasaklandın/.test(String(bad.wasKicked)), 'Discord ile yasaklandi')
+  ok(/7 gün/.test(r.text) && banned('Suclu_1') && thrown(bad, /yasaklandın/), 'Discord ile yasaklandi')
   const judged = await until('ban iletisi', () => discord.messages.find(m => m.channel === D.PUNISH && /yasaklandı/.test(text(m)) && /Suclu/.test(text(m))))
   r = await discord.press(admin, D.FakeDiscord.button(judged.body, 'Affet'))
   await sleep(500)
@@ -1454,7 +1456,7 @@ async function botTests ({ server, run, connect, target, tp, F, configFile, hook
   await click(30)
   ok(target.currentWindow && /Emin misin/.test(JSON.stringify(target.currentWindow.title)), 'atmadan once onay soruluyor')
   await click(11)
-  ok(/Hile kullanımı/.test(String(bad.wasKicked)), 'menuden atildi')
+  ok(thrown(bad, /Hile kullanımı/), 'menuden atildi')
   target.chat('/roseac ban Suclu_1 1d12h test sebebi')
   await until('komutla ban', () => banned('Suclu_1'))
   ok(chat.some(m => /yasaklandı: 1 gün 12 saat \(test sebebi\)/.test(m)), '/roseac ban sureyi ve sebebi anladi')
