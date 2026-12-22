@@ -1,5 +1,7 @@
 package org.jestron.roseac.command;
 
+import net.md_5.bungee.api.chat.ClickEvent;
+import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.command.Command;
@@ -9,6 +11,7 @@ import org.bukkit.command.TabCompleter;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.entity.Player;
 import org.jestron.roseac.RoseAC;
+import org.jestron.roseac.Rose;
 import org.jestron.roseac.check.CheckConfig;
 import org.jestron.roseac.check.CheckType;
 import org.jestron.roseac.compat.ClientName;
@@ -24,6 +27,7 @@ import org.jestron.roseac.gui.MainMenu;
 import org.jestron.roseac.gui.ProfileMenu;
 import org.jestron.roseac.violation.Alerts;
 import org.jestron.roseac.violation.Log;
+import org.jestron.roseac.violation.Staff;
 
 import java.io.IOException;
 import java.text.SimpleDateFormat;
@@ -37,9 +41,9 @@ import java.util.Locale;
 /** /roseac */
 public final class RoseCommand implements CommandExecutor, TabCompleter {
 
-    private static final List<String> SUBS = Arrays.asList("help", "menu", "duzey", "bildirim", "ayrinti", "profil", "gecmis", "git", "dondur", "muaf",
-            "sifirla", "kontrol", "durum", "kayit", "yenile", "webhook", "bandalgasi", "komutlar");
-    private static final List<String> WATCH = Arrays.asList("help", "menu", "duzey", "bildirim", "ayrinti", "profil", "gecmis", "git", "durum", "kayit", "komutlar");
+    private static final List<String> SUBS = Arrays.asList("help", "menu", "duzey", "bildirim", "ayrinti", "profil", "gecmis", "git", "izle", "dondur", "at", "ban", "af",
+            "muaf", "sifirla", "kontrol", "durum", "kayit", "yenile", "discord", "bagla", "webhook", "bandalgasi", "hakkinda", "komutlar");
+    private static final List<String> WATCH = Arrays.asList("help", "menu", "duzey", "bildirim", "ayrinti", "profil", "gecmis", "git", "durum", "kayit", "bagla", "hakkinda", "komutlar");
 
     private final RoseAC plugin;
 
@@ -84,6 +88,30 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
                 return "kayit";
             case "tp":
                 return "git";
+            case "spectate":
+            case "spec":
+                return "izle";
+            case "kick":
+                return "at";
+            case "yasakla":
+                return "ban";
+            case "affet":
+            case "unban":
+            case "pardon":
+                return "af";
+            case "link":
+            case "bağla":
+            case "esle":
+            case "eşle":
+                return "bagla";
+            case "bot":
+                return "discord";
+            case "about":
+            case "version":
+            case "surum":
+            case "sürüm":
+            case "hakkında":
+                return "hakkinda";
             case "freeze":
                 return "dondur";
             case "exempt":
@@ -160,8 +188,31 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
             case "git":
                 go(s, a);
                 break;
-            case "dondur":
-                freeze(s, a);
+            case "izle":
+                watch(s, a);
+                break;
+            case "dondur": {
+                PlayerData d = target(s, a, "/roseac dondur <oyuncu>");
+                if (d != null) {
+                    answer(s, plugin.staff().freeze(new Staff.Actor(s), d.name));
+                }
+                break;
+            }
+            case "at":
+                if (named(s, a, "/roseac at <oyuncu> [sebep]")) {
+                    answer(s, plugin.staff().kick(new Staff.Actor(s), a[1], rest(a, 2)));
+                }
+                break;
+            case "ban":
+                if (named(s, a, "/roseac ban <oyuncu> [süre] [sebep]")) {
+                    boolean timed = a.length > 2 && (Punishments.duration(a[2]) > 0 || Arrays.asList("0", "süresiz", "suresiz", "kalici", "kalıcı", "perm").contains(a[2].toLowerCase(Locale.ROOT)));
+                    answer(s, plugin.staff().ban(new Staff.Actor(s), a[1], timed ? Punishments.duration(a[2]) : 0, rest(a, timed ? 3 : 2)));
+                }
+                break;
+            case "af":
+                if (named(s, a, "/roseac af <oyuncu>")) {
+                    answer(s, plugin.staff().unban(new Staff.Actor(s), a[1]));
+                }
                 break;
             case "muaf":
                 exempt(s, a);
@@ -169,9 +220,7 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
             case "sifirla": {
                 PlayerData d = target(s, a, "/roseac sifirla <oyuncu>");
                 if (d != null) {
-                    Arrays.fill(d.vl, 0);
-                    Arrays.fill(d.flags, 0);
-                    say(s, "komut.sifirlandi", "oyuncu", d.name);
+                    answer(s, plugin.staff().reset(new Staff.Actor(s), d.name));
                 }
                 break;
             }
@@ -198,8 +247,17 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
                     say(s, "komut.hata");
                 }
                 break;
+            case "discord":
+                discord(s, a);
+                break;
             case "webhook":
-                say(s, plugin.discord().test() ? "komut.webhook" : "komut.webhook-kapali");
+                say(s, plugin.discord().test() ? "discord.denendi" : "komut.webhook-kapali");
+                break;
+            case "bagla":
+                link(s, a);
+                break;
+            case "hakkinda":
+                Rose.about(plugin, s);
                 break;
             case "bandalgasi":
                 s.sendMessage(plugin.messages().text("onek") + plugin.punisher().flushWave());
@@ -370,19 +428,87 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
                 "x", to.getBlockX(), "y", to.getBlockY(), "z", to.getBlockZ(), "ping", p != null && plugin.data(p) != null ? plugin.data(p).ping() : 0);
     }
 
-    private void freeze(CommandSender s, String[] a) {
-        PlayerData d = target(s, a, "/roseac dondur <oyuncu>");
+    private static void answer(CommandSender s, Staff.Result r) {
+        s.sendMessage(r.text);
+    }
+
+    /** Ad yazildi mi; atma ve banda ad tam yazilmali, benzeri aranmaz. */
+    private boolean named(CommandSender s, String[] a, String usage) {
+        if (a.length < 2) {
+            say(s, "komut.kullanim", "kullanim", usage);
+            return false;
+        }
+        return true;
+    }
+
+    private static String rest(String[] a, int from) {
+        return a.length <= from ? "" : String.join(" ", Arrays.copyOfRange(a, from, a.length));
+    }
+
+    private void watch(CommandSender s, String[] a) {
+        if (!player(s)) {
+            return;
+        }
+        Player p = (Player) s;
+        if (a.length < 2) {
+            say(s, plugin.watch().stop(p) ? "komut.izleme-bitti" : "komut.izleme-yok");
+            return;
+        }
+        PlayerData d = target(s, a, "/roseac izle <oyuncu>");
         if (d == null) {
             return;
         }
-        // Havada dondurulan oyuncuyu sunucu "ucuyor" diye atmasin: son durdugu zemine alinir
-        Location at = d.player.getLocation();
-        d.frozenAt = !d.player.isOnGround() && d.safe != null && d.safe.getWorld() == at.getWorld() && d.safe.distanceSquared(at) < 400 ? d.safe.clone() : at;
-        d.frozen = !d.frozen;
-        say(s, d.frozen ? "komut.donduruldu" : "komut.cozuldu", "oyuncu", d.name);
-        if (d.frozen) {
-            say(d.player, "dondurma.mesaj");
+        if (d.player.equals(p)) {
+            say(s, "komut.kendin");
+            return;
         }
+        plugin.watch().start(p, d.player);
+        say(s, "komut.izleniyor", "oyuncu", d.name);
+    }
+
+    private void discord(CommandSender s, String[] a) {
+        if (a.length > 1 && (a[1].equalsIgnoreCase("dene") || a[1].equalsIgnoreCase("test"))) {
+            say(s, plugin.discord().test() ? "discord.denendi" : "komut.webhook-kapali");
+            return;
+        }
+        for (String l : plugin.discord().status()) {
+            s.sendMessage(l);
+        }
+        String invite = plugin.discord().invite();
+        if (!invite.isEmpty()) {
+            String text = plugin.messages().text("discord.davet", "adres", invite);
+            if (s instanceof Player) {
+                TextComponent c = new TextComponent(TextComponent.fromLegacyText(text));
+                c.setClickEvent(new ClickEvent(ClickEvent.Action.OPEN_URL, invite));
+                ((Player) s).spigot().sendMessage(c);
+            } else {
+                s.sendMessage(text);
+            }
+        }
+    }
+
+    private void link(CommandSender s, String[] a) {
+        if (!player(s)) {
+            return;
+        }
+        Player p = (Player) s;
+        if (a.length > 1) {
+            try {
+                say(s, plugin.discord().unlink(p.getUniqueId()) ? "discord.ayrildi" : "discord.eslesme-yok");
+            } catch (IOException e) {
+                plugin.getLogger().warning("discord-hesaplar.yml yazılamadı: " + e.getMessage());
+                say(s, "komut.hata");
+            }
+            return;
+        }
+        String code = plugin.discord().code(p.getUniqueId(), p.getName());
+        if (code == null) {
+            say(s, "discord.kod-bot-yok");
+            return;
+        }
+        TextComponent c = new TextComponent(TextComponent.fromLegacyText(plugin.messages().text("discord.kod", "kod", code)));
+        c.setClickEvent(new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, "/bagla kod:" + code));
+        p.spigot().sendMessage(c);
     }
 
     private void exempt(CommandSender s, String[] a) {
@@ -392,8 +518,7 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
         }
         String t = a.length > 2 ? a[2] : "10m";
         if (t.equalsIgnoreCase("kapat") || t.equalsIgnoreCase("off")) {
-            d.bypassUntil = 0;
-            say(s, "komut.muaf-bitti", "oyuncu", d.name);
+            answer(s, plugin.staff().exempt(new Staff.Actor(s), d.name, 0));
             return;
         }
         long ms = Punishments.duration(t);
@@ -401,8 +526,7 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
             say(s, "komut.gecersiz", "deger", t);
             return;
         }
-        d.bypassUntil = System.currentTimeMillis() + ms;
-        say(s, "komut.muaf", "oyuncu", d.name, "sure", Punishments.format(ms));
+        answer(s, plugin.staff().exempt(new Staff.Actor(s), d.name, ms));
     }
 
     private void check(CommandSender s, String[] a) {
@@ -435,6 +559,10 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
                     break;
                 }
                 case "seviye":
+                    if (!Arrays.asList("dusuk", "düşük", "orta", "yuksek", "yüksek").contains(v)) {
+                        say(s, "komut.gecersiz", "deger", a[3]);
+                        return;
+                    }
                     c.level = CheckConfig.levelOf(v);
                     v = CheckConfig.levelName(c.level);
                     break;
@@ -446,11 +574,11 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
                     c.punishment = v;
                     break;
                 case "ceza-vl":
-                    c.punishAt = Math.max(1, Double.parseDouble(v));
+                    c.punishAt = points(v, 1);
                     v = Checks.number(c.punishAt);
                     break;
                 case "bildirim-vl":
-                    c.alertAt = Math.max(0, Double.parseDouble(v));
+                    c.alertAt = points(v, 0);
                     v = Checks.number(c.alertAt);
                     break;
                 default:
@@ -466,10 +594,19 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
         }
     }
 
+    /** "nan" ya da "infinity" yazilirsa ceza hic gelmezdi. */
+    private static double points(String v, double least) {
+        double d = Double.parseDouble(v.replace(',', '.'));
+        if (Double.isNaN(d) || d < least || d > 1000) {
+            throw new NumberFormatException(v);
+        }
+        return d;
+    }
+
     @Override
     public List<String> onTabComplete(CommandSender s, Command command, String alias, String[] a) {
         if (!s.hasPermission("roseac.izle")) {
-            return Collections.emptyList();
+            return a.length == 1 && s.hasPermission("roseac.bildirim") ? Arrays.asList("help", "bildirim", "ayrinti") : Collections.emptyList();
         }
         List<String> out = new ArrayList<>();
         if (a.length == 1) {
@@ -504,12 +641,18 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
                 for (Guide.Topic t : plugin.guide().topics) {
                     out.add(t.id);
                 }
-            } else if (a.length == 2 && Arrays.asList("profil", "gecmis", "git", "dondur", "muaf", "sifirla").contains(sub)) {
+            } else if (a.length == 2 && Arrays.asList("profil", "gecmis", "git", "izle", "dondur", "at", "ban", "muaf", "sifirla").contains(sub)) {
                 for (Player p : Bukkit.getOnlinePlayers()) {
                     out.add(p.getName());
                 }
             } else if (a.length == 3 && sub.equals("muaf")) {
                 out.addAll(Arrays.asList("10m", "1h", "1d", "kapat"));
+            } else if (a.length == 3 && sub.equals("ban")) {
+                out.addAll(Arrays.asList("1d", "7d", "30d", "0"));
+            } else if (a.length == 2 && sub.equals("discord")) {
+                out.add("dene");
+            } else if (a.length == 2 && sub.equals("bagla")) {
+                out.add("kaldir");
             }
         }
         String typed = a[a.length - 1].toLowerCase(Locale.ROOT);

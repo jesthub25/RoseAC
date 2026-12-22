@@ -40,6 +40,10 @@ public final class MoveInput {
     public boolean position = true;
     /** Istemci 0.03 esikli mi. */
     public boolean coarse;
+    /** Istemcinin protokolu: sunucudan eskiyse bazi bloklari baska gorur. */
+    public int protocol = Integer.MAX_VALUE;
+    /** 1.20.5+ Weaving etkisi olabilir. */
+    public boolean weaving;
     public double extraH;
     public double extraV;
     /** Belirsiz bloklar: paketlenmis konumlar. */
@@ -71,6 +75,8 @@ public final class MoveInput {
         hidden = false;
         position = true;
         coarse = false;
+        protocol = Integer.MAX_VALUE;
+        weaving = false;
         extraH = 0;
         extraV = 0;
         uncertain.clear();

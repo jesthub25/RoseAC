@@ -17,6 +17,7 @@ import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Properties;
 
 /**
@@ -217,6 +218,30 @@ final class Store {
         long next = oldest(VIOLATIONS, keepViolations);
         o.next = next == Long.MAX_VALUE ? 0 : next;
         return o;
+    }
+
+    Log.Summary summary(long since) throws SQLException, ClassNotFoundException, IOException {
+        connect();
+        Log.Summary o = new Log.Summary();
+        long from = Math.max(since, cutoff(System.currentTimeMillis()));
+        try (Statement s = connection.createStatement()) {
+            o.violations = (int) number(s, "SELECT COUNT(*) FROM " + VIOLATIONS + " WHERE zaman>" + from);
+            o.players = (int) number(s, "SELECT COUNT(DISTINCT uuid) FROM " + VIOLATIONS + " WHERE zaman>" + from);
+            o.punishments = (int) number(s, "SELECT COUNT(*) FROM " + PUNISHMENTS + " WHERE zaman>" + since);
+            top(s, o.topPlayers, "oyuncu", VIOLATIONS, from);
+            top(s, o.topChecks, "kontrol", VIOLATIONS, from);
+            top(s, o.kinds, "tur", PUNISHMENTS, since);
+        }
+        return o;
+    }
+
+    private static void top(Statement s, Map<String, Integer> to, String column, String table, long since) throws SQLException {
+        try (ResultSet r = s.executeQuery("SELECT " + column + ", COUNT(*) AS adet FROM " + table + " WHERE zaman>" + since
+                + " GROUP BY " + column + " ORDER BY adet DESC LIMIT 5")) {
+            while (r.next()) {
+                to.put(r.getString(1), r.getInt(2));
+            }
+        }
     }
 
     void close() {

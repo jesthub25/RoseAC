@@ -11,11 +11,15 @@ import org.bukkit.block.data.type.Slab;
 import org.bukkit.util.BoundingBox;
 import org.jestron.roseac.compat.Compat;
 
+import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.InputStreamReader;
 import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -58,7 +62,21 @@ public final class BukkitWorldView implements WorldView {
     private World world;
 
     /** 1.16 carpisma tablosunu yukler; 1.17+ surumlerde gerekmez. */
-    public static void init(InputStream shapes) throws IOException {
+    public static void init(InputStream shapes, InputStream fresh) throws IOException {
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(fresh, StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = r.readLine()) != null) {
+                int space = line.indexOf(' ');
+                int since = Integer.parseInt(line.substring(0, space));
+                for (String n : line.substring(space + 1).split(",")) {
+                    Material m = Material.getMaterial(n.toUpperCase(Locale.ROOT));
+                    if (m != null && !m.isLegacy()) {
+                        TRAITS[m.ordinal()] = new Traits(m.name(), since);
+                    }
+                }
+            }
+        }
+        CACHE.clear();
         if (!Compat.hasShapeApi()) {
             table = ShapeTable.load(shapes);
         } else {

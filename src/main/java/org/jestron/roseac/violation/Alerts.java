@@ -103,15 +103,14 @@ public final class Alerts {
             return;
         }
         d.lastAlert[i] = now;
+        int count = d.muted[i];
         String repeat = d.muted[i] > 1 ? plugin.messages().text("bildirim.tekrar", "adet", d.muted[i]) : "";
         d.muted[i] = 0;
         send(r, repeat, on, true);
         if (plugin.settings().alertConsole) {
             plugin.getLogger().info(ChatColor.stripColor(plugin.messages().text("bildirim.konsol", args(r, repeat))));
         }
-        if (plugin.settings().discordAlerts && r.vl >= plugin.settings().discordMinVl) {
-            plugin.discord().violation(r);
-        }
+        plugin.discord().violation(r, count);
     }
 
     private Object[] args(Violations.Record r, String repeat) {

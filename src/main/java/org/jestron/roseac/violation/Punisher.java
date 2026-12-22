@@ -74,7 +74,7 @@ public final class Punisher {
     public void disconnect(PlayerData d, CheckType t, String text, String detail) {
         Violations.Record r = new Violations.Record(d, t, d.vl[t.ordinal()], plugin.checks().get(t), detail, plugin.health().tps());
         d.player.kickPlayer(text);
-        report("kick", "Bağlantı doğrulanamadı", r);
+        report("kick", "Bağlantı doğrulanamadı", r, false);
     }
 
     private void apply(Punishment p, Violations.Record r) {
@@ -97,18 +97,16 @@ public final class Punisher {
     }
 
     private void report(Punishment p, Violations.Record r) {
-        report(p.name, p.reason, r);
+        report(p.name, p.reason, r, p.kind == Kind.BAN);
     }
 
-    private void report(String name, String reason, Violations.Record r) {
+    private void report(String name, String reason, Violations.Record r, boolean ban) {
         total.incrementAndGet();
         plugin.log().punishment(r, name, reason);
         String text = plugin.messages().text("bildirim.ceza", "oyuncu", r.player, "ceza", name, "kontrol", r.check, "vl", Alerts.number(r.vl));
         plugin.alerts().broadcast(text, r);
         plugin.getLogger().info(org.bukkit.ChatColor.stripColor(text) + " | " + r.detail);
-        if (plugin.settings().discordPunishments) {
-            plugin.discord().punishment(r, name, reason);
-        }
+        plugin.discord().punishment(r, name, reason, ban);
     }
 
     private void execute(Punishment p, Violations.Record r) {
@@ -170,7 +168,15 @@ public final class Punisher {
         for (String c : p.commands) {
             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), c.replaceFirst("^/", "")
                     .replace("{oyuncu}", r.player).replace("{uuid}", r.uuid).replace("{kontrol}", r.check).replace("{vl}", Alerts.number(r.vl))
-                    .replace("{sebep}", p.reason).replace("{sure}", Punishments.format(p.duration)).replace("{ping}", String.valueOf(r.ping)));
+                    .replace("{sebep}", p.reason).replace("{sure}", Punishments.format(p.duration)).replace("{ping}", String.valueOf(r.ping))
+                    .replace("{sure-kisa}", Punishments.brief(p.duration)).replaceAll(" {2,}", " ").trim());
+        }
+    }
+
+    /** Affedilen ya da elle yasaklanan oyuncu ban dalgasindan cikar. */
+    boolean forget(String player) {
+        synchronized (wave) {
+            return wave.values().removeIf(q -> q.record.player.equalsIgnoreCase(player));
         }
     }
 

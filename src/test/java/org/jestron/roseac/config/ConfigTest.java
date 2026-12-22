@@ -197,10 +197,10 @@ public class ConfigTest {
     public void everyUsedMessageExists() throws Exception {
         YamlConfiguration m = resource("messages.yml");
         Set<String> used = new HashSet<>();
-        java.util.regex.Pattern p = java.util.regex.Pattern.compile("\"((?:bildirim|kick|ban|komut|dondurma|menu|duzey|yardim)\\.[a-z-]*[a-z])\"");
+        java.util.regex.Pattern p = java.util.regex.Pattern.compile("\"((?:bildirim|kick|ban|komut|dondurma|menu|duzey|yardim|discord)\\.[a-z-]*[a-z])\"");
         try (java.util.stream.Stream<java.nio.file.Path> s = Files.walk(new File("src/main/java").toPath())) {
             for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) s.filter(x -> x.toString().endsWith(".java"))::iterator) {
-                if (f.endsWith("Settings.java") || f.endsWith("Checks.java") || f.endsWith("Guide.java") || f.endsWith("ConfigFile.java")) {
+                if (f.endsWith("Settings.java") || f.endsWith("Checks.java") || f.endsWith("Guide.java") || f.endsWith("ConfigFile.java") || f.endsWith("Punishments.java")) {
                     continue;
                 }
                 java.util.regex.Matcher x = p.matcher(new String(Files.readAllBytes(f), StandardCharsets.UTF_8));
@@ -235,6 +235,57 @@ public class ConfigTest {
         assertEquals("  mysql:", out.get(out.size() - 1));
         List<String> shipped = new java.io.BufferedReader(new InputStreamReader(jar("config.yml"), StandardCharsets.UTF_8)).lines().collect(java.util.stream.Collectors.toList());
         assertTrue(shipped.containsAll(YamlEditor.RETENTION) && shipped.containsAll(YamlEditor.PUNISHED));
+    }
+
+    /** Sahibinin degistirdigi 1.2.0 messages.yml: RoseAC yazilari gullenir, kendi metinleri aynen kalir. */
+    @Test
+    public void oldMessagesGetTheRose() throws Exception {
+        String old = "onek: \"&#ff5c8a&lRoseAC &8»&7 \"\nkick:\n  mesaj:\n    - \"&#ff5c8a&lRoseAC\"\n    - \"&7benim metnim RoseAC\"\n"
+                + "menu:\n  ana: \"RoseAC\"\n  oyuncular: \"RoseAC - Oyuncular\"\n";
+        String now = ConfigFile.rose(old);
+        YamlConfiguration y = new YamlConfiguration();
+        y.loadFromString(now);
+        YamlConfiguration jar = resource("messages.yml");
+        for (String k : new String[]{"gul", "logo", "baslik", "onek"}) {
+            assertEquals(k, jar.getString(k), y.getString(k));
+        }
+        assertEquals(Arrays.asList("{logo}", "&7benim metnim RoseAC"), y.getStringList("kick.mesaj"));
+        assertEquals(jar.getString("menu.oyuncular"), y.getString("menu.oyuncular"));
+        assertEquals("{baslik}", y.getString("menu.ana"));
+        assertEquals(now, ConfigFile.rose(now));
+        assertFalse(jar.saveToString().contains("&#ff5c8a&lRoseAC"));
+    }
+
+    /** 1.2.0 config.yml'ye bot bolumu aciklamalariyla girer, geri kalani degismez. */
+    @Test
+    public void botSectionIsAddedToOldConfig() throws Exception {
+        List<String> shipped = new java.io.BufferedReader(new InputStreamReader(jar("config.yml"), StandardCharsets.UTF_8)).lines().collect(java.util.stream.Collectors.toList());
+        List<String> bot = YamlEditor.section(shipped, "bot");
+        assertTrue(bot.get(0).startsWith("  # Discord botu") && bot.contains("  bot:") && bot.contains("    token: \"\""));
+        List<String> old = Arrays.asList("discord:", "  aktif: true", "  webhook: \"x\"", "", "istemci:", "  yasakli-markalar: []");
+        List<String> now = YamlEditor.addSection(old, "discord", bot);
+        YamlConfiguration y = new YamlConfiguration();
+        y.loadFromString(String.join("\n", now));
+        assertEquals("x", y.getString("discord.webhook"));
+        assertFalse(y.getBoolean("discord.bot.aktif"));
+        assertEquals("21:00", y.getString("discord.bot.gunluk-ozet"));
+        assertTrue(y.isSet("istemci.yasakli-markalar"));
+        List<String> rest = new ArrayList<>(now);
+        rest.removeAll(bot);
+        rest.removeIf(String::isEmpty);
+        assertEquals(old.stream().filter(l -> !l.isEmpty()).collect(java.util.stream.Collectors.toList()), rest);
+    }
+
+    @Test
+    public void clockSetting() {
+        java.util.logging.Logger log = java.util.logging.Logger.getAnonymousLogger();
+        log.setUseParentHandlers(false);
+        for (Object[] x : new Object[][]{{"21:00", 1260}, {"1260", 1260}, {"9:05", 545}, {"21", 1260}, {"0", 0}, {"00:00", 0}, {"", -1}, {"25:00", -1}, {"abc", -1}}) {
+            assertEquals(String.valueOf(x[0]), x[1], Settings.clock((String) x[0], log));
+        }
+        assertEquals("7d", Punishments.brief(7 * 86_400_000L));
+        assertEquals("1d12h", Punishments.brief(36 * 3_600_000L));
+        assertEquals("", Punishments.brief(0));
     }
 
     @Test

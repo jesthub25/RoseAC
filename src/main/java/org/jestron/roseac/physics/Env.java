@@ -17,6 +17,8 @@ final class Env {
     int boxes;
 
     boolean loaded;
+    /** Yakinda istemcinin tanimadigi, hareket kuralini degistiren bir blok var: kiyaslanamaz. */
+    boolean alien;
     boolean dynamic;
     boolean climbSure;
     boolean climbMaybe;
@@ -78,6 +80,8 @@ final class Env {
 
     void scan(WorldView w, MoveInput in, double x0, double y0, double z0, double x1, double y1, double z1) {
         boxes = 0;
+        alien = false;
+        boolean flat = in.protocol < 393;
         dynamic = climbSure = climbMaybe = climbEnd = stuckSure = stuckMaybe = web = slime = bed = honey = false;
         bubble = powder = waterNear = lavaNear = slowFloor = honeyFloor = false;
         stuckH = stuckV = 1;
@@ -119,6 +123,17 @@ final class Env {
                         continue;
                     }
                     Traits t = b.traits;
+                    if (in.protocol < t.since || flat) {
+                        if (in.protocol < t.since && t.is(Traits.PHYSICS) || flat && (b.fluid > 0 && !t.is(Traits.WATER | Traits.LAVA) || t.is(Traits.BUBBLE))) {
+                            alien = true;
+                        }
+                        if (b.solid() && !b.cube) {
+                            // Istemci bu blogu baska sekilde goruyor olabilir: hem kendi kutulari hem tam kup ihtimal dahilinde.
+                            unc = true;
+                            dynamic = true;
+                            addBox(bx, by, bz, bx + 1, by + 1, bz + 1, false);
+                        }
+                    }
                     boolean dyn = t.is(Traits.DYNAMIC);
                     if (dyn) {
                         dynamic = true;
@@ -164,9 +179,10 @@ final class Env {
                         }
                         if (t.is(Traits.STUCK) && by < y0 + in.tallHeight + 0.02 && by + 1 > y0 - 0.02) {
                             if (nearStart) {
+                                boolean weave = in.weaving && t.is(Traits.COBWEB);
+                                stuckH = stuckMaybe ? Math.max(stuckH, weave ? 0.5 : t.stuckH) : weave ? 0.5 : t.stuckH;
+                                stuckV = stuckMaybe ? Math.max(stuckV, weave ? 0.25 : t.stuckV) : weave ? 0.25 : t.stuckV;
                                 stuckMaybe = true;
-                                stuckH = t.stuckH;
-                                stuckV = t.stuckV;
                             }
                             double q = in.coarse ? 0.07 : 0.02;
                             if (bx + 1 > x0 - hw + q && bx < x0 + hw - q && bz + 1 > z0 - hw + q && bz < z0 + hw - q
@@ -184,6 +200,9 @@ final class Env {
                     }
                     if (by == under && inStart) {
                         addFriction(t.friction);
+                        if (flat && t.friction == 0.989) {
+                            addFriction(0.98);
+                        }
                         if (bx == fx && bz == fz) {
                             centerFriction = t.friction;
                         }

@@ -1,0 +1,81 @@
+package org.jestron.roseac.discord;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+
+import java.io.IOException;
+
+/** Tek etkilesimin cevabi. Discord 3 saniye bekler: is uzarsa once "dusunuyor" denir, sonuc sonra o iletiye yazilir. */
+final class Answer {
+
+    private final String callback;
+    private final String original;
+    /** Yalniz soran gorur. */
+    private final boolean hidden;
+    /** Dugmenin bagli oldugu ileti yenilensin (gecmis sayfalari). */
+    private final boolean update;
+    private boolean deferred;
+    private boolean done;
+
+    Answer(String api, String app, JsonObject i, boolean hidden, boolean update) {
+        String token = Json.text(i, "token");
+        this.callback = api + "/interactions/" + Json.text(i, "id") + "/" + token + "/callback";
+        this.original = api + "/webhooks/" + app + "/" + token + "/messages/@original";
+        this.hidden = hidden;
+        this.update = update;
+    }
+
+    private void callback(int type, JsonObject data) throws IOException {
+        JsonObject o = Json.object("type", type);
+        if (data != null) {
+            o.add("data", data);
+        }
+        Http.send("POST", callback, "", o.toString());
+    }
+
+    /** Sonuc hala hazir degilse sure kazanir. */
+    synchronized void defer() {
+        if (done || deferred) {
+            return;
+        }
+        deferred = true;
+        try {
+            callback(update ? 6 : 5, update || !hidden ? null : Json.object("flags", 64));
+        } catch (IOException ignored) {
+            // Sonuc gonderilirken yeniden denenir
+        }
+    }
+
+    synchronized void message(JsonObject m) throws IOException {
+        if (done) {
+            return;
+        }
+        done = true;
+        if (deferred) {
+            Http.send("PATCH", original, "", m.toString());
+            return;
+        }
+        if (hidden && !update) {
+            m.addProperty("flags", 64);
+        }
+        callback(update ? 7 : 4, m);
+    }
+
+    void text(String title, String text, int color) throws IOException {
+        message(Look.message(Look.embed(title, text, color)));
+    }
+
+    synchronized void modal(JsonObject modal) throws IOException {
+        if (!done && !deferred) {
+            done = true;
+            callback(9, modal);
+        }
+    }
+
+    synchronized void choices(JsonArray choices) throws IOException {
+        if (!done) {
+            done = true;
+            callback(8, Json.object("choices", choices));
+        }
+    }
+}

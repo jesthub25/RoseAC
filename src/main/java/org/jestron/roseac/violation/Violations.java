@@ -74,13 +74,37 @@ public final class Violations {
         public final int x;
         public final int y;
         public final int z;
-        /** Isaret anindaki kesin konum. */
+        /** Isaret anindaki kesin konum; elle verilen cezada null. */
         public final Location place;
         public final double health;
         public final GameMode mode;
         public final String brand;
         /** Oyuncunun bu oturumdaki butun isaretleri. */
         public final int flags;
+
+        /** Yetkilinin elle verdigi ceza: olcum yok. */
+        Record(String player, String uuid, String by, String duration) {
+            this.player = player;
+            this.uuid = uuid;
+            this.check = by;
+            this.description = "";
+            this.vl = 0;
+            this.limit = 0;
+            this.punishment = "";
+            this.detail = duration;
+            this.ping = 0;
+            this.tps = 0;
+            this.protocol = 0;
+            this.world = "?";
+            this.x = 0;
+            this.y = 0;
+            this.z = 0;
+            this.place = null;
+            this.health = 0;
+            this.mode = GameMode.SURVIVAL;
+            this.brand = "?";
+            this.flags = 0;
+        }
 
         Record(PlayerData d, CheckType t, double vl, CheckConfig c, String detail, double tps) {
             this.player = d.name;

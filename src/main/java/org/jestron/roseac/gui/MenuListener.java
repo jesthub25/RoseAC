@@ -27,6 +27,10 @@ public final class MenuListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onClick(InventoryClickEvent e) {
+        if (!Menu.viewers().contains(e.getWhoClicked().getUniqueId())) {
+            // Sandiklarda getHolder() blogun kopyasini cikarir; bosuna yapilmaz
+            return;
+        }
         InventoryHolder h = e.getInventory().getHolder();
         if (!(h instanceof Menu)) {
             return;
@@ -40,12 +44,20 @@ public final class MenuListener implements Listener {
         if (((Menu) h).allowed(p)) {
             // Tiklama olayi bitmeden menu degistirmek esyalari bozabilir.
             ClickType type = e.getClick();
-            Sched.later(plugin, () -> Sched.player(plugin, p, () -> ((Menu) h).click(slot, type)), 1);
+            Sched.later(plugin, () -> Sched.player(plugin, p, () -> {
+                // Arada menu kapandiysa ya da degistiyse tiklama gecersizdir
+                if (p.isOnline() && e.getInventory().getViewers().contains(p)) {
+                    ((Menu) h).click(slot, type);
+                }
+            }), 1);
         }
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onClose(InventoryCloseEvent e) {
+        if (!Menu.viewers().contains(e.getPlayer().getUniqueId())) {
+            return;
+        }
         InventoryHolder h = e.getInventory().getHolder();
         if (h instanceof Menu && e.getPlayer() instanceof Player) {
             ((Menu) h).closed((Player) e.getPlayer());
@@ -69,7 +81,7 @@ public final class MenuListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onDrag(InventoryDragEvent e) {
-        if (e.getInventory().getHolder() instanceof Menu) {
+        if (Menu.viewers().contains(e.getWhoClicked().getUniqueId()) && e.getInventory().getHolder() instanceof Menu) {
             e.setCancelled(true);
         }
     }

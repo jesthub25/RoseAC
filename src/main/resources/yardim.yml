@@ -344,37 +344,72 @@ konular:
           - "&7kendi ban komutunu yaz."
 
   - kimlik: discord
-    ad: "&#7289da&lDiscord logları"
+    ad: "&#7289da&lDiscord ve bot"
     simge: WRITABLE_BOOK
     renk: BLUE
     ozet:
-      - "&7Uyarılar ve cezalar Discord'a düşsün."
+      - "&7Uyarılar Discord'a düşsün,"
+      - "&7oradan tek tıkla yönet."
     adimlar:
-      - ad: "&f1. Webhook oluştur"
+      - ad: "&fKolay yol: Webhook"
         simge: NAME_TAG
         metin:
-          - "&7Discord kanal ayarları > Entegrasyonlar"
-          - "&7> Webhook > URL'yi kopyala."
-      - ad: "&f2. Ayara yapıştır"
+          - "&7Kanal ayarları > Entegrasyonlar > Webhook"
+          - "&7> URL'yi kopyala. config.yml içinde"
+          - "&fdiscord.webhook &7satırına yapıştır,"
+          - "&fdiscord.aktif: true &7yap. Yalnızca kayıt düşer."
+      - ad: "&fBot 1. Botu oluştur"
+        simge: NETHER_STAR
+        metin:
+          - "&7discord.com/developers/applications"
+          - "&7> New Application > Bot > Reset Token"
+          - "&7> çıkan token'ı kopyala."
+          - "&cToken şifre gibidir, kimseye verme."
+      - ad: "&fBot 2. Token'ı yaz"
         simge: WRITABLE_BOOK
         metin:
-          - "&7config.yml içinde &fdiscord.webhook &7satırına yaz,"
-          - "&fdiscord.aktif: true &7yap."
-      - ad: "&f3. Yenile"
-        simge: SUNFLOWER
-        metin:
-          - "&7Ayarlar sunucu kapanmadan yüklenir."
+          - "&7config.yml içinde &fdiscord.bot.token &7satırına"
+          - "&7yapıştır, &fdiscord.bot.aktif: true &7yap, yenile."
         komut: "/roseac yenile"
-      - ad: "&f4. Dene"
-        simge: FIREWORK_ROCKET
+      - ad: "&fBot 3. Sunucuna davet et"
+        simge: LEAD
         metin:
-          - "&7Kanala deneme mesajı gider."
-        komut: "/roseac webhook"
-      - ad: "&fAyrı kanallar"
+          - "&7Bu komut davet bağlantısını verir."
+          - "&7Tıkla, Discord sunucunu seç, onayla."
+        komut: "/roseac discord"
+      - ad: "&fBot 4. Kanalı ve rolleri yaz"
         simge: HOPPER
         metin:
-          - "&fuyari-webhook &7ve &fceza-webhook &7ile"
-          - "&7uyarılar ve banlar ayrı kanala gider."
+          - "&7Discord ayarları > Gelişmiş > Geliştirici Modu"
+          - "&7açık olsun. Kanala sağ tıkla > ID'yi kopyala >"
+          - "&fdiscord.bot.kanal &7satırına yaz. Yetkili rolün"
+          - "&7ID'sini &fyetkili-roller &7listesine ekle, yenile."
+        komut: "/roseac yenile"
+      - ad: "&fBot 5. Dene"
+        simge: FIREWORK_ROCKET
+        metin:
+          - "&7Kanala deneme mesajı gider. Düşmezse"
+          - "&f/roseac discord &7sorunu yazar."
+        komut: "/roseac discord dene"
+      - ad: "&fDüğmeler"
+        simge: STONE_BUTTON
+        metin:
+          - "&7Uyarının altında: Profil, Geçmiş, Dondur,"
+          - "&7At, Yasakla. Aynı oyuncunun uyarıları"
+          - "&7tek mesajda toplanır, kanal dolmaz."
+      - ad: "&fDiscord'dan komut"
+        simge: COMMAND_BLOCK
+        metin:
+          - "&7Discord'da &f/roseac yardim &7yaz:"
+          - "&7durum, oyuncular, profil, gecmis, dondur,"
+          - "&7at, ban, af, muaf, duzey, ozet."
+      - ad: "&fHesabını eşle"
+        simge: TRIPWIRE_HOOK
+        metin:
+          - "&7Komut sana kod verir. Discord'da &f/bagla &7ile"
+          - "&7gir; oyundaki yetkin orada da geçerli olur."
+          - "&7Kaldırmak: &f/roseac bagla kaldir"
+        komut: "/roseac bagla"
 
   - kimlik: komutlar
     ad: "&#f1faee&lBütün komutlar"
@@ -391,15 +426,21 @@ konular:
       - { ad: "&f/roseac profil <oyuncu>", simge: PLAYER_HEAD, metin: ["&7Puan, ping, sürüm, CPS"], komut: "/roseac profil " }
       - { ad: "&f/roseac gecmis <oyuncu>", simge: BOOK, metin: ["&7Kayıtlı ihlaller"], komut: "/roseac gecmis " }
       - { ad: "&f/roseac git <oyuncu>", simge: ENDER_PEARL, metin: ["&7Yanına ışınlan"], komut: "/roseac git " }
+      - { ad: "&f/roseac izle <oyuncu>", simge: ENDER_EYE, metin: ["&7İzleyici modunda takip et,", "&7tekrar /roseac izle: eski yerine dön"], komut: "/roseac izle " }
       - { ad: "&f/roseac dondur <oyuncu>", simge: PACKED_ICE, metin: ["&7Dondur / çöz"], komut: "/roseac dondur " }
+      - { ad: "&f/roseac at <oyuncu> [sebep]", simge: LEATHER_BOOTS, metin: ["&7Sunucudan at"], komut: "/roseac at " }
+      - { ad: "&f/roseac ban <oyuncu> [süre] [sebep]", simge: IRON_AXE, metin: ["&7Yasakla: 7d, 12h; süre yoksa süresiz"], komut: "/roseac ban " }
+      - { ad: "&f/roseac af <oyuncu>", simge: WHITE_DYE, metin: ["&7Yasağını kaldır"], komut: "/roseac af " }
       - { ad: "&f/roseac muaf <oyuncu> <süre>", simge: MILK_BUCKET, metin: ["&7Geçici muafiyet: 10m, 1h, kapat"], komut: "/roseac muaf " }
       - { ad: "&f/roseac sifirla <oyuncu>", simge: SPONGE, metin: ["&7Puanlarını sil"], komut: "/roseac sifirla " }
       - { ad: "&f/roseac kontrol", simge: COMPARATOR, metin: ["&7Tek korumanın ayarı"], ac: ayarlama }
       - { ad: "&f/roseac durum", simge: CLOCK, metin: ["&7TPS ve eklentinin yükü"], komut: "/roseac durum" }
       - { ad: "&f/roseac kayit", simge: HOPPER, metin: ["&7Kayıtların süresi ve kapladığı yer"], komut: "/roseac kayit" }
-      - { ad: "&f/roseac webhook", simge: FIREWORK_ROCKET, metin: ["&7Discord denemesi"], komut: "/roseac webhook" }
+      - { ad: "&f/roseac discord", simge: FIREWORK_ROCKET, metin: ["&7Bot ve webhook durumu, davet bağlantısı"], ac: discord }
+      - { ad: "&f/roseac bagla", simge: TRIPWIRE_HOOK, metin: ["&7Discord hesabını eşle"], komut: "/roseac bagla" }
       - { ad: "&f/roseac yenile", simge: SUNFLOWER, metin: ["&7Dosyaları yeniden yükle"], komut: "/roseac yenile" }
       - { ad: "&f/roseac bandalgasi", simge: TNT, metin: ["&7Bekleyen toplu banları uygula"], komut: "/roseac bandalgasi" }
+      - { ad: "&f/roseac hakkinda", simge: POPPY, metin: ["&7Sürüm bilgisi"], komut: "/roseac hakkinda" }
 
   - kimlik: izinler
     ad: "&#ade8f4&lİzinler"

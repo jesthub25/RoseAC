@@ -52,6 +52,55 @@ public final class YamlEditor {
         return out;
     }
 
+    /**
+     * Ust bolume eksik bir alt bolum ekler (guncellemeyle gelen ayarlar kullanicinin dosyasinda da gorunsun).
+     *
+     * @param block alt bolumun aciklamalariyla satirlari
+     */
+    static List<String> addSection(List<String> source, String parent, List<String> block) {
+        List<String> out = new ArrayList<>(source);
+        int at = -1;
+        for (int i = 0; i < out.size(); i++) {
+            String line = out.get(i);
+            if (line.startsWith(parent + ":")) {
+                at = i + 1;
+            } else if (at > 0 && !line.isEmpty() && !line.startsWith(" ") && !line.startsWith("\t")) {
+                break;
+            } else if (at > 0 && !line.trim().isEmpty()) {
+                at = i + 1;
+            }
+        }
+        if (at < 0) {
+            return out;
+        }
+        List<String> add = new ArrayList<>(block);
+        add.add(0, "");
+        out.addAll(at, add);
+        return out;
+    }
+
+    /** Jar icindeki dosyadan bir alt bolumu, hemen ustundeki aciklamalarla birlikte alir. */
+    static List<String> section(List<String> source, String child) {
+        int start = -1;
+        for (int i = 0; i < source.size(); i++) {
+            if (source.get(i).equals("  " + child + ":")) {
+                start = i;
+                break;
+            }
+        }
+        if (start < 0) {
+            return new ArrayList<>();
+        }
+        int from = start, to = start + 1;
+        while (from > 0 && source.get(from - 1).startsWith("  #")) {
+            from--;
+        }
+        while (to < source.size() && source.get(to).startsWith("    ")) {
+            to++;
+        }
+        return new ArrayList<>(source.subList(from, to));
+    }
+
     public static List<String> set(List<String> source, String section, String key, String value) {
         List<String> lines = new ArrayList<>(source);
         int head = -1;

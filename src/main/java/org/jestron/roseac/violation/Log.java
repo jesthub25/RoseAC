@@ -47,6 +47,17 @@ public final class Log {
         public int pages;
     }
 
+    /** Gunluk ozet. */
+    public static final class Summary {
+        public int violations;
+        public int players;
+        public int punishments;
+        /** Ad -> isaret sayisi, coktan aza. */
+        public final Map<String, Integer> topPlayers = new LinkedHashMap<>();
+        public final Map<String, Integer> topChecks = new LinkedHashMap<>();
+        public final Map<String, Integer> kinds = new LinkedHashMap<>();
+    }
+
     /** /roseac kayit icin ozet. */
     public static final class Stats {
         public int violations;
@@ -167,6 +178,22 @@ public final class Log {
                 out = store.stats();
             } catch (SQLException | ClassNotFoundException | IOException e) {
                 error(e);
+            }
+            result.accept(out);
+        });
+    }
+
+    /** Son sureye ait ozet; veritabani kapaliysa ya da okunamazsa null. Sonuc arka plan is parcaciginda gelir. */
+    public void summary(long span, Consumer<Summary> result) {
+        submit(() -> {
+            flush();
+            Summary out = null;
+            if (usable) {
+                try {
+                    out = store.summary(System.currentTimeMillis() - span);
+                } catch (SQLException | ClassNotFoundException | IOException e) {
+                    error(e);
+                }
             }
             result.accept(out);
         });

@@ -62,7 +62,7 @@ public final class LevelMenu extends Menu {
         fill(pane("BLACK"), 0, 9);
         fill(pane("BLACK"), 36, 45);
         fill(pane(color(active.level)), 9, 18);
-        set(4, item(Material.SHIELD, text("duzey.baslik"), lines("duzey.aciklama")), null);
+        set(4, item(Material.SHIELD, text("duzey.simge-ad"), lines("duzey.aciklama")), null);
         int[] slots = centred(3, 2);
         for (int i = 0; i < slots.length; i++) {
             place(viewer, slots[i], plugin.levels().get(Checks.BUILTIN.get(i)));

@@ -31,6 +31,7 @@ final class PlayersMenu extends Menu {
             set(slot, head(d.player, ChatColor.WHITE + d.name, lines("menu.oyuncu", "vl", Alerts.number(d.totalVl()), "ping", d.ping(),
                     "gercek", Math.round(Math.max(0, d.transactionPing)), "surum", ClientName.of(d.protocol))), k -> ProfileMenu.show(plugin, viewer, d));
         }
+        bottom();
         if (page > 0) {
             set(45, item(Material.ARROW, text("menu.onceki"), null), k -> new PlayersMenu(plugin, page - 1).open(viewer));
         }

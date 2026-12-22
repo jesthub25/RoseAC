@@ -37,6 +37,10 @@ public final class Punishments {
     public final String escalateTo;
     public final boolean wave;
     public final int waveMinutes;
+    /** Yetkili islemlerinin konsol komutlari; bossa sunucunun kendi atma/ban sistemi. */
+    public final List<String> kickCommands;
+    public final List<String> banCommands;
+    public final List<String> unbanCommands;
 
     private Punishments(YamlConfiguration y, Logger log) {
         ConfigurationSection s = y.getConfigurationSection("cezalar");
@@ -64,6 +68,9 @@ public final class Punishments {
         escalateTo = y.getString("kademeli.sonraki", "gecici-ban").toLowerCase(Locale.ROOT);
         wave = y.getBoolean("ban-dalgasi.aktif");
         waveMinutes = Math.max(1, y.getInt("ban-dalgasi.dakika", 60));
+        kickCommands = y.getStringList("yetkili.at-komutlari");
+        banCommands = y.getStringList("yetkili.ban-komutlari");
+        unbanCommands = y.getStringList("yetkili.af-komutlari");
         if (escalate && !all.containsKey(escalateTo)) {
             log.warning("cezalar.yml: kademeli.sonraki tanımsız: " + escalateTo);
         }
@@ -109,6 +116,20 @@ public final class Punishments {
             digits = false;
         }
         return total;
+    }
+
+    /** Ban eklentilerinin anladigi yazim: 7d, 1d12h, 45m; suresizse bos. */
+    public static String brief(long ms) {
+        long s = ms / 1000;
+        StringBuilder b = new StringBuilder();
+        long[] size = {86_400, 3600, 60, 1};
+        for (int i = 0; i < size.length; i++) {
+            if (s >= size[i]) {
+                b.append(s / size[i]).append("dhms".charAt(i));
+                s %= size[i];
+            }
+        }
+        return b.toString();
     }
 
     public static String format(long ms) {

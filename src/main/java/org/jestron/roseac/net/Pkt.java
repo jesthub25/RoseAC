@@ -45,6 +45,8 @@ public final class Pkt {
     /** Yalnizca ACK icin: gecikme (ms) ve onaylanan islemin gonderildigi an. */
     public double latency;
     public long clock;
+    /** Yalnizca ACK icin: istemci cevap vermiyor, onay sureden kestirildi. */
+    public boolean guessed;
 
     public Pkt(Type type) {
         this.type = type;

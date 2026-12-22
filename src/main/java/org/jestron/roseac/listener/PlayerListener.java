@@ -11,18 +11,23 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityResurrectEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerFishEvent;
+import org.bukkit.event.player.PlayerInteractAtEntityEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRegisterChannelEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerRiptideEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.vehicle.VehicleExitEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.FireworkMeta;
@@ -62,10 +67,12 @@ public final class PlayerListener implements Listener {
         Player p = e.getPlayer();
         plugin.add(p);
         plugin.alerts().join(p);
+        plugin.watch().join(p);
         PlayerData joined = plugin.data(p);
         if (joined != null && joined.frozen) {
             plugin.messages().send(p, "dondurma.mesaj");
             plugin.alerts().staff(plugin.messages().text("dondurma.girdi", "oyuncu", p.getName()));
+            plugin.discord().note(p.getName(), plugin.messages().plain("dondurma.girdi", "oyuncu", p.getName()));
         }
         Sched.later(plugin, () -> {
             if (p.isOnline()) {
@@ -83,6 +90,12 @@ public final class PlayerListener implements Listener {
         if (b != null) {
             d.brand = b;
         }
+        for (String c : p.getListeningPluginChannels()) {
+            // 1.20.2+ istemci kanallarini oyuncu olusmadan once bildirir; olay kacmis olabilir.
+            if (channel(d, c)) {
+                break;
+            }
+        }
         if (d.brand != null) {
             for (String s : plugin.settings().bannedBrands) {
                 if (d.brand.toLowerCase(Locale.ROOT).contains(s)) {
@@ -99,13 +112,21 @@ public final class PlayerListener implements Listener {
         if (d == null) {
             return;
         }
-        String c = e.getChannel().toLowerCase(Locale.ROOT);
+        channel(d, e.getChannel());
+    }
+
+    private boolean channel(PlayerData d, String name) {
+        String c = name.toLowerCase(Locale.ROOT);
         for (String s : plugin.settings().bannedChannels) {
             if (c.contains(s)) {
-                Sched.player(plugin, e.getPlayer(), () -> d.flag(CheckType.CLIENT_A, 1, "kanal=" + c));
-                return;
+                if (!d.channelSeen) {
+                    d.channelSeen = true;
+                    Sched.player(plugin, d.player, () -> d.flag(CheckType.CLIENT_A, 1, "kanal=" + c));
+                }
+                return true;
             }
         }
+        return false;
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -113,9 +134,11 @@ public final class PlayerListener implements Listener {
         PlayerData d = plugin.data(e.getPlayer());
         if (d != null && d.frozen) {
             plugin.alerts().staff(plugin.messages().text("dondurma.cikti", "oyuncu", d.name));
+            plugin.discord().note(d.name, plugin.messages().plain("dondurma.cikti", "oyuncu", d.name));
         }
         plugin.remove(e.getPlayer());
         plugin.alerts().quit(e.getPlayer());
+        plugin.watch().quit(e.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -262,6 +285,47 @@ public final class PlayerListener implements Listener {
     public void onDrop(PlayerDropItemEvent e) {
         PlayerData d = plugin.data(e.getPlayer());
         if (d != null && d.frozen) {
+            e.setCancelled(true);
+        }
+    }
+
+    private boolean frozen(Entity p) {
+        PlayerData d = p instanceof Player ? plugin.data((Player) p) : null;
+        return d != null && d.frozen;
+    }
+
+    /** Ata, tekneye binme, koylu ve esya cercevesi. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onInteractEntity(PlayerInteractEntityEvent e) {
+        if (frozen(e.getPlayer())) {
+            e.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onInteractAt(PlayerInteractAtEntityEvent e) {
+        if (frozen(e.getPlayer())) {
+            e.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onInventory(InventoryClickEvent e) {
+        if (frozen(e.getWhoClicked())) {
+            e.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onEat(PlayerItemConsumeEvent e) {
+        if (frozen(e.getPlayer())) {
+            e.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onSwap(PlayerSwapHandItemsEvent e) {
+        if (frozen(e.getPlayer())) {
             e.setCancelled(true);
         }
     }

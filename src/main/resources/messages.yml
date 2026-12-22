@@ -1,5 +1,10 @@
-# RoseAC mesajları. Renkler: &a, &l ve &#RRGGBB. {onek} her mesajda kullanılabilir.
-onek: "&#ff5c8a&lRoseAC &8»&7 "
+# RoseAC mesajları. Renkler: &a, &l ve &#RRGGBB
+# Her metinde kullanılabilir: {gul} gül simgesi, {logo} güllü RoseAC yazısı, {baslik} menü başlıklarındaki koyu hâli,
+# {onek} sohbet mesajlarının başı
+gul: "&#ff2e63❀"
+logo: "{gul} &#ff2e63&lR&#ff4773&lo&#ff6083&ls&#ff7993&le&#ff92a3&lA&#ffabb3&lC"
+baslik: "&#d81b52❀ &#8f1239&lRoseAC"
+onek: "{logo} &8»&7 "
 
 bildirim:
   mesaj: "{onek}&f{oyuncu} &7şüpheli: &#ff8fab{kontrol} &8[&c{vl}&8/&7{sinir}&8]&7{tekrar} &8| &7{ping}ms"
@@ -33,18 +38,23 @@ oyun-modu:
 
 kick:
   mesaj:
-    - "&#ff5c8a&lRoseAC"
+    - "{logo}"
     - ""
     - "&7{sebep}"
     - "&8Kontrol: {kontrol}"
+  mesaj-yetkili:
+    - "{logo}"
+    - ""
+    - "&7Bir yetkili seni sunucudan attı."
+    - "&7Sebep: &f{sebep}"
   baglanti:
-    - "&#ff5c8a&lRoseAC"
+    - "{logo}"
     - ""
     - "&7Bağlantın doğrulanamadı, tekrar gir."
 
 ban:
   mesaj:
-    - "&#ff5c8a&lRoseAC"
+    - "{logo}"
     - ""
     - "&7Sunucudan yasaklandın: &f{sebep}"
     - "&7Süre: &f{sure}"
@@ -60,6 +70,28 @@ komut:
   kullanim: "{onek}&cKullanım: {kullanim}"
   hata: "{onek}&cDosya okunamadı, eski ayarlar korunuyor. Konsola bak."
   yenilendi: "{onek}&aAyarlar yenilendi. &7({adet} kontrol aktif)"
+  # /roseac hakkinda: piksel gülün yanındaki satırlar (en fazla 9)
+  hakkinda:
+    - ""
+    - "{logo} &7{surum}"
+    - "&7Yapımcı: &fJestron"
+    - ""
+    - "&7Koruma: &f{kontrol} &8| &7Düzey: {duzey}"
+    - "&7Sunucu: &f{sunucu} &8| &7TPS: &f{tps}"
+    - "&7Discord: {discord}"
+    - ""
+    - "&f/roseac help &8- &7her şeyi öğren"
+  izleniyor: "{onek}&f{oyuncu} &7izleniyor. Dönmek için: &f/roseac izle"
+  izleme-bitti: "{onek}&aEski yerine döndün."
+  izleme-yok: "{onek}&cKimseyi izlemiyorsun. &7Kullanım: /roseac izle <oyuncu>"
+  kendin: "{onek}&cBunu kendine yapamazsın."
+  atildi: "{onek}&f{oyuncu} &7sunucudan atıldı. &8({sebep})"
+  yasaklandi: "{onek}&f{oyuncu} &7yasaklandı: &f{sure} &8({sebep})"
+  affedildi: "{onek}&f{oyuncu} &aadlı oyuncunun yasağı kaldırıldı."
+  yasakli-degil: "{onek}&c{oyuncu} yasaklı değil. &7Ban eklentin varsa cezalar.yml > yetkili bölümünü doldur."
+  varsayilan-sebep: "Hile kullanımı"
+  taninmiyor: "{onek}&c{oyuncu} adında bir oyuncu bulunamadı."
+  korumali: "{onek}&c{oyuncu} sunucu yetkilisi. Ona yalnızca Discord yöneticileri işlem yapabilir."
   sifirlandi: "{onek}&a{oyuncu} için bütün ihlaller sıfırlandı."
   muaf: "{onek}&a{oyuncu} {sure} boyunca kontrol edilmeyecek."
   muaf-bitti: "{onek}&a{oyuncu} yeniden kontrol ediliyor."
@@ -67,8 +99,7 @@ komut:
   cozuldu: "{onek}&a{oyuncu} çözüldü."
   degisti: "{onek}&f{kontrol} &7{ayar}: &a{deger}"
   gecersiz: "{onek}&cGeçersiz değer: {deger}"
-  webhook: "{onek}&aDeneme mesajı gönderildi. &7Birkaç saniye içinde kanala düşmezse konsola bak."
-  webhook-kapali: "{onek}&cDiscord kapalı. &7config.yml içinde discord.aktif: true yapıp webhook adresini yaz, sonra /roseac yenile."
+  webhook-kapali: "{onek}&cDiscord kapalı. &7config.yml içinde webhook ya da bot bölümünü doldur, sonra /roseac yenile."
   gecmis-baslik: "{onek}&f{oyuncu} &7ihlal geçmişi &8({sayfa}/{toplam})"
   gecmis-satir: "&8{zaman} &#ff8fab{kontrol} &cVL {vl} &7{detay}{silinme}"
   gecmis-silinme: " &8(silinecek: {tarih})"
@@ -80,7 +111,7 @@ komut:
   gecmis-bos: "{onek}&7Kayıt yok."
   kayit-kapali: "{onek}&cVeritabanı kapalı, geçmiş gösterilemiyor."
   yardim:
-    - "&#ff5c8a&lRoseAC &7{surum} &8- &7Jestron"
+    - "{logo} &7{surum} &8- &7Jestron"
     - "&f/roseac help &8- &7Öğretici menü"
     - "&f/roseac menu &8- &7Yönetim menüsü"
     - "&f/roseac duzey <basit|orta|zor> &8- &7Koruma düzeyini değiştir"
@@ -89,14 +120,40 @@ komut:
     - "&f/roseac profil <oyuncu> &8- &7Oyuncunun durumu"
     - "&f/roseac gecmis <oyuncu> [sayfa] &8- &7Kayıtlı ihlaller"
     - "&f/roseac git <oyuncu> &8- &7Oyuncuya ışınlan"
+    - "&f/roseac izle <oyuncu> &8- &7İzleyici modunda takip et, tekrar yazınca dön"
     - "&f/roseac dondur <oyuncu> &8- &7Kontrol için dondur/çöz"
+    - "&f/roseac at <oyuncu> [sebep] &8- &7Sunucudan at"
+    - "&f/roseac ban <oyuncu> [süre] [sebep] &8- &7Yasakla (7d, 12h; 0 = süresiz)"
+    - "&f/roseac af <oyuncu> &8- &7Yasağı kaldır"
     - "&f/roseac muaf <oyuncu> <süre|kapat> &8- &7Geçici muafiyet (10m, 1h)"
     - "&f/roseac sifirla <oyuncu> &8- &7İhlalleri sıfırla"
     - "&f/roseac kontrol <ad> <ayar> <değer> &8- &7Kontrol ayarı"
     - "&f/roseac durum &8- &7TPS ve eklenti yükü"
     - "&f/roseac kayit &8- &7Kayıtların süresi ve kapladığı yer"
-    - "&f/roseac webhook &8- &7Discord'a deneme mesajı gönder"
+    - "&f/roseac discord &8- &7Bot ve webhook durumu, deneme, davet bağlantısı"
+    - "&f/roseac bagla &8- &7Discord hesabını eşle"
+    - "&f/roseac hakkinda &8- &7Sürüm bilgisi"
     - "&f/roseac yenile &8- &7Dosyaları yeniden yükle"
+
+discord:
+  baslik: "{onek}&7Discord durumu"
+  satir: "&8 - &7{ad}: {durum}"
+  kapali: "&8kapalı"
+  webhook-acik: "&aaçık"
+  baglaniyor: "&ebağlanıyor..."
+  bagli: "&abağlı &8(&f{bot}&8, sunucu: &f{sunucu}&8)"
+  sunucu-yok: "&ebot hiçbir Discord sunucusunda değil, aşağıdaki davet bağlantısını aç"
+  hata: "&c{hata}"
+  kanal-iyi: "&a#{kanal}"
+  davet: "{onek}&7Botu sunucuna eklemek için: &#8ea1ff&n{adres}"
+  denendi: "{onek}&aDeneme mesajı gönderildi. &7Birkaç saniye içinde düşmezse: &f/roseac discord"
+  kod: "{onek}&7Discord'da şunu yaz: &f/bagla {kod} &8(5 dakika geçerli)"
+  kod-bot-yok: "{onek}&cBot bağlı değil. &7Önce config.yml içinde discord.bot bölümünü doldur."
+  eslesti: "{onek}&aDiscord hesabın eşlendi: &f{hesap}"
+  ayrildi: "{onek}&aDiscord eşlemen kaldırıldı."
+  eslesme-yok: "{onek}&7Hesabın zaten eşli değil."
+  # Discord'dan yapılan işlem oyundaki yetkililere böyle duyurulur
+  islem: "{onek}&#8ea1ff[Discord] &f{yetkili}&7: {islem}"
 
 dondurma:
   cikti: "{onek}&c{oyuncu} dondurulmuşken çıktı. &7Geri girerse donuk kalır."
@@ -104,7 +161,8 @@ dondurma:
   mesaj: "&c&lDONDURULDUN &7- Yetkilinin talimatlarını bekle, çıkma."
 
 duzey:
-  baslik: "RoseAC - Koruma düzeyi"
+  baslik: "{baslik} &8• &0Koruma düzeyi"
+  simge-ad: "{logo} &8• &fKoruma düzeyi"
   ad-basit: "&a&lBasit"
   ad-orta: "&e&lOrta"
   ad-zor: "&c&lZor"
@@ -137,7 +195,8 @@ duzey:
   satir-secili: "&a{duzey} &8- &7{aciklama} &a(kullanılıyor)"
 
 yardim:
-  baslik: "RoseAC - Yardım"
+  baslik: "{baslik} &8• &0Yardım"
+  simge-ad: "{logo} &8• &fYardım"
   aciklama:
     - "&7Öğrenmek istediğin konuya tıkla."
     - "&7Adımlar sırayla açılır, üstlerine gelip oku."
@@ -158,7 +217,7 @@ yardim:
   canli-cubuk: "{cubuk} &7{adim}/{toplam} &8| &7Durdur: &feğil"
   canli-durdu: "&7Anlatım durduruldu"
   canli-bitti: "&aAnlatım bitti"
-  canli-son: "&#ff5c8a&lRoseAC &8»&7 {konu} &7bitti. &e[Yardıma dön]"
+  canli-son: "{onek}{konu} &7bitti. &e[Yardıma dön]"
   ac:
     - ""
     - "&eTıkla: aç"
@@ -187,10 +246,24 @@ menu:
   yardim-ad: "&#7dff9b&lYardım"
   yardim:
     - "&7Her şeyi adım adım öğren"
-  ana: "RoseAC"
-  oyuncular: "RoseAC - Oyuncular"
-  profil: "RoseAC - {oyuncu}"
-  kategori: "RoseAC - {kategori} ({duzey})"
+  ana: "{baslik}"
+  logo-bilgi:
+    - "&7Sürüm: &f{surum} &8| &7Yapımcı: &fJestron"
+    - "&7Koruma: &f{kontrol}"
+  kapat: "&cKapat"
+  oyuncular-ad: "&#8ecae6&lOyuncular"
+  bildirim-ad: "&#ffd166&lBildirimler: {durum}"
+  bildirim:
+    - "&7Hile logları sohbetine düşsün mü?"
+    - ""
+    - "&eTıkla: aç/kapat"
+  discord-ad: "&#8ea1ff&lDiscord"
+  discord:
+    - ""
+    - "&eTıkla: ayrıntı ve davet bağlantısı"
+  oyuncular: "{baslik} &8• &0Oyuncular"
+  profil: "{baslik} &8• &0{oyuncu}"
+  kategori: "{baslik} &8• &0{kategori} ({duzey})"
   geri: "&cGeri"
   sonraki: "&aSonraki sayfa"
   onceki: "&aÖnceki sayfa"
@@ -241,6 +314,15 @@ menu:
   profil-ihlal-yok: "&aTemiz"
   gecmis-ad: "&#ff8fab&lGeçmiş"
   git-ad: "&aIşınlan"
+  izle-ad: "&#8ecae6İzle &8(izleyici modu)"
+  at-ad: "&#ff8fab&lSunucudan at"
+  ban-ad: "&#ff2e63&lYasakla"
+  onay: "{baslik} &8• &0Emin misin?"
+  onay-bilgi:
+    - "&7Oyuncu: &f{oyuncu}"
+    - "&7İşlem: &f{islem}"
+  onayla: "&a&lOnayla"
+  vazgec: "&c&lVazgeç"
   dondur-ad: "&bDondur / çöz"
   sifirla-ad: "&eİhlalleri sıfırla"
   muaf-ad: "&710 dakika muaf tut"

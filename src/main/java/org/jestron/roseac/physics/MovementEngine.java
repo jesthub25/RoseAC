@@ -58,7 +58,7 @@ public final class MovementEngine {
         out.dz = dz;
         out.wasGround = s.ground;
         env.scan(world, in, x0, y0, z0, nx, ny, nz);
-        if (!env.loaded) {
+        if (!env.loaded || env.alien) {
             out.skipped = true;
             s.x = nx;
             s.y = ny;
@@ -186,7 +186,9 @@ public final class MovementEngine {
         if (lava) {
             fluid(s, vx, vy, vz, Mode.LAVA);
         }
-        if (env.waterSure > 0.03 || env.lavaSure > 0.03) {
+        // 1.12 ve alti istemci sivinin icinde sayilmak icin 0.4 blok daha derine girmis olmali
+        double deep = in.protocol < 393 ? 0.45 : 0.03;
+        if (env.waterSure > deep || env.lavaSure > deep) {
             return;
         }
         if (s.ground || s.groundMaybe) {

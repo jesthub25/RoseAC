@@ -37,6 +37,7 @@ final class CategoryMenu extends Menu {
             set(slot++, item(c.enabled ? Material.LIME_DYE : Material.GRAY_DYE, (c.enabled ? ChatColor.GREEN : ChatColor.RED) + t.display(), lore),
                     k -> change(viewer, t, c, k));
         }
+        bottom();
         set(49, item(Material.ARROW, text("menu.geri"), null), k -> new MainMenu(plugin).open(viewer));
     }
 

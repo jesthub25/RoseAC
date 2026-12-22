@@ -57,8 +57,11 @@ kayit:
     kullanici: root
     sifre: ""
 
-# Discord'a kayıt gönderme. Kurulum: kanal ayarları > Entegrasyonlar > Webhook > URL'yi kopyala,
-# aşağıya yapıştır, aktif: true yap, /roseac yenile yaz ve /roseac webhook ile dene.
+# Discord bağlantısı. İki yol var:
+#  1) Webhook (kolay, yalnızca kayıt düşer): kanal ayarları > Entegrasyonlar > Webhook > URL'yi kopyala, aşağıya yapıştır, aktif: true yap
+#  2) Bot (düğmeler, komutlar, hesap eşleme): aşağıdaki bot bölümü
+# İkisi birden doluysa kayıtlar botun kanalına gider, bot yazamazsa webhook devreye girer; aynı kayıt iki kez düşmez.
+# Sonra /roseac yenile yaz. Durum: /roseac discord, deneme: /roseac discord dene
 discord:
   aktif: false
   # Her şey buraya gider
@@ -73,9 +76,45 @@ discord:
   cezalar: true
   # Ceza mesajında etiketlenecekler: "@here", "@everyone" veya "<@&ROL_ID>" (boş = etiket yok)
   ceza-etiket: ""
+  # Webhook'un adı (RoseAC yazarsan başına gül gelir)
   isim: "RoseAC"
-  # Webhook profil resmi adresi (boş = Discord'daki)
+  # Webhook profil resmi adresi (boş = Discord'daki; orada da yoksa gül logosu yüklenir)
   resim: ""
+
+  # Discord botu: uyarıların altında Profil / Dondur / At / Yasakla düğmeleri, /roseac komutları, günlük özet.
+  # Kurulum:
+  #  1. discord.com/developers/applications > New Application > Bot > Reset Token > kopyala, token satırına yapıştır
+  #  2. aktif: true yap, /roseac yenile yaz. Konsolda ve /roseac discord içinde davet bağlantısı çıkar, botu sunucuna ekle
+  #  3. Discord ayarları > Gelişmiş > Geliştirici Modu açık olsun. Kanala ve role sağ tıkla > ID'yi kopyala, aşağıya yaz
+  # DİKKAT: Token şifre gibidir, kimseyle paylaşma. Sızarsa Reset Token ile yenile.
+  bot:
+    aktif: false
+    token: ""
+    # Botun çalışacağı Discord sunucusu (boş = botun bulunduğu tek sunucu)
+    sunucu-id: ""
+    # Uyarıların gideceği kanal
+    kanal: ""
+    # Atılma ve banlar (boş = yukarıdaki kanal)
+    ceza-kanal: ""
+    # Bu rollerdekiler her şeyi yapabilir: dondur, at, yasakla, affet, düzey değiştir.
+    # Boşsa yalnızca Discord yöneticileri ve hesabını eşlemiş oyun yetkilileri (roseac.admin) yapabilir
+    yetkili-roller: []
+    # Bu rollerdekiler yalnızca bakabilir: durum, profil, geçmiş
+    izleyici-roller: []
+    # Uyarıların altında düğmeler olsun
+    dugmeler: true
+    # Botun altında yazan durum. {oyuncu} {tps} {uyari} kullanılabilir (boş = yazı yok)
+    durum-yazisi: "{oyuncu} oyuncu | TPS {tps}"
+    # Sunucu açılınca ve kapanınca haber ver
+    acilis-kapanis: true
+    # Her gün bu saatte son 24 saatin özeti (sunucunun saatiyle, boş = kapalı)
+    gunluk-ozet: "21:00"
+    # Uyarıdaki oyuncu kafası (boş = resim yok)
+    kafa-resmi: "https://mc-heads.net/avatar/{oyuncu}/96"
+    # /roseac bagla ile hesabını eşleyen yetkiliye verilecek rolün ID'si (boş = yok)
+    eslesen-rol: ""
+    # Botun profil resmi yoksa gül logosunu yükle
+    gul-resmi: true
 
 istemci:
   # İstemci markasında bu kelimelerden biri geçerse Client-A işaretlenir

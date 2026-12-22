@@ -7,6 +7,7 @@ import org.bukkit.block.BlockFace;
 import org.jestron.roseac.check.CheckConfig;
 import org.jestron.roseac.check.CheckType;
 import org.jestron.roseac.compat.Compat;
+import org.jestron.roseac.compat.ServerVersion;
 import org.jestron.roseac.net.Connection;
 import org.jestron.roseac.net.Pkt;
 import org.jestron.roseac.physics.MoveResult;
@@ -29,6 +30,8 @@ public final class Misc {
     private boolean clicked;
     private long clickTime;
     private int slotMismatch;
+    /** Sunucunun sectigi yuva: istemci bunu bir kez geri bildirir. */
+    private int forced = -1;
     private double moveBuffer;
     private double openBuffer;
     private int containerSeq = Integer.MAX_VALUE;
@@ -111,7 +114,8 @@ public final class Misc {
 
     void onSlot(Pkt p) {
         released = true;
-        repeated(p.id == d.slot, "yuva " + p.id);
+        repeated(p.id == d.slot && p.id != forced, "yuva " + p.id);
+        forced = -1;
         d.slot = p.id;
         slotMismatch = 0;
     }
@@ -124,6 +128,7 @@ public final class Misc {
         } else if (++slotMismatch > 3) {
             slotMismatch = 0;
             d.slot = held;
+            forced = held;
         }
     }
 
@@ -274,6 +279,9 @@ public final class Misc {
     }
 
     void onAck(Pkt p) {
+        if (p.guessed) {
+            return;
+        }
         anyAck = true;
         if (p.id >= popSeq) {
             popSeq = Integer.MAX_VALUE;
@@ -298,7 +306,9 @@ public final class Misc {
         long now = System.nanoTime();
         long waiting = d.net.oldestWaiting;
         int limit = d.plugin.settings().transactionTimeout;
-        if (limit > 0 && anyAck && Connection.canPing() && waiting != 0 && now - waiting > limit * 1_000_000_000L
+        // Hic cevap vermemis istemci yalnizca surumu kesin biliniyorsa atilir: vekildeki ViaVersion paketi yutuyor olabilir.
+        boolean able = d.net.answered || !Compat.versionHidden() && (d.protocol >= 755 || !ServerVersion.atLeast(1700));
+        if (limit > 0 && able && anyAck && Connection.canPing() && waiting != 0 && now - waiting > limit * 1_000_000_000L
                 && lastKeepAlive != 0 && now - lastKeepAlive < 20_000_000_000L
                 && d.movement.movingSince(waiting, limit * 1_000_000_000L) && d.config(CheckType.TRANSACTION_A).enabled) {
             // Oyuncu hareket etmeyi surduruyor (donmus degil) ama gecikme paketleri bilerek cevaplanmiyor.

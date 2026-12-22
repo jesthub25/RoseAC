@@ -61,7 +61,7 @@ public final class HelpMenu extends Menu {
         topic = null;
         fill(pane("BLACK"), 0, 9);
         fill(pane("BLACK"), 45, 54);
-        set(4, glow(item(Material.KNOWLEDGE_BOOK, text("yardim.baslik"), lines("yardim.aciklama"))), null);
+        set(4, glow(item(rose(), text("yardim.simge-ad"), lines("yardim.aciklama"))), null);
         List<Topic> all = plugin.guide().topics;
         int columns = all.size() <= 12 ? 4 : 7;
         for (int i = 0; i < all.size() && i < columns * 4; i++) {

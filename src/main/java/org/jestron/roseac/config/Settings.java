@@ -4,8 +4,10 @@ import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -15,6 +17,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 
 /** config.yml */
 public final class Settings {
@@ -55,6 +58,22 @@ public final class Settings {
     public final boolean discordPunishments;
     public final double discordMinVl;
 
+    /** Discord botu; belirtec bossa kapali. Belirtec hicbir yerde yazdirilmaz. */
+    public final String botToken;
+    public final String botGuild;
+    public final String botAlertChannel;
+    public final String botPunishChannel;
+    public final Set<String> botAdmins;
+    public final Set<String> botViewers;
+    public final boolean botButtons;
+    public final String botStatus;
+    public final boolean botPower;
+    /** Gunluk ozet saati: gece yarisindan beri dakika; kapaliysa -1. */
+    public final int botSummary;
+    public final String botHead;
+    public final String botLinkRole;
+    public final boolean botAvatar;
+
     public final List<String> bannedBrands;
     public final List<String> bannedChannels;
 
@@ -90,8 +109,54 @@ public final class Settings {
         discordName = y.getString("discord.isim", "RoseAC");
         discordAvatar = url(y.getString("discord.resim", ""));
         discordMinVl = y.getDouble("discord.en-az-vl");
+        String token = y.getString("discord.bot.token", "").trim();
+        botToken = y.getBoolean("discord.bot.aktif") ? token.startsWith("Bot ") ? token.substring(4).trim() : token : "";
+        botGuild = id(y, "discord.bot.sunucu-id", log);
+        botAlertChannel = id(y, "discord.bot.kanal", log);
+        String second = id(y, "discord.bot.ceza-kanal", log);
+        botPunishChannel = second.isEmpty() ? botAlertChannel : second;
+        botAdmins = new HashSet<>(y.getStringList("discord.bot.yetkili-roller"));
+        botViewers = new HashSet<>(y.getStringList("discord.bot.izleyici-roller"));
+        botButtons = y.getBoolean("discord.bot.dugmeler");
+        botStatus = String.valueOf(y.getString("discord.bot.durum-yazisi"));
+        botPower = y.getBoolean("discord.bot.acilis-kapanis");
+        botSummary = clock(String.valueOf(y.getString("discord.bot.gunluk-ozet")), log);
+        botHead = url(String.valueOf(y.getString("discord.bot.kafa-resmi")));
+        botLinkRole = id(y, "discord.bot.eslesen-rol", log);
+        botAvatar = y.getBoolean("discord.bot.gul-resmi");
         bannedBrands = lower(y.getStringList("istemci.yasakli-markalar"));
         bannedChannels = lower(y.getStringList("istemci.yasakli-kanallar"));
+    }
+
+    /** Discord kimligi: yalniz rakam. */
+    private static String id(YamlConfiguration y, String key, Logger log) {
+        String s = String.valueOf(y.getString(key)).trim();
+        if (s.isEmpty() || s.equals("null") || s.equals("0")) {
+            return "";
+        }
+        if (!s.matches("\\d{15,21}")) {
+            log.warning("config.yml: " + key + " bir Discord ID'si değil: \"" + s + "\" (kanala ya da role sağ tıkla > ID'yi kopyala)");
+            return "";
+        }
+        return s;
+    }
+
+    /** "21:00" -> 1260; bos ya da bozuksa -1. */
+    static int clock(String s, Logger log) {
+        s = s.trim();
+        // Tirnaksiz yazilan 21:00, YAML 1.1'de altmislik sayi olarak 1260 okunur
+        if (s.matches("\\d{1,4}") && Integer.parseInt(s) < 1440) {
+            int n = Integer.parseInt(s);
+            return n < 24 ? n * 60 : n;
+        }
+        if (s.matches("([01]?\\d|2[0-3])[:.][0-5]\\d")) {
+            String[] p = s.split("[:.]");
+            return Integer.parseInt(p[0]) * 60 + Integer.parseInt(p[1]);
+        }
+        if (!s.isEmpty() && !s.equals("null")) {
+            log.warning("config.yml: discord.bot.gunluk-ozet anlaşılamadı: \"" + s + "\" (örnek: \"21:00\")");
+        }
+        return -1;
     }
 
     private static String url(String s) {
@@ -117,6 +182,7 @@ public final class Settings {
             plugin.getLogger().info("Eski kontroller.yml ayarların duzeyler/" + moved + ".yml olarak taşındı ve kullanılıyor.");
         }
         carryOver(plugin, y);
+        addBot(plugin);
         return new Settings(y, plugin.getLogger());
     }
 
@@ -147,6 +213,25 @@ public final class Settings {
         Files.write(f, YamlEditor.renameRetention(Files.readAllLines(f, StandardCharsets.UTF_8), value), StandardCharsets.UTF_8);
         y.set("kayit.ihlal-suresi", value);
         plugin.getLogger().info("config.yml: kayit.saklama-gun artık kayit.ihlal-suresi (" + value + ").");
+    }
+
+    /** 1.2.0'dan gecis: bot ayarlari dosyada yoksa aciklamalariyla eklenir. */
+    private static void addBot(JavaPlugin plugin) throws IOException, InvalidConfigurationException {
+        Path f = new File(plugin.getDataFolder(), "config.yml").toPath();
+        List<String> lines = Files.readAllLines(f, StandardCharsets.UTF_8);
+        YamlConfiguration own = new YamlConfiguration();
+        own.loadFromString(String.join("\n", lines));
+        if (own.isConfigurationSection("discord.bot") || !own.isConfigurationSection("discord")) {
+            return;
+        }
+        List<String> jar;
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(plugin.getResource("config.yml"), StandardCharsets.UTF_8))) {
+            jar = r.lines().collect(Collectors.toList());
+        }
+        List<String> next = YamlEditor.addSection(lines, "discord", YamlEditor.section(jar, "bot"));
+        new YamlConfiguration().loadFromString(String.join("\n", next));
+        Files.write(f, next, StandardCharsets.UTF_8);
+        plugin.getLogger().info("config.yml: Discord botu ayarları eklendi (discord.bot).");
     }
 
     /** Secilen koruma duzeyini config.yml dosyasina yazar; yorumlar korunur. */

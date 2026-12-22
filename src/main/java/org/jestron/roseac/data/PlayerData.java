@@ -10,6 +10,7 @@ import org.jestron.roseac.check.CheckConfig;
 import org.jestron.roseac.check.CheckType;
 import org.jestron.roseac.compat.Compat;
 import org.jestron.roseac.compat.Sched;
+import org.jestron.roseac.compat.ServerVersion;
 import org.jestron.roseac.net.Connection;
 import org.jestron.roseac.net.PacketReader;
 import org.jestron.roseac.net.Pkt;
@@ -84,6 +85,7 @@ public final class PlayerData {
     public final Lagged levitation = new Lagged(0);
     public final Lagged slowFalling = new Lagged(0);
     public final Lagged dolphin = new Lagged(0);
+    public final Lagged weaving = new Lagged(0);
     public final Lagged gravity = new Lagged(0.08);
     public final Lagged step = new Lagged(0.6);
     public final Lagged strider = new Lagged(0);
@@ -134,6 +136,8 @@ public final class PlayerData {
     public Location lastGood;
     public int lastSetback = -100;
     public boolean closed;
+    /** Yasakli eklenti kanali bu oturumda bir kez isaretlenir. */
+    public boolean channelSeen;
     public boolean frozen;
     public Location frozenAt;
     public Sched.Task task;
@@ -163,7 +167,7 @@ public final class PlayerData {
 
     public void client(int version) {
         protocol = version;
-        coarse = version < 758;
+        coarse = version < 758 || Compat.versionHidden();
         legacy = version < 107;
     }
 
@@ -218,6 +222,7 @@ public final class PlayerData {
     }
 
     private void second() {
+        net.serverPing = Math.max(0, Compat.ping(player));
         for (CheckType t : CheckType.ALL) {
             int i = t.ordinal();
             if (vl[i] > 0) {
@@ -226,7 +231,7 @@ public final class PlayerData {
         }
         if (serverTick % 100 == 0) {
             int v = Compat.protocol(id);
-            if (v != protocol) {
+            if (v != protocol && !(legacy && Compat.versionHidden())) {
                 client(v);
             }
         }
@@ -301,7 +306,9 @@ public final class PlayerData {
                 combat.turned();
                 break;
             case ACK:
-                transactionPing = transactionPing < 0 ? p.latency : transactionPing * 0.9 + p.latency * 0.1;
+                if (!p.guessed) {
+                    transactionPing = transactionPing < 0 ? p.latency : transactionPing * 0.9 + p.latency * 0.1;
+                }
                 movement.onAck(p);
                 misc.onAck(p);
                 break;
@@ -503,6 +510,8 @@ public final class PlayerData {
         jumpPower.set(Compat.attribute(player, Compat.JUMP, 0.42f), s);
         gravity.set(Compat.attribute(player, Compat.GRAVITY, 0.08), s);
         scale = Compat.attribute(player, Compat.SCALE, 1);
+        weaving.set(Compat.amplifier(player, Compat.WEAVING), s);
+        weaving.prune(acked);
         step.set(Compat.attribute(player, Compat.STEP, 0.6), s);
         double water = Compat.WATER == null ? Compat.enchantLevel(player.getInventory().getBoots(), Compat.DEPTH_STRIDER)
                 : Compat.attribute(player, Compat.WATER, 0) * 3;
@@ -511,6 +520,11 @@ public final class PlayerData {
                 ? 0.3 + 0.15 * Compat.enchantLevel(player.getInventory().getLeggings(), Compat.SWIFT_SNEAK)
                 : Compat.attribute(player, Compat.SNEAK, 0.3);
         sneakSpeed.set(Math.min(1, sneakFactor), s);
+        if (protocol < 766 && (scale != 1 || !jumpPower.steady() || Math.abs(jumpPower.now() - 0.42f) > 1.0E-6 || Math.abs(gravity.now() - 0.08) > 1.0E-9
+                || Math.abs(step.now() - 0.6) > 1.0E-6 && ServerVersion.atLeast(2005))) {
+            // 1.20.5 oncesi istemci bu nitelikleri tanimaz; sunucuyla ayni hesabi yapamaz.
+            exempt(8);
+        }
         jumpPower.prune(acked);
         gravity.prune(acked);
         step.prune(acked);

@@ -8,6 +8,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.jestron.roseac.check.CheckType;
 import org.jestron.roseac.command.RoseCommand;
 import org.jestron.roseac.compat.ClientName;
+import org.jestron.roseac.compat.Compat;
 import org.jestron.roseac.compat.Sched;
 import org.jestron.roseac.compat.ServerVersion;
 import org.jestron.roseac.config.Checks;
@@ -17,16 +18,18 @@ import org.jestron.roseac.config.Punishments;
 import org.jestron.roseac.config.Settings;
 import org.jestron.roseac.data.PlayerData;
 import org.jestron.roseac.data.Sessions;
+import org.jestron.roseac.discord.Discord;
 import org.jestron.roseac.gui.MenuListener;
 import org.jestron.roseac.listener.PlayerListener;
 import org.jestron.roseac.listener.WorldListener;
 import org.jestron.roseac.net.Connection;
 import org.jestron.roseac.net.Injector;
 import org.jestron.roseac.violation.Alerts;
-import org.jestron.roseac.violation.Discord;
 import org.jestron.roseac.violation.Log;
 import org.jestron.roseac.violation.Punisher;
+import org.jestron.roseac.violation.Staff;
 import org.jestron.roseac.violation.Violations;
+import org.jestron.roseac.violation.Watch;
 import org.jestron.roseac.world.BukkitWorldView;
 
 import java.io.IOException;
@@ -54,15 +57,22 @@ public final class RoseAC extends JavaPlugin {
     private volatile Punishments punishments;
     private volatile Messages messages;
     private volatile Log log;
-    private volatile Discord discord;
+    private Discord discord;
     private volatile Health health;
     private Violations violations;
     private Alerts alerts;
     private Punisher punisher;
+    private Staff staff;
+    private Watch watch;
 
     private final List<Connection> pinged = new ArrayList<>();
     private long lastError;
     private int ticks;
+
+    @Override
+    public void onLoad() {
+        Compat.askViaForPings();
+    }
 
     @Override
     public void onEnable() {
@@ -72,7 +82,7 @@ public final class RoseAC extends JavaPlugin {
             return;
         }
         try {
-            BukkitWorldView.init(getResource("carpisma-1.16.txt"));
+            BukkitWorldView.init(getResource("carpisma-1.16.txt"), getResource("yeni-bloklar.txt"));
             loadFiles();
         } catch (IOException | InvalidConfigurationException e) {
             getLogger().log(Level.SEVERE, "Ayar dosyaları okunamadı, eklenti kapatılıyor.", e);
@@ -82,10 +92,12 @@ public final class RoseAC extends JavaPlugin {
         health = new Health(settings.minTps);
         sessions = new Sessions();
         log = new Log(this, settings);
-        discord = new Discord(this, settings);
         violations = new Violations(this);
         alerts = new Alerts(this);
         punisher = new Punisher(this);
+        staff = new Staff(this);
+        watch = new Watch(this);
+        discord = new Discord(this);
 
         getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
         getServer().getPluginManager().registerEvents(new WorldListener(this), this);
@@ -105,6 +117,7 @@ public final class RoseAC extends JavaPlugin {
         }
         Sched.timer(this, this::tick, 1, 1);
         int active = activeChecks();
+        Rose.banner(getDescription().getVersion(), active + " kontrol, düzey " + checks.level + (settings.onlyAlert ? ", yalnızca bildirim" : ""));
         getLogger().info("RoseAC etkin: " + active + " kontrol, düzey " + checks.level + ", sunucu " + ClientName.of(ServerVersion.protocol())
                 + (Sched.FOLIA ? ", Folia" : "") + (settings.onlyAlert ? ", yalnızca bildirim modu" : ""));
     }
@@ -116,6 +129,9 @@ public final class RoseAC extends JavaPlugin {
             punisher.close();
         }
         MenuListener.closeAll();
+        if (watch != null) {
+            watch.close();
+        }
         for (PlayerData d : players.values()) {
             d.closed = true;
             d.net.detach();
@@ -166,14 +182,10 @@ public final class RoseAC extends JavaPlugin {
             return false;
         }
         Log oldLog = log;
-        Discord oldDiscord = discord;
         log = new Log(this, settings);
-        discord = new Discord(this, settings);
+        discord.reload();
         health = new Health(settings.minTps);
-        Thread t = new Thread(() -> {
-            oldLog.close();
-            oldDiscord.close();
-        }, "RoseAC-kapanis");
+        Thread t = new Thread(oldLog::close, "RoseAC-kapanis");
         t.start();
         for (PlayerData d : players.values()) {
             d.net.packetLimit = settings.packetLimit;
@@ -376,6 +388,14 @@ public final class RoseAC extends JavaPlugin {
 
     public Punisher punisher() {
         return punisher;
+    }
+
+    public Staff staff() {
+        return staff;
+    }
+
+    public Watch watch() {
+        return watch;
     }
 
     public WorldEvents world() {

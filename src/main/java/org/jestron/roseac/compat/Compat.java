@@ -6,12 +6,14 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.block.Block;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
 
+import java.io.File;
 import java.lang.reflect.Method;
 import java.util.UUID;
 
@@ -34,6 +36,8 @@ public final class Compat {
     public static final PotionEffectType LEVITATION = effect("LEVITATION");
     public static final PotionEffectType SLOW_FALLING = effect("SLOW_FALLING");
     public static final PotionEffectType DOLPHINS_GRACE = effect("DOLPHINS_GRACE");
+    /** 1.20.5+: agda daha az yavaslatir. */
+    public static final PotionEffectType WEAVING = effect("WEAVING");
 
     public static final Enchantment DEPTH_STRIDER = enchant("depth_strider");
     public static final Enchantment SWIFT_SNEAK = enchant("swift_sneak");
@@ -212,6 +216,30 @@ public final class Compat {
             }
         }
         return ServerVersion.protocol();
+    }
+
+    /**
+     * ViaBackwards'in 1.17 oncesi istemcilere gecikme paketini tasimasini ister. Eklentiler etkinlesmeden once cagrilmali;
+     * olmazsa o oyuncularda gecikme sureden kestirilir.
+     */
+    public static void askViaForPings() {
+        System.setProperty("com.viaversion.handlePingsAsInvAcknowledgements", "true");
+    }
+
+    private static Boolean hidden;
+
+    /** Sunucu bir vekilin (BungeeCord, Velocity) arkasinda ve oyuncunun gercek surumu buradan ogrenilemiyor. */
+    public static boolean versionHidden() {
+        if (hidden == null) {
+            hidden = Bukkit.getPluginManager().getPlugin("ViaVersion") == null && (yaml("spigot.yml").getBoolean("settings.bungeecord")
+                    || yaml("paper.yml").getBoolean("settings.velocity-support.enabled") || yaml("config/paper-global.yml").getBoolean("proxies.velocity.enabled"));
+        }
+        return hidden;
+    }
+
+    private static YamlConfiguration yaml(String file) {
+        File f = new File(file);
+        return f.isFile() ? YamlConfiguration.loadConfiguration(f) : new YamlConfiguration();
     }
 
     /** Bedrock (Geyser/Floodgate) oyuncusu mu. */

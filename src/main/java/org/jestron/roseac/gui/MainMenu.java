@@ -8,13 +8,19 @@ import org.jestron.roseac.check.Category;
 import org.jestron.roseac.check.CheckType;
 import org.jestron.roseac.config.Checks;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 
 /** /roseac menu */
 public final class MainMenu extends Menu {
 
+    /** Kategoriler: ortada bosluk, iki yanda ucer. */
+    private static final int[] SLOTS = {10, 11, 12, 14, 15, 16};
+
     public MainMenu(RoseAC plugin) {
-        super(plugin, 27, plugin.messages().text("menu.ana"));
+        super(plugin, 45, plugin.messages().text("menu.ana"));
     }
 
     public static void show(RoseAC plugin, Player p) {
@@ -24,24 +30,41 @@ public final class MainMenu extends Menu {
     @Override
     void draw(Player viewer) {
         Checks active = plugin.checks();
-        set(4, glow(item(Material.SHIELD, text("menu.duzey-ad", "duzey", LevelMenu.title(plugin, active.level)), lines("menu.duzey", "aciklama", active.about))),
-                k -> LevelMenu.show(plugin, viewer));
-        set(26, item(Material.KNOWLEDGE_BOOK, text("menu.yardim-ad"), lines("menu.yardim")), k -> HelpMenu.show(plugin, viewer, null));
-        int slot = 10;
+        frame(5);
+        set(4, glow(item(rose(), text("logo"), lines("menu.logo-bilgi", "surum", plugin.getDescription().getVersion(), "kontrol", plugin.activeChecks()))), null);
         for (Category c : Category.values()) {
             int on = 0, all = 0;
             for (CheckType t : CheckType.ALL) {
                 if (t.category == c) {
                     all++;
-                    on += plugin.checks().get(t).enabled ? 1 : 0;
+                    on += active.get(t).enabled ? 1 : 0;
                 }
             }
-            set(slot++, item(material(c.icon, Material.PAPER), ChatColor.WHITE + "" + ChatColor.BOLD + c.title,
+            set(SLOTS[c.ordinal()], item(material(c.icon, Material.PAPER), ChatColor.WHITE + "" + ChatColor.BOLD + c.title,
                     lines("menu.kategori-aciklama", "aktif", on, "toplam", all)), k -> new CategoryMenu(plugin, c).open(viewer));
         }
-        set(16, item(Material.PLAYER_HEAD, text("menu.oyuncular"), lines("menu.oyuncular-aciklama")), k -> new PlayersMenu(plugin, 0).open(viewer));
-        set(22, item(Material.CLOCK, text("menu.durum-ad"), lines("menu.durum", "duzey", LevelMenu.title(plugin, plugin.checks().level), "tps", String.format(Locale.ROOT, "%.1f", plugin.health().tps()),
+        String level = LevelMenu.title(plugin, active.level);
+        set(20, glow(item(Material.SHIELD, text("menu.duzey-ad", "duzey", level), lines("menu.duzey", "aciklama", active.about))), k -> LevelMenu.show(plugin, viewer));
+        set(22, item(Material.PLAYER_HEAD, text("menu.oyuncular-ad"), lines("menu.oyuncular-aciklama")), k -> new PlayersMenu(plugin, 0).open(viewer));
+        set(24, item(Material.CLOCK, text("menu.durum-ad"), lines("menu.durum", "duzey", level, "tps", String.format(Locale.ROOT, "%.1f", plugin.health().tps()),
                 "yuk", String.format(Locale.ROOT, "%.2f", plugin.health().load()), "oyuncu", plugin.all().size(),
                 "isaret", plugin.violations().total.get(), "ceza", plugin.punisher().total.get())), k -> redraw(viewer));
+        if (viewer.hasPermission("roseac.admin")) {
+            List<String> about = new ArrayList<>(Collections.singletonList(plugin.discord().summary()));
+            about.addAll(lines("menu.discord"));
+            set(30, item(material("CORNFLOWER", Material.LAPIS_LAZULI), text("menu.discord-ad"), about), k -> {
+                viewer.closeInventory();
+                viewer.performCommand("roseac discord");
+            });
+        }
+        if (viewer.hasPermission("roseac.bildirim")) {
+            boolean on = plugin.alerts().enabled(viewer);
+            set(31, item(Material.BELL, text("menu.bildirim-ad", "durum", text(on ? "menu.acik" : "menu.kapali")), lines("menu.bildirim")), k -> {
+                plugin.alerts().toggle(viewer);
+                redraw(viewer);
+            });
+        }
+        set(32, item(Material.KNOWLEDGE_BOOK, text("menu.yardim-ad"), lines("menu.yardim")), k -> HelpMenu.show(plugin, viewer, null));
+        set(40, item(Material.BARRIER, text("menu.kapat"), null), k -> viewer.closeInventory());
     }
 }

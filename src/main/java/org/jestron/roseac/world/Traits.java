@@ -22,6 +22,8 @@ public final class Traits {
     /** Istemcinin sag tikla aninda degistirebildigi bloklar. */
     public static final int TOGGLE = 1 << 13;
     public static final int COBWEB = 1 << 14;
+    /** Hareketin kuralini degistirenler: eski istemci bunlarin yerine siradan bir blok gorurse hareket kiyaslanamaz. */
+    public static final int PHYSICS = CLIMB | SLIME | HONEY | STUCK | POWDER | SCAFFOLD | BUBBLE;
 
     public static final Traits AIR = new Traits("air");
     public static final Traits STONE = new Traits("stone");
@@ -33,8 +35,15 @@ public final class Traits {
     public final double jumpFactor;
     public final double stuckH;
     public final double stuckV;
+    /** Blogu ilk taniyan istemcinin protokol numarasi; daha eski istemci yerine baska bir blok gorur. */
+    public final int since;
 
     public Traits(String blockName) {
+        this(blockName, 0);
+    }
+
+    public Traits(String blockName, int since) {
+        this.since = since;
         String n = blockName.toLowerCase(Locale.ROOT);
         this.name = n;
         int f = 0;

@@ -7,6 +7,7 @@ import org.bukkit.entity.LivingEntity;
 import org.bukkit.util.BoundingBox;
 import org.jestron.roseac.check.CheckConfig;
 import org.jestron.roseac.check.CheckType;
+import org.jestron.roseac.compat.Compat;
 import org.jestron.roseac.net.Pkt;
 import org.jestron.roseac.physics.Knock;
 import org.jestron.roseac.physics.MoveInput;
@@ -72,6 +73,7 @@ public final class Movement {
     private double speedBefore;
     private long firstSinceAck;
     private boolean claimedGround = true;
+    private int idle;
 
     // Zamanlayici
     private long balance;
@@ -144,7 +146,7 @@ public final class Movement {
             f.setYaw(d.player.getLocation().getYaw());
             f.setPitch(d.player.getLocation().getPitch());
             expectOwnTeleport();
-            org.jestron.roseac.compat.Compat.teleport(d.player, f);
+            Compat.teleport(d.player, f);
         }
     }
 
@@ -156,6 +158,16 @@ public final class Movement {
             clockBefore = clockMove;
             clockMove = clockNow;
             movedSinceAck = false;
+        }
+        if (p.guessed) {
+            // Onay gercek degil: susma ve geri tepme olculeri bununla kiyaslanamaz.
+            for (Knock k : knocks) {
+                k.possible |= d.acked >= k.before;
+                k.certain |= d.acked >= k.after;
+            }
+            packetsSinceAck = 0;
+            emptyAcks = 0;
+            return;
         }
         for (Knock k : knocks) {
             k.possible |= d.acked >= k.before;
@@ -245,6 +257,11 @@ public final class Movement {
             // 1.17+ istemci sag tikta ayni konumu bir kez daha gonderir; tik degildir.
             d.building.extraLook(p.yaw, p.pitch);
             return;
+        }
+        idle = p.hasPos || p.hasRot ? 0 : idle + 1;
+        if (idle == 40 && !d.legacy && Compat.versionHidden()) {
+            // Dururken her tik paket gonderen tek istemci 1.8'dir; vekil arkasinda surum baska turlu ogrenilemez.
+            d.client(47);
         }
         d.clientTick++;
         if (++packetsSinceAck == 1) {
@@ -371,6 +388,8 @@ public final class Movement {
         in.reset();
         in.position = p.hasPos;
         in.coarse = d.coarse;
+        in.protocol = d.protocol;
+        in.weaving = d.weaving.max() > 0;
         in.hidden = !lastPosition || gap;
         in.walkSpeed = d.walkSpeed.max();
         in.sprintMaybe = d.sprinting || t - d.sprintOff <= 3 || d.serverSprint.max() > 0;
@@ -391,10 +410,13 @@ public final class Movement {
             in.extraV += Math.abs(d.gravity.max() - d.gravity.min());
         }
         in.slowFallMaybe = d.slowFalling.max() > 0;
-        in.slowFallSure = d.slowFalling.min() > 0;
+        in.slowFallSure = d.slowFalling.min() > 0 && d.protocol >= 393;
         if (d.levitation.max() > 0) {
             for (int i = 0; i < d.levitation.size(); i++) {
                 in.levitation.add((int) d.levitation.get(i));
+            }
+            if (d.legacy) {
+                in.levitation.add(0);
             }
         }
         in.dolphin = d.dolphin.max() > 0;
@@ -784,7 +806,7 @@ public final class Movement {
         }
         String type = v.getType().name();
         boolean boat = type.contains("BOAT") || type.contains("RAFT");
-        boolean flying = type.contains("GHAST") || type.contains("PHANTOM") || type.contains("DRAGON");
+        boolean flying = type.contains("GHAST") || type.contains("PHANTOM") || type.contains("DRAGON") || type.contains("NAUTILUS");
         if (flying || !d.player.getWorld().isChunkLoaded((int) Math.floor(p.x) >> 4, (int) Math.floor(p.z) >> 4)) {
             vehicleAir = 0;
             return;
@@ -805,7 +827,8 @@ public final class Movement {
         } else {
             vehicleBuffer = Math.max(0, vehicleBuffer - 0.25);
         }
-        double max = boat ? 3.8 : 1.6;
+        // Devenin atilmasi tik basina 2 bloga cikar
+        double max = boat ? 3.8 : type.contains("CAMEL") ? 2.8 : 1.6;
         if (h > max) {
             vehicleSpeedBuffer++;
             if (vehicleSpeedBuffer > d.config(CheckType.VEHICLE_B).pick(12, 6, 3)) {

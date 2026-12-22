@@ -40,9 +40,12 @@ final class PingPackets {
         return PING != null || TRANSACTION != null;
     }
 
-    /** Siradaki islem icin istemcinin geri gonderecegi kimlik. */
+    /**
+     * Siradaki islem icin istemcinin geri gonderecegi kimlik. 16 bite sigar: ViaBackwards eski istemcilerde yalnizca bu
+     * araliktaki kimlikleri tasiyabilir.
+     */
     static int id(int seq) {
-        return PING != null ? 0x52A00000 | seq & 0xFFFFF : -(seq % 30000) - 1000;
+        return -(seq % 30000) - 1000;
     }
 
     static Object create(int id) throws ReflectiveOperationException {

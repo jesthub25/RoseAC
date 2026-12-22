@@ -39,6 +39,10 @@ public final class Connection extends ChannelDuplexHandler {
     private long window;
     private int windowCount;
     private int windowSwings;
+    private long firstPing;
+    private int movesUnanswered;
+    /** Istemci (genelde vekil sunucudaki ViaVersion yuzunden) olcum paketini hic cevaplamiyor: onay sureden kestirilir. */
+    private boolean deaf;
 
     public volatile int entityId;
     public volatile int packetLimit = 800;
@@ -49,6 +53,10 @@ public final class Connection extends ChannelDuplexHandler {
     /** Son onaylanan islemin gonderildigi an: istemcinin en az gordugu sunucu zamani. */
     private long clock;
     public volatile boolean closed;
+    /** Istemciden en az bir gercek cevap geldi. */
+    public volatile boolean answered;
+    /** Sunucunun bildigi ping (ms); cevap vermeyen istemcide onay zamanini kestirmek icin. */
+    public volatile int serverPing;
 
     private Connection(Channel channel, int entityId, Consumer<Throwable> errors) {
         this.channel = channel;
@@ -138,6 +146,12 @@ public final class Connection extends ChannelDuplexHandler {
             int id = PingPackets.id(seq);
             Object packet = PingPackets.create(id);
             long now = System.nanoTime();
+            if (firstPing == 0) {
+                firstPing = now;
+            }
+            if (flush && !answered) {
+                guess(now);
+            }
             waiting.add(new long[]{seq, id, now});
             if (oldestWaiting == 0) {
                 oldestWaiting = now;
@@ -151,6 +165,30 @@ public final class Connection extends ChannelDuplexHandler {
         } catch (ReflectiveOperationException e) {
             errors.accept(e);
         }
+    }
+
+    /** Hic cevap vermeyen istemcide eski islemler, gecikmenin cok ustunde bir sure sonra gorulmus sayilir. */
+    private void guess(long now) {
+        if (!deaf) {
+            if (now - firstPing < 6_000_000_000L || movesUnanswered < 60) {
+                return;
+            }
+            deaf = true;
+        }
+        long delay = (long) ((Math.max(50, serverPing) * 1.5 + 350) * 1_000_000L);
+        while (!waiting.isEmpty() && now - waiting.peek()[2] > delay) {
+            long[] w = waiting.poll();
+            acked = (int) w[0];
+            clock = w[2];
+            Pkt p = new Pkt(Type.ACK);
+            p.guessed = true;
+            p.id = acked;
+            p.clock = clock;
+            p.latency = delay / 1.0E6;
+            push(p);
+        }
+        long[] next = waiting.peek();
+        oldestWaiting = next == null ? 0 : next[2];
     }
 
     private void push(Pkt p) {
@@ -196,6 +234,9 @@ public final class Connection extends ChannelDuplexHandler {
             case ACK:
                 return acknowledge(p, now);
             case MOVE:
+                if (!answered) {
+                    movesUnanswered++;
+                }
                 if (p.hasPos && !(finite(p.x) && finite(p.y) && finite(p.z)) || p.hasRot && !(finite(p.yaw) && finite(p.pitch))
                         || p.hasPos && (Math.abs(p.x) > WORLD_LIMIT || Math.abs(p.z) > WORLD_LIMIT || Math.abs(p.y) > 2.0E7)) {
                     bad("gecersiz konum");
@@ -254,6 +295,8 @@ public final class Connection extends ChannelDuplexHandler {
         if (!found) {
             return false;
         }
+        answered = true;
+        deaf = false;
         int skipped = 0;
         while (!waiting.isEmpty()) {
             long[] w = waiting.poll();

@@ -36,6 +36,7 @@ public final class PacketReader {
         // Istemciden gelenler
         put(PacketReader::move, "PacketPlayInFlying", "ServerboundMovePlayerPacket");
         put(PacketReader::useEntity, "PacketPlayInUseEntity", "ServerboundInteractPacket");
+        put(p -> withId(Type.ATTACK, p), "ServerboundAttackPacket");
         put(p -> new Pkt(Type.SWING), "PacketPlayInArmAnimation", "ServerboundSwingPacket");
         put(p -> withId(Type.SLOT, p), "PacketPlayInHeldItemSlot", "ServerboundSetCarriedItemPacket");
         put(PacketReader::dig, "PacketPlayInBlockDig", "ServerboundPlayerActionPacket");

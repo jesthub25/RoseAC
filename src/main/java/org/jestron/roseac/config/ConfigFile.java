@@ -16,6 +16,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 import java.util.zip.CRC32;
 
 /** UTF-8 ayar dosyalari: yoksa jar icinden cikarilir, eksik anahtarlar jar icindekinden tamamlanir. */
@@ -25,9 +26,10 @@ final class ConfigFile {
     private static final Map<String, List<Long>> SHIPPED = new HashMap<>();
 
     static {
-        SHIPPED.put("config.yml", Arrays.asList(3924764169L, 4001322284L));
-        SHIPPED.put("messages.yml", Arrays.asList(1350701959L, 2892821311L));
-        SHIPPED.put("yardim.yml", Collections.singletonList(3173601689L));
+        SHIPPED.put("config.yml", Arrays.asList(3924764169L, 4001322284L, 2212436067L));
+        SHIPPED.put("messages.yml", Arrays.asList(1350701959L, 2892821311L, 3952830542L));
+        SHIPPED.put("cezalar.yml", Collections.singletonList(2942075626L));
+        SHIPPED.put("yardim.yml", Arrays.asList(3173601689L, 1610671581L));
     }
 
     private static long crc(File f) throws IOException {
@@ -37,6 +39,30 @@ final class ConfigFile {
     }
 
     private ConfigFile() {
+    }
+
+    /** Sahibinin degistirdigi eski messages.yml: yalnizca dokunulmamis RoseAC yazilari gullu logoya cevrilir. */
+    private static void upgrade(File f) throws IOException {
+        String s = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
+        String n = rose(s);
+        if (!n.equals(s)) {
+            Files.write(f.toPath(), n.getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    static String rose(String s) {
+        if (Pattern.compile("(?m)^logo:").matcher(s).find()) {
+            return s;
+        }
+        String old = "&#ff5c8a&lRoseAC";
+        return s.replace("onek: \"" + old + " &8»&7 \"", "gul: \"&#ff2e63\u2740\"\n"
+                        + "logo: \"{gul} &#ff2e63&lR&#ff4773&lo&#ff6083&ls&#ff7993&le&#ff92a3&lA&#ffabb3&lC\"\n"
+                        + "baslik: \"&#d81b52\u2740 &#8f1239&lRoseAC\"\nonek: \"{logo} &8»&7 \"")
+                .replace("- \"" + old + "\"", "- \"{logo}\"")
+                .replace("\"" + old + " &7{surum}", "\"{logo} &7{surum}")
+                .replace("\"" + old + " &8»&7 {konu}", "\"{onek}{konu}")
+                .replace("ana: \"RoseAC\"", "ana: \"{baslik}\"")
+                .replace(": \"RoseAC - ", ": \"{baslik} &8\u2022 &0");
     }
 
     static YamlConfiguration load(JavaPlugin plugin, String name) throws IOException, InvalidConfigurationException {
@@ -53,6 +79,9 @@ final class ConfigFile {
                 }
                 Files.copy(in, f.toPath(), StandardCopyOption.REPLACE_EXISTING);
             }
+        }
+        if (name.equals("messages.yml")) {
+            upgrade(f);
         }
         YamlConfiguration y = new YamlConfiguration();
         try {

@@ -17,6 +17,9 @@ public final class Messages {
 
     private static final Pattern HEX = Pattern.compile("&#([0-9a-fA-F]{6})");
 
+    /** Sira onemli: once disaridaki acilir. */
+    private static final String[] SHARED = {"onek", "logo", "baslik", "gul"};
+
     private final YamlConfiguration yaml;
 
     private Messages(YamlConfiguration yaml) {
@@ -41,6 +44,17 @@ public final class Messages {
         return ChatColor.translateAlternateColorCodes('&', b.toString());
     }
 
+    /** {gul}, {logo}, {baslik} ve {onek}: her metinde gecebilen ortak parcalar; logo gulu, onek de logoyu icerir. */
+    private String expand(String s) {
+        for (String k : SHARED) {
+            if (s.contains("{" + k + "}")) {
+                String v = yaml.getString(k);
+                s = s.replace("{" + k + "}", v == null ? "" : v);
+            }
+        }
+        return s;
+    }
+
     private static String fill(String s, Object... args) {
         for (int i = 0; i + 1 < args.length; i += 2) {
             s = s.replace("{" + args[i] + "}", String.valueOf(args[i + 1]));
@@ -55,13 +69,24 @@ public final class Messages {
             List<String> l = yaml.getStringList(key);
             s = l.isEmpty() ? key : String.join("\n", l);
         }
-        return fill(color(s.replace("{onek}", yaml.getString("onek", ""))), args);
+        return fill(color(expand(s)), args);
+    }
+
+    /** Oneksiz: baska bir iletinin icine gomulurken. */
+    public String bare(String key, Object... args) {
+        String s = yaml.getString(key);
+        return s == null ? key : fill(color(expand(s.replace("{onek}", ""))), args);
+    }
+
+    /** Oneksiz ve renksiz: konsol, Discord. */
+    public String plain(String key, Object... args) {
+        return ChatColor.stripColor(bare(key, args));
     }
 
     public List<String> lines(String key, Object... args) {
         List<String> out = new ArrayList<>();
         for (String s : yaml.getStringList(key)) {
-            out.add(fill(color(s.replace("{onek}", yaml.getString("onek", ""))), args));
+            out.add(fill(color(expand(s)), args));
         }
         return out;
     }

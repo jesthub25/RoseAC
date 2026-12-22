@@ -5,7 +5,7 @@
 # sure:      30m, 12h, 7d, 4w (yalnızca ban; 0 = süresiz)
 # sebep:     oyuncuya gösterilen sebep
 # komutlar:  doluysa hazır kick/ban yerine bu komutlar konsoldan çalışır (LiteBans, Essentials vb. için)
-#            {oyuncu} {uuid} {kontrol} {vl} {sebep} {sure} {ping} kullanılabilir
+#            {oyuncu} {uuid} {kontrol} {vl} {sebep} {sure} (7 gün) {sure-kisa} (7d, süresizse boş) {ping} kullanılabilir
 # duyuru:    ceza herkese duyurulsun mu
 
 cezalar:
@@ -43,3 +43,13 @@ kademeli:
 ban-dalgasi:
   aktif: false
   dakika: 60
+
+# /roseac at, ban ve af komutları, menü ve Discord düğmeleri bunları kullanır.
+# Boşsa sunucunun kendi atma/ban sistemi çalışır. Ban eklentin varsa komutlarını yaz:
+#   {oyuncu} {uuid} {sebep} {sure} {sure-kisa} {yetkili} kullanılabilir
+yetkili:
+  at-komutlari: []
+  # LiteBans örneği: "ban {oyuncu} {sure-kisa} {sebep}"
+  ban-komutlari: []
+  # LiteBans örneği: "unban {oyuncu}"
+  af-komutlari: []

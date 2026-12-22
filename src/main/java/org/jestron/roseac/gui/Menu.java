@@ -160,6 +160,28 @@ abstract class Menu implements InventoryHolder {
         return material(color.toUpperCase(Locale.ROOT) + "_STAINED_GLASS_PANE", Material.GRAY_STAINED_GLASS_PANE);
     }
 
+    /** Logo simgesi: gul fidani. */
+    static Material rose() {
+        return material("ROSE_BUSH", Material.POPPY);
+    }
+
+    /** Kenar cercevesi: kirmizi ve pembe camlar sirayla. */
+    final void frame(int rows) {
+        for (int i = 0; i < rows * 9; i++) {
+            int x = i % 9, y = i / 9;
+            if (y == 0 || y == rows - 1 || x == 0 || x == 8) {
+                set(i, item(pane((x + y) % 2 == 0 ? "RED" : "PINK"), " ", null), null);
+            }
+        }
+    }
+
+    /** Listeli menulerin alt satiri; ortada degil, solda logo durur. */
+    final void bottom() {
+        for (int i = 45; i < 54; i++) {
+            set(i, item(pane(i % 2 == 0 ? "PINK" : "RED"), " ", null), null);
+        }
+    }
+
     final void fill(Material pane, int from, int to) {
         for (int i = from; i < to; i++) {
             set(i, item(pane, " ", null), null);

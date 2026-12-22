@@ -105,7 +105,9 @@ public final class Building {
             return;
         }
         double rx = p.x - p.bx - 0.5, ry = p.y - p.by - 0.5, rz = p.z - p.bz - 0.5;
-        if (Math.abs(rx) > 0.5011 || Math.abs(ry) > 0.5011 || Math.abs(rz) > 0.5011) {
+        // Piston kolu gibi bazi sekiller kendi blogunun disina tasar
+        double edge = known && clicked.cube ? 0.5011 : 0.8;
+        if (Math.abs(rx) > edge || Math.abs(ry) > edge || Math.abs(rz) > edge) {
             if (d.flag(CheckType.SCAFFOLD_C, 2, String.format(Locale.ROOT, "nokta=(%.2f %.2f %.2f)", rx + 0.5, ry + 0.5, rz + 0.5))) {
                 denyPlace(2);
             }
