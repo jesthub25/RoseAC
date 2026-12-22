@@ -109,6 +109,10 @@ public final class Movement {
         String s = "iz durum: isinlanma=" + skipped[0] + " muaf=" + skipped[1] + " atlandi=" + skipped[2] + " denetlendi=" + skipped[3]
                 + " birikim=" + String.format(Locale.ROOT, "%.3f", advantage) + " bekleyen=" + waitingTeleports + " mod=" + last.mode;
         Arrays.fill(skipped, 0);
+        if (advantage > 0.05) {
+            // Birikmis ama isaretlenmemis sapma
+            dump(70);
+        }
         return s;
     }
 
@@ -364,16 +368,23 @@ public final class Movement {
         ring.add(new Object[]{d.clientTick, d.move.x, d.move.y, d.move.z, p.hasPos ? "K" : "-", p.hasRot ? "B" : "-", p.ground ? "Y" : "-", r.dx, r.dy, r.dz,
                 r.h, r.v, r.expectedY, r.mode, r.wasGround, Math.min(99, r.floorEnd), r.knocksUsed, knocks.size(),
                 k == null ? "" : k.x + " " + k.y + " " + k.z + " olasi=" + k.possible + " kesin=" + k.certain});
-        if (ring.size() > 16) {
+        if (ring.size() > 70) {
             ring.poll();
         }
         if (dumpIn > 0 && --dumpIn == 0) {
-            for (Object[] o : ring) {
-                d.plugin.getLogger().info(String.format(Locale.ROOT, "iz %d %.3f %.3f %.3f %s%s%s d=(%.4f %.4f %.4f) yatay=%.4f dikey=%.4f bek=%.4f mod=%s "
-                        + "yerdeydi=%s zemin=%.3f itme=%d/%d %s", o));
-            }
-            ring.clear();
+            dump(16);
         }
+    }
+
+    private void dump(int count) {
+        while (ring.size() > count) {
+            ring.poll();
+        }
+        for (Object[] o : ring) {
+            d.plugin.getLogger().info(String.format(Locale.ROOT, "iz %d %.3f %.3f %.3f %s%s%s d=(%.4f %.4f %.4f) yatay=%.4f dikey=%.4f bek=%.4f mod=%s "
+                    + "yerdeydi=%s zemin=%.3f itme=%d/%d %s", o));
+        }
+        ring.clear();
     }
 
     void flagged() {

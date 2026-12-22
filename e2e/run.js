@@ -1207,7 +1207,7 @@ async function oldClients ({ server, run, connect, tp, F, face, ticks, lookAt, t
       b.clearControlStates()
       await sleep(400)
       const f = await server.flags('Bot')
-      if (!ok(expected.some(k => f[k]), `${v} hile: ${name} -> ${JSON.stringify(f)}${error}`)) console.log(server.lines.slice(from).slice(-14).map(l => '      | ' + l).join('\n'))
+      if (!ok(expected.some(k => f[k]), `${v} hile: ${name} -> ${JSON.stringify(f)}${error}`)) console.log(server.lines.slice(from).slice(only ? -90 : -14).map(l => '      | ' + l).join('\n'))
       run('effect give Bot minecraft:instant_health 1 3')
     }
     await legitSuite(b, v + ': ')
