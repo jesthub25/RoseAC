@@ -1,5 +1,27 @@
 # Değişiklikler
 
+## 1.4.0
+
+### Yeni: Discord'dan sunucu yönetimi
+
+- **Konsol:** `/konsol komut` komutu gerçek konsolda çalıştırır ve çıktısını gösterir. Yazarken komutlar tamamlanır, uzun çıktı dosya olarak gelir, `stop` gibi komutlar onay ister. Yasaklı ve izinli komut listesi, kısayol düğmeleri, ayrı konsol rolü. Varsayılan olarak kapalıdır
+- **Canlı konsol kanalı:** konsol Discord kanalına akar; istersen o kanala yazılanlar komut olur. IP adresleri ve şifreler gizlenir
+- **Sohbet köprüsü:** oyun sohbeti ile Discord kanalı iki yönlü bağlanır; oyuncular kendi adı ve kafasıyla yazar
+- **Canlı durum paneli** ve herkese açık `/sunucu` komutu
+- **Grafik:** `/roseac grafik` son 1, 6 ya da 24 saatin oyuncu ve TPS grafiği. Günlük özete de eklenir
+- **Raporlar:** oyunda `/rapor <oyuncu> <sebep>`; Discord'da Üstlen, Haklı, Asılsız düğmeli kart; sonuç raporlayana bildirilir
+- **Sicil:** `uyar`, `not`, `sicil`. Uyarı oyuncunun ekranında çıkar
+- `/roseac` altında: envanter, temiz, koruma (60 korumayı Discord'dan ayarla), duyuru, mesaj, yenile
+- `/yonet` altında: bilgi, bakim, kapat (geri sayımlı), beyazliste, banlar, yenihesap
+- **OP bekçisi:** birine OP verilince, gizlice bir eklentiyle verilmiş olsa bile haber gelir; tek tıkla geri alınır
+- **TPS uyarısı** ve **giriş saldırısı uyarısı** (yeni hesapları tek tıkla durdur)
+- Uyarı kartlarına ikinci düğme sırası: Temiz, Uyar, Envanter, Sicil. Profilde can, konum, toplam oynama süresi, ilk giriş
+- Oyunda yeni komutlar: `/roseac uyar`, `not`, `sicil`, `temiz`, `raporlar`, `bakim`, `kapat`
+
+### Yükseltme
+
+Jar'ı değiştir, yeter. `config.yml` dosyana yeni `discord` bölümleri açıklamalarıyla eklenir, token ve ayarların kalır. Dosya ve webhook izinleri için botu `/roseac discord` içindeki davet bağlantısıyla bir kez daha ekle. Sohbetin Discord'dan oyuna gelmesi için Developer Portal'da **Message Content Intent** aç.
+
 ## 1.3.0
 
 ### Yeni

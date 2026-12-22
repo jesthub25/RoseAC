@@ -66,6 +66,11 @@ Her düzeyin 60 koruması ayrı ayrı `duzeyler/basit.yml`, `orta.yml`, `zor.yml
 | `/roseac at <oyuncu> [sebep]` | Sunucudan at |
 | `/roseac ban <oyuncu> [süre] [sebep]` | Yasakla. Süre `7d`, `12h`, `1d12h`; yazılmazsa süresiz |
 | `/roseac af <oyuncu>` | Yasağı kaldır |
+| `/roseac uyar <oyuncu> [sebep]` | Ekranında uyar, siciline işle |
+| `/roseac sicil <oyuncu>` | Cezaları, uyarıları, notları |
+| `/roseac not <oyuncu> <metin>` | Siciline yalnızca yetkililerin gördüğü not |
+| `/roseac temiz <oyuncu>` | Yanlış uyarı: puanlarını sil, 10 dakika kontrol etme |
+| `/roseac raporlar` | Açık raporlar. `ustlen`, `hakli`, `asilsiz <no>` |
 | `/roseac muaf <oyuncu> <10m\|1h\|kapat>` | Geçici muafiyet |
 | `/roseac sifirla <oyuncu>` | İhlalleri sıfırla |
 | `/roseac kontrol <Fly-A> <ayar> <değer>` | Tek kontrolün ayarı |
@@ -74,9 +79,13 @@ Her düzeyin 60 koruması ayrı ayrı `duzeyler/basit.yml`, `orta.yml`, `zor.yml
 | `/roseac bandalgasi` | Bekleyen toplu banları hemen uygula |
 | `/roseac durum` | TPS ve eklentinin yükü |
 | `/roseac kayit` | Kayıtların süresi, sayısı ve kapladığı yer |
+| `/roseac bakim <ac\|kapat> [sebep]` | Bakım modu: yalnızca `roseac.bakim` izni olanlar girer |
+| `/roseac kapat <5m\|iptal> [yeniden] [sebep]` | Geri sayımla kapat ya da yeniden başlat |
 | `/roseac yenile` | Dosyaları yeniden yükle |
 | `/roseac hakkinda` | Sürüm bilgisi |
 | `/roseac komutlar` | Komut listesi (metin) |
+
+Oyuncular için: `/rapor <oyuncu> <sebep>`
 
 ## İzinler
 
@@ -85,6 +94,8 @@ Her düzeyin 60 koruması ayrı ayrı `duzeyler/basit.yml`, `orta.yml`, `zor.yml
 | `roseac.admin` | op | Her şey |
 | `roseac.izle` | op | Menü, profil, geçmiş, ışınlanma |
 | `roseac.bildirim` | op | Hile bildirimleri |
+| `roseac.bakim` | op | Bakım modunda girebilir |
+| `roseac.rapor` | herkes | `/rapor` kullanabilir |
 | `roseac.muaf` | kimse | Hiç kontrol edilmez. `*` izni verilenlerde de geçerli olur |
 
 ## Ayarlar
@@ -142,18 +153,47 @@ MySQL'de boşalan yer yeni kayıtlara kullanılır; çok kayıt silindiğinde g�
 4. Discord'da Geliştirici Modu'nu aç. Kanalın ID'sini `kanal`, yetkili rolün ID'sini `yetkili-roller` satırına yaz, `/roseac yenile`.
 5. `/roseac discord dene`
 
-Token şifre gibidir: kimseyle paylaşma, sızarsa **Reset Token** ile yenile. Bot ayrı bir program değildir, eklentinin içinde çalışır; ayrıcalıklı izin (privileged intent) istemez.
+Token şifre gibidir: kimseyle paylaşma, sızarsa **Reset Token** ile yenile. Bot ayrı bir program değildir, eklentinin içinde çalışır; bilgisayar ya da hosting gerekmez.
 
 | Botta ne var | |
 |---|---|
 | Canlı uyarı kartı | Bir oyuncunun uyarıları tek mesajda güncellenir. Altında Profil, Geçmiş, Dondur, At, Yasakla düğmeleri |
 | Ceza mesajı | Sebep, kontrol, ölçümler; altında Geçmiş ve Affet |
-| Komutlar | `/roseac` durum, oyuncular, profil, gecmis, dondur, at, ban, af, sifirla, muaf, duzey, ozet, yardim |
+| `/roseac` | durum, oyuncular, profil, gecmis, sicil, envanter, ozet, grafik, raporlar, dondur, at, ban, af, uyar, not, temiz, sifirla, muaf, mesaj, duyuru, koruma, duzey, yenile, yardim |
+| `/konsol` | Sunucu konsolunda komut çalıştırır, çıktısını gösterir. Yazarken tamamlar, tehlikeli komutta onay ister, kısayol düğmeleri vardır |
+| Konsol kanalı | Konsol canlı akar; istersen o kanala yazılan mesaj komut olur. IP adresleri `***` görünür |
+| Sohbet köprüsü | Oyun sohbeti ile Discord kanalı bağlanır. Oyuncular kendi adı ve kafasıyla yazar; giriş, çıkış ve ölümler de düşer |
+| Canlı panel | Açık/kapalı, oyuncular, TPS, son 24 saat; her dakika kendini günceller |
+| `/yonet` | bilgi, bakim, kapat (geri sayımlı), kapatma-iptal, beyazliste, banlar, yenihesap |
+| `/sunucu` | Herkes için: sunucu açık mı, kimler oyunda, adres |
+| Raporlar | Oyuncular `/rapor` yazar, kart Discord'a düşer: Üstlen, Haklı, Asılsız. Raporlayana sonuç bildirilir |
+| Uyarılar | Birine OP verilince (geri alma düğmesiyle), TPS uzun süre düşünce, kısa sürede çok sayıda yeni hesap girince |
 | Hesap eşleme | Oyunda `/roseac bagla`, Discord'da `/bagla kod`. Oyundaki yetkin Discord'da da geçerli olur, istersen rol verilir |
 | Günlük özet | Her gün seçtiğin saatte son 24 saat |
 | Durum | Botun altında oyuncu sayısı ve TPS; sunucu açılınca ve kapanınca haber |
 
 Yetki: Discord yöneticileri, `yetkili-roller` ve hesabını eşlemiş `roseac.admin` sahipleri işlem yapar; `izleyici-roller` yalnızca bakar. OP oyunculara yalnızca Discord yöneticileri işlem yapabilir. Discord'dan yapılan her işlem oyundaki yetkililere ve konsola yazılır.
+
+#### Konsol
+
+```yaml
+discord:
+  konsol:
+    aktif: true
+    roller: ["ROL_ID"]        # boş = yalnızca Discord yöneticileri
+    yasakli: [op, deop]       # hiç çalışmaz, "execute ... run op" ile de olmaz
+    izinli: []                # doluysa yalnızca bunlar çalışır
+    onay: [stop, restart, "kick @a"]
+    kanal: "KANAL_ID"         # canlı konsol
+```
+
+Konsol rolü olan kişi sunucuda neredeyse her şeyi yapabilir. Rolü yalnızca güvendiğin kişilere ver ve iki adımlı doğrulama iste. `yasakli` listesi kazaları ve basit kötüye kullanımı önler; başka eklentilerin yetki komutlarını (ör. `lp`) da istemiyorsan listeye ekle ya da `izinli` kullan. Her komut, yazanın adıyla sunucu kaydına ve Discord'a düşer.
+
+#### Sohbet köprüsü ve kanaldan konsol
+
+Botun Discord mesajlarını okuyabilmesi için bir izin gerekir: [Developer Portal](https://discord.com/developers/applications) → botun → **Bot** → **Message Content Intent** aç, sonra `/roseac yenile`. Açmazsan geri kalan her şey çalışır, yalnızca Discord'da yazılanlar oyuna gelmez.
+
+1.3.0'da eklediğin bot, dosya ve webhook izinleri için `/roseac discord` içindeki davet bağlantısıyla bir kez daha eklenmeli (çıkarmana gerek yok).
 
 Bot ve webhook birlikte ayarlıysa kayıtlar botun kanalına gider; bot yazamazsa webhook devreye girer.
 
