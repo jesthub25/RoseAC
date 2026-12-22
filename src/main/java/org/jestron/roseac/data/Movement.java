@@ -43,6 +43,7 @@ public final class Movement {
     // Isinlanma
     private int waitingTeleports = 1;
     private int teleportTick;
+    private final int[] skipped = new int[4];
     private boolean teleportNext;
     /** Son isinlanmadan once yollanan olcum paketi. */
     private int teleportSeq;
@@ -98,6 +99,17 @@ public final class Movement {
         long now = System.nanoTime();
         balance = now - 5_000_000_000L;
         clockNow = clockMove = clockBefore = now;
+    }
+
+    /** Gelistirme: hareketler neden yargilanmadi. Okununca sifirlanir; iz kapaliysa null. */
+    public String debug() {
+        if (ring == null) {
+            return null;
+        }
+        String s = "iz durum: isinlanma=" + skipped[0] + " muaf=" + skipped[1] + " atlandi=" + skipped[2] + " denetlendi=" + skipped[3]
+                + " birikim=" + String.format(Locale.ROOT, "%.3f", advantage) + " bekleyen=" + waitingTeleports + " mod=" + last.mode;
+        Arrays.fill(skipped, 0);
+        return s;
     }
 
     void reset() {
@@ -289,11 +301,17 @@ public final class Movement {
         rotate(p);
         lastArrival = p.time;
         if (waitingTeleports > 0 || ownTeleport) {
+            if (ring != null) {
+                skipped[0]++;
+            }
             d.misc.skipMove();
             follow(nx, ny, nz, p);
             return;
         }
         if (d.consumeExempt() || d.bypassed() || d.inVehicle || d.player.isDead()) {
+            if (ring != null) {
+                skipped[1]++;
+            }
             d.misc.skipMove();
             follow(nx, ny, nz, p);
             if (d.player.isOnGround()) {
@@ -306,6 +324,7 @@ public final class Movement {
         MoveResult r = engine.move(d.move, in, d.view, nx, ny, nz, knocks);
         last = r;
         if (ring != null) {
+            skipped[r.skipped ? 2 : 3]++;
             trace(p, r);
         }
         lastPosition = p.hasPos;

@@ -343,6 +343,10 @@ public final class RoseCommand implements CommandExecutor, TabCompleter {
         }
         s.sendMessage(d.name + " | VL " + Alerts.number(d.totalVl()) + " | ping " + d.ping() + " (" + Math.round(Math.max(0, d.transactionPing)) + ") | "
                 + ClientName.of(d.protocol) + " | " + d.brand);
+        String trace = d.movement.debug();
+        if (trace != null) {
+            s.sendMessage(trace);
+        }
         for (CheckType t : CheckType.ALL) {
             if (d.flags[t.ordinal()] > 0) {
                 s.sendMessage(plugin.messages().text("menu.profil-ihlal", "kontrol", t.display(), "vl", Alerts.number(d.vl[t.ordinal()]), "adet", d.flags[t.ordinal()]));

@@ -65,7 +65,10 @@ jobs:
             ].map(([mc, java, yazilim = "paper", tr = false, duzey = "orta", db = "sqlite", eski = ""]) => ({ mc, java, yazilim, tr, duzey, db, eski }))
             const s = process.env.SECIM.trim()
             const plain = x => x.duzey === "orta" && x.db === "sqlite" && !x.eski
-            const pick = s === "hepsi" ? all : all.filter(x => (s === "hizli" ? ["1.16.5", "1.18.2", "1.21.11"] : s.split(/\s+/)).some(k => k === x.mc && !["folia", "spigot"].includes(x.yazilim) && plain(x) || x.eski && k === "eski" || k === x.yazilim && plain(x) || !plain(x) && !x.eski && (k === x.mc + ":" + x.duzey && x.db === "sqlite" || k === x.mc + ":" + x.db)))
+            const pick = s === "hepsi" ? all : all.filter(x => (s === "hizli" ? ["1.16.5", "1.18.2", "1.21.11"] : s.split(/\s+/)).some(k => k === x.mc && !["folia", "spigot"].includes(x.yazilim) && plain(x) || x.eski && k.startsWith("eski") || k === x.yazilim && plain(x) || !plain(x) && !x.eski && (k === x.mc + ":" + x.duzey && x.db === "sqlite" || k === x.mc + ":" + x.db)))
+            // eski=1.8.8+1.12.2: yalnizca bu istemciler
+            const own = s.match(/eski=(\S+)/)
+            if (own) pick.filter(x => x.eski).forEach(x => { x.eski = own[1].replace(/\+/g, " ") })
             console.log("liste=" + JSON.stringify({ include: pick }))
           ' >> "$GITHUB_OUTPUT"
 

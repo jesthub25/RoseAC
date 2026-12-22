@@ -1245,7 +1245,7 @@ async function oldClients ({ server, run, connect, tp, F, face, ticks, lookAt, t
       for (let i = 0; i < 6; i++) { b.attack(t); await sleep(650) }
       await tp(target, -28.5, F, 28.5)
     })
-    ok(!b.wasKicked && Date.now() - since > 60000, `${v}: ${Math.round((Date.now() - since) / 1000)} saniye bagli kaldi` + (b.wasKicked ? ', atildi: ' + b.wasKicked : ''))
+    if (!only) ok(!b.wasKicked && Date.now() - since > 60000, `${v}: ${Math.round((Date.now() - since) / 1000)} saniye bagli kaldi` + (b.wasKicked ? ', atildi: ' + b.wasKicked : ''))
     b.end()
     await sleep(1500)
   }
