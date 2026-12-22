@@ -4,6 +4,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
+import org.jestron.roseac.compat.Compat;
 
 /** Hazir kontrol odasi: ortasi camla bolunmus, isikli, kapali kutu. Yalnizca tamamen bos yere kurulur. */
 final class Room {
@@ -20,12 +21,11 @@ final class Room {
     static Location[] build(Location at) {
         World w = at.getWorld();
         int x = at.getBlockX(), y = at.getBlockY(), z = at.getBlockZ();
-        if (w == null || y - 1 < 1 || y + HEIGHT >= w.getMaxHeight()) {
+        if (w == null || y < Compat.minHeight(w) || y + HEIGHT >= w.getMaxHeight()) {
             return null;
         }
         for (int dx = -HALF_LENGTH; dx <= HALF_LENGTH; dx++) {
             for (int dz = -HALF_WIDTH; dz <= HALF_WIDTH; dz++) {
-                // Taban zeminle ayni hizada olabilir; onun ustu bos olmali
                 for (int dy = 0; dy < HEIGHT; dy++) {
                     if (!w.getBlockAt(x + dx, y + dy, z + dz).getType().isAir()) {
                         return null;

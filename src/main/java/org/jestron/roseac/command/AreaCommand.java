@@ -66,6 +66,8 @@ public final class AreaCommand implements TabExecutor {
                 if (at == null) {
                     say(p, "oda-dolu");
                 } else if (c.set(p, name, at[0], at[1])) {
+                    // Taban ayak hizasina gelir: kuran kisi bloga gomulmesin
+                    c.visit(p, c.areas().get(name));
                     say(p, "oda-kuruldu", "alan", name);
                 }
                 break;

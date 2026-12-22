@@ -1,5 +1,30 @@
 # Değişiklikler
 
+## 1.5.0
+
+### Yeni: rapor menüsü
+
+- Raporlar artık veritabanında, sen kapatana ya da oyuncu kontrol edilene kadar silinmez
+- `/rapormenu`: raporlanan oyuncular kafalarıyla, en çok raporlanan en önde, eşitse en yeni. Tek tıkla "en yeni" sırasına geçer
+- Oyuncuya tıklayınca ortadaki kağıtta bütün rapor sebepleri, iki solunda spawner ile **Kontrol çek**, ayrıca profil, ışınlanma, Haklı ve Asılsız
+- Raporu görüp çıkan oyuncu yarım saat daha raporlanabilir
+- Bir kişi aynı oyuncuyu 6 saatte bir raporlayabilir (`discord.rapor.ayni-oyuncu`)
+- Discord'da oyuncu başına tek rapor kartı
+
+### Yeni: hile kontrolü (SS)
+
+- `/kontrol <oyuncu>` ya da rapor menüsündeki spawner: oyuncu ve yetkili ayarladığın yerlere ışınlanır
+- `/kontrolalani`: birden çok alan, yetkili yeri, çıkış yeri, istersen hazır oda
+- Ekranda 1 dakika `/kontrol & /itiraf`, ardından AnyDesk kodu için 2 dakika. Kod hanesinden tanınır, süre durur; gelmezse "Hile kontrolüne gelmeme" yasağı
+- Kontrol sohbeti: ikisinin yazdığını yalnızca ikisi görür, oyuncu kontrol bitmeden çıkamaz
+- `/temiz <oyuncu>`: ikisi de HubThat'te ayarlı spawn'a gider, oyuncunun bütün raporları silinir
+- `/itiraf` (onaylı), kaçma yasağı, çıkış izni, süre uzatma, başka yetkilinin devralması, konuşma kaydı
+- Süreler ve cezalar `kontrol.yml` içinde. `/roseac help kontrol` adım adım anlatır
+
+### Yükseltme
+
+Jar'ı değiştir, yeter. Açık raporların veritabanına taşınır. `/roseac raporlar hakli <no>` yerine artık oyuncu adı yazılır.
+
 ## 1.4.0
 
 ### Yeni: Discord'dan sunucu yönetimi

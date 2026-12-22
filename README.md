@@ -70,7 +70,7 @@ Her düzeyin 60 koruması ayrı ayrı `duzeyler/basit.yml`, `orta.yml`, `zor.yml
 | `/roseac sicil <oyuncu>` | Cezaları, uyarıları, notları |
 | `/roseac not <oyuncu> <metin>` | Siciline yalnızca yetkililerin gördüğü not |
 | `/roseac temiz <oyuncu>` | Yanlış uyarı: puanlarını sil, 10 dakika kontrol etme |
-| `/roseac raporlar` | Açık raporlar. `ustlen`, `hakli`, `asilsiz <no>` |
+| `/roseac raporlar` | Raporlanan oyuncular. `ustlen`, `hakli`, `asilsiz <oyuncu>` |
 | `/roseac muaf <oyuncu> <10m\|1h\|kapat>` | Geçici muafiyet |
 | `/roseac sifirla <oyuncu>` | İhlalleri sıfırla |
 | `/roseac kontrol <Fly-A> <ayar> <değer>` | Tek kontrolün ayarı |
@@ -85,7 +85,14 @@ Her düzeyin 60 koruması ayrı ayrı `duzeyler/basit.yml`, `orta.yml`, `zor.yml
 | `/roseac hakkinda` | Sürüm bilgisi |
 | `/roseac komutlar` | Komut listesi (metin) |
 
-Oyuncular için: `/rapor <oyuncu> <sebep>`
+| Rapor ve hile kontrolü | |
+|---|---|
+| `/rapor <oyuncu> <sebep>` | Herkes: oyuncuyu bildir |
+| `/rapormenu [oyuncu]` | Raporlanan oyuncular, en çok raporlanan en önde |
+| `/kontrol <oyuncu>` | Oyuncuyu hile kontrolüne (SS) al |
+| `/kontrol` | Süren kontrolünün menüsü. `ban [süre] [sebep]`, `iptal`, `sure`, `kod`, `izin`, `liste` |
+| `/temiz <oyuncu>` | Oyuncu temiz: bırak, raporlarını sil |
+| `/kontrolalani` | Alanı kur: `oyuncu`, `yetkili`, `oda`, `cikis`, `git`, `sil`, `liste` |
 
 ## İzinler
 
@@ -95,6 +102,8 @@ Oyuncular için: `/rapor <oyuncu> <sebep>`
 | `roseac.izle` | op | Menü, profil, geçmiş, ışınlanma |
 | `roseac.bildirim` | op | Hile bildirimleri |
 | `roseac.bakim` | op | Bakım modunda girebilir |
+| `roseac.rapormenu` | op | Raporları görür ve kapatır |
+| `roseac.kontrol` | op | Hile kontrolü yapar; bu izni olan kontrole çekilemez |
 | `roseac.rapor` | herkes | `/rapor` kullanabilir |
 | `roseac.muaf` | kimse | Hiç kontrol edilmez. `*` izni verilenlerde de geçerli olur |
 
@@ -104,6 +113,7 @@ Oyuncular için: `/rapor <oyuncu> <sebep>`
 - `duzeyler/*.yml`: her kontrol için aktif, engelle, seviye (dusuk/orta/yuksek), ceza, ceza-vl, bildirim-vl; ayrıca CPS ve blok sınırı
 - `cezalar.yml`: kick, süreli ban, süresiz ban, konsol komutu, kademeli ceza, ban dalgası
 - `messages.yml`: bütün metinler (`&` ve `&#RRGGBB`). Gül ve RoseAC yazısı en üstte: `gul`, `logo`, `baslik`, `onek`
+- `kontrol.yml`: hile kontrolünün süreleri ve cezaları
 - `yardim.yml`: `/roseac help` konuları
 
 Ceza değiştirme örneği (`duzeyler/orta.yml`): Reach A yakalanınca 7 gün ban.
@@ -141,6 +151,39 @@ Her ihlal kendi zamanından itibaren sayılır. `3d` ise 12.10.2026 18:30'daki i
 
 MySQL'de boşalan yer yeni kayıtlara kullanılır; çok kayıt silindiğinde günde bir kez diske geri verilir.
 
+### Raporlar ve hile kontrolü (SS)
+
+**Kurulum**
+
+1. Oyuncunun duracağı yere geç: `/kontrolalani oyuncu`
+2. Yetkilinin duracağı yere geç: `/kontrolalani yetkili`
+
+Odan yoksa boş bir yerde `/kontrolalani oda` hazır oda kurar. Aynı anda birkaç kontrol için sona ad ekle: `/kontrolalani oyuncu ikinci`.
+
+**Raporlar:** `/rapor` ile gelenler veritabanında durur. `/rapormenu` oyuncuları kafalarıyla, en çok raporlanandan aza (eşitse en yeni önde) sıralar. Kafaya tıklayınca ortadaki kağıtta bütün sebepler, onun iki solundaki spawner'da **Kontrol çek** vardır; yalnızca oyuncu çevrimiçiyken çalışır. Bir kişi aynı oyuncuyu 6 saatte bir raporlayabilir, sıralamayı tek başına şişiremez.
+
+**Kontrol nasıl ilerler**
+
+1. Oyuncu ve yetkili alana ışınlanır. Oyuncunun ekranında 1 dakika `/kontrol & /itiraf` yazar.
+2. `/kontrol` yazınca (ya da 1 dakika dolunca) AnyDesk kodunu göndermek için 2 dakikası başlar.
+3. Kodu sohbete yazar. 9 ya da 10 haneli olduğu için kendiliğinden tanınır, süre durur, yetkiliye tıklayınca kopyalanan satır gelir.
+4. Kod gelmezse "Hile kontrolüne gelmeme" sebebiyle yasaklanır. `/itiraf` yazıp onaylarsa cezası daha kısadır.
+5. Yetkili `/kontrol` menüsünden yasaklar ya da `/temiz <oyuncu>` yazar. İkisi de HubThat'te ayarlı spawn'a gider (`/kontrolalani cikis` ile başka yer seçebilirsin) ve oyuncunun bütün raporları silinir.
+
+**Kontrol sohbeti:** oyuncu ile yetkilinin yazdıklarını yalnızca ikisi görür. Oyuncu kontrol bitene kadar başka yere yazamaz, genel sohbeti görmez, `/kontrol` ve `/itiraf` dışında komut kullanamaz. Yetkili her mesajı görür; genel sohbete yazmak için mesajın başına `!` koyar.
+
+| Ne olursa | Ne olur |
+|---|---|
+| Oyuncu oyundan çıkarsa | Toplam 3 dakika içinde dönmezse "Hile kontrolünden kaçma" ile yasaklanır. Dönerse kaldığı yerden sürer |
+| Yetkili çıkmasını isterse | Menüden **Çıkış izni** verir, kendiliğinden yasaklanmaz |
+| Oyuncu atılırsa (zaman aşımı, kick) | Kendiliğinden yasaklanmaz, karar yetkilide |
+| Yetkili çıkarsa | Oyuncunun süresi durur. Başka yetkili `/kontrol <oyuncu>` ile devralabilir; 5 dakikada kimse gelmezse cezasız biter |
+| Sunucu kapanırsa | Kimse ceza almaz, girince alandan çıkarılır |
+
+Süreler ve cezalar `kontrol.yml` içindedir. Konuşmalar `kontrol-kayitlari` klasörüne yazılır, 30 gün sonra silinir; AnyDesk kodu kayda, konsola ve Discord'a yazılmaz.
+
+AnyDesk kişinin bilgisayarını gösterir. Sunucu kurallarına kontrolü ve ne yapılacağını yaz, yetkililer yalnızca hile arasın ve şifre istemesin.
+
 ### Discord
 
 **Webhook** (kolay, yalnızca kayıt düşer): `config.yml` içinde `discord.aktif: true` yap, webhook adresini yaz, `/roseac yenile`. Uyarılar ile cezaları `uyari-webhook` ve `ceza-webhook` ile ayırabilirsin.
@@ -164,9 +207,9 @@ Token şifre gibidir: kimseyle paylaşma, sızarsa **Reset Token** ile yenile. B
 | Konsol kanalı | Konsol canlı akar; istersen o kanala yazılan mesaj komut olur. IP adresleri `***` görünür |
 | Sohbet köprüsü | Oyun sohbeti ile Discord kanalı bağlanır. Oyuncular kendi adı ve kafasıyla yazar; giriş, çıkış ve ölümler de düşer |
 | Canlı panel | Açık/kapalı, oyuncular, TPS, son 24 saat; her dakika kendini günceller |
-| `/yonet` | bilgi, bakim, kapat (geri sayımlı), kapatma-iptal, beyazliste, banlar, yenihesap |
+| `/yonet` | bilgi, kontroller, bakim, kapat (geri sayımlı), kapatma-iptal, beyazliste, banlar, yenihesap |
 | `/sunucu` | Herkes için: sunucu açık mı, kimler oyunda, adres |
-| Raporlar | Oyuncular `/rapor` yazar, kart Discord'a düşer: Üstlen, Haklı, Asılsız. Raporlayana sonuç bildirilir |
+| Raporlar | Raporlanan her oyuncu için tek kart, altında bütün sebepler: Üstlen, Haklı, Asılsız. Raporlayanlara sonuç bildirilir. Hile kontrolünün başlangıcı ve sonucu da düşer |
 | Uyarılar | Birine OP verilince (geri alma düğmesiyle), TPS uzun süre düşünce, kısa sürede çok sayıda yeni hesap girince |
 | Hesap eşleme | Oyunda `/roseac bagla`, Discord'da `/bagla kod`. Oyundaki yetkin Discord'da da geçerli olur, istersen rol verilir |
 | Günlük özet | Her gün seçtiğin saatte son 24 saat |

@@ -945,7 +945,7 @@ async function main () {
         await menu('/roseac help', 'Yardım')
         await sleep(700)
         const names = () => bot.currentWindow.slots.slice(0, 54).map(i => i ? i.name : '-')
-        ok(names()[10] === 'nether_star' && names().slice(9, 36).filter(n => n !== '-').length === 12, 'yardim konulari geldi')
+        ok(names()[10] === 'nether_star' && names().slice(9, 36).filter(n => n !== '-').length === 13, 'yardim konulari geldi')
         await click(10)
         await sleep(1700)
         ok(names().slice(18, 27).filter(n => n !== '-').length === 5, 'konunun adimlari sirayla acildi')
