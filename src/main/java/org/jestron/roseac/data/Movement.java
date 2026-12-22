@@ -44,6 +44,8 @@ public final class Movement {
     private int waitingTeleports = 1;
     private int teleportTick;
     private boolean teleportNext;
+    /** Son isinlanmadan once yollanan olcum paketi. */
+    private int teleportSeq;
     private boolean ownTeleport;
     /** Isinlanmadan hemen sonraki tiklerde genis tolerans (muafiyet degil: surekli isinlanmayla kacilamaz). */
     private int softTicks;
@@ -113,6 +115,7 @@ public final class Movement {
     void onTeleport(Pkt p) {
         waitingTeleports++;
         teleportTick = d.serverTick;
+        teleportSeq = p.sent;
         ownTeleport = false;
         knocks.clear();
     }
@@ -168,6 +171,12 @@ public final class Movement {
             packetsSinceAck = 0;
             emptyAcks = 0;
             return;
+        }
+        if (waitingTeleports > 0 && d.acked >= teleportSeq + 2) {
+            // Istemci isinlanmadan sonraki olcume cevap verdi: isinlanmayi coktan isledi, onayi yolda kaybolmus
+            // (ViaRewind ust uste gelen isinlanmalardan yalniz birini onaylar). Beklemek denetimi durdururdu.
+            waitingTeleports = 0;
+            teleportNext = true;
         }
         for (Knock k : knocks) {
             k.possible |= d.acked >= k.before;
