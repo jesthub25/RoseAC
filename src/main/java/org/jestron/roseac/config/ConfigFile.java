@@ -44,10 +44,30 @@ public final class ConfigFile {
     /** Sahibinin degistirdigi eski messages.yml: yalnizca dokunulmamis RoseAC yazilari gullu logoya cevrilir. */
     private static void upgrade(File f) throws IOException {
         String s = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
-        String n = rose(s);
+        String n = reports(rose(s));
         if (!n.equals(s)) {
             Files.write(f.toPath(), n.getBytes(StandardCharsets.UTF_8));
         }
+    }
+
+    /** 1.5.0: raporlar numarayla degil oyuncu adiyla anilir; {no} iceren eski metinler yenilenir. */
+    static String reports(String s) {
+        String[][] old = {
+                {"yetkili: \"{onek}&#ffd166Rapor #{no}: &f{oyuncu} &8- &7{sebep} &8({raporlayan})\"",
+                        "yetkili: \"{onek}&#ffd166Rapor: &f{oyuncu} &8- &7{sebep} &8({raporlayan}) &8\u2022 &#ffd166{adet} rapor\""},
+                {"satir: \"&#ffd166#{no} &f{oyuncu} &8- &7{sebep} &8({raporlayan}){inceleyen}\"",
+                        "satir: \"&f{oyuncu} &#ffd166{adet} rapor &8({kisi} kişi) &8- &7son: {sebep}{inceleyen}\""},
+                {"ustlenildi: \"{onek}&aRapor #{no} sende.\"", "ustlenildi: \"{onek}&a{oyuncu} raporları sende.\""},
+                {"kapatildi: \"{onek}&aRapor #{no} kapatıldı.\"", "kapatildi: \"{onek}&a{oyuncu} için {adet} rapor kapatıldı ve silindi.\""},
+        };
+        if (!s.contains("{no}") || s.contains("\nrapormenu:")) {
+            return s;
+        }
+        for (String[] r : old) {
+            s = s.replace(r[0], r[1]);
+        }
+        // Sahibinin degistirdigi satirlarda yalniz anlamsiz kalan numara silinir
+        return s.replace("#{no} ", "").replace(" #{no}", "");
     }
 
     static String rose(String s) {

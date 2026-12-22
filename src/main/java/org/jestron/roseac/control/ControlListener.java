@@ -45,7 +45,8 @@ public final class ControlListener implements Listener {
 
     // ------------------------------------------------------------------ sohbet ve komut
 
-    @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
+    /** Iptal edilmis iletiye de bakilir: susturulmus oyuncu kodunu gonderemedigi icin yasaklanmasin. */
+    @EventHandler(priority = EventPriority.LOWEST)
     public void onChat(AsyncPlayerChatEvent e) {
         if (controls.idle()) {
             return;
@@ -58,7 +59,7 @@ public final class ControlListener implements Listener {
             return;
         }
         s = controls.by(p);
-        if (s == null) {
+        if (s == null || e.isCancelled()) {
             return;
         }
         String mark = plugin.rules().publicMark, text = e.getMessage();

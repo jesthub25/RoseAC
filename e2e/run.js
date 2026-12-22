@@ -200,6 +200,8 @@ async function main () {
     fs.mkdirSync(path.join(dir, 'plugins', 'bStats'), { recursive: true })
     fs.writeFileSync(path.join(dir, 'plugins', 'bStats', 'config.yml'), 'enabled: false\n')
   }
+  // 1.4.0'dan kalan acik rapor
+  fs.writeFileSync(path.join(dir, 'plugins', 'RoseAC', 'durum.yml'), "raporlar:\n- '7|1766000000000|ACIK|Eskici|00000000-0000-4000-8000-000000000001|EskiSupheli|||world 1 2 3|VL 1.0|eski surumden rapor'\n- '8|1766000000000|HAKLI|Eskici|00000000-0000-4000-8000-000000000001|Kapanmis|||world 1 2 3|VL 1.0|kapanmis'\n")
   fs.writeFileSync(path.join(dir, 'eula.txt'), 'eula=true\n')
   fs.writeFileSync(path.join(dir, 'server.properties'), [
     'online-mode=false', 'max-players=60', 'server-port=25565', 'level-type=flat', 'spawn-protection=0', 'view-distance=5',
@@ -1324,6 +1326,9 @@ async function serverTests ({ server, run, connect, target, tp, F, configFile, d
   ok(r.file && r.file.data.subarray(1, 4).toString() === 'PNG' && /attachment:\/\/grafik.png/.test(r.text), 'grafik resmi: ' + (r.file ? r.file.data.length : r.text.slice(0, 200)) + ' bayt')
 
   // Rapor
+  r = await discord.command(viewer, 'raporlar')
+  ok(/EskiSupheli/.test(r.text) && /eski surumden rapor/.test(r.text) && !/Kapanmis/.test(r.text), '1.4.0 raporu veritabanina tasindi')
+  await server.ask('roseac raporlar asilsiz EskiSupheli', /EskiSupheli için 1 rapor kapatıldı/)
   target.chat('/rapor Konuk_1 ucuyor galiba')
   await said(/Raporun alındı/)
   const card = await until('rapor karti', () => inChannel(D.REPORT, /Rapor: Konuk/))

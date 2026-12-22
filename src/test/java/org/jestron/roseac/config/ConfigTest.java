@@ -167,6 +167,19 @@ public class ConfigTest {
         }
     }
 
+    /** Sahibinin duzenledigi 1.4.0 dosyasinda rapor numarasi yazisi kalmaz; geri kalanina dokunulmaz. */
+    @Test
+    public void oldReportMessagesAreRenewed() {
+        String old = "rapor:\n  kapali: \"benim yazim\"\n  yetkili: \"{onek}&#ffd166Rapor #{no}: &f{oyuncu} &8- &7{sebep} &8({raporlayan})\"\n"
+                + "  ustlenildi: \"&bRapor #{no} artik sende\"\n  kapatildi: \"{onek}&aRapor #{no} kapatıldı.\"\n";
+        String now = ConfigFile.reports(old);
+        assertFalse(now, now.contains("{no}"));
+        assertTrue(now, now.contains("\"benim yazim\"") && now.contains("\"&bRapor artik sende\"") && now.contains("{adet} rapor kapatıldı"));
+        YamlConfiguration m = resource("messages.yml");
+        assertTrue(now, now.contains("yetkili: \"" + m.getString("rapor.yetkili") + "\""));
+        assertEquals(now, ConfigFile.reports(now));
+    }
+
     /** Kontrol sisteminin iletileri: kodda gecen her anahtar dosyada, dosyadaki her anahtar kodda var. */
     @Test
     public void controlMessagesMatch() throws Exception {
