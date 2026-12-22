@@ -274,6 +274,32 @@ public class DiscordTest {
         server.close();
     }
 
+    /**
+     * Gercek Discord ile el sikisma (yalniz CANLI_DISCORD=true iken): TLS, HTTP, WebSocket ve maskeli cerceveler kabul ediliyor mu.
+     * Hesap gerekmez: anonim adres sorgusu, yetkisiz PATCH ve gecersiz kimlige gelen 4004 kapanisi.
+     */
+    @Test(timeout = 60000)
+    public void realDiscordSpeaksTheSameLanguage() throws Exception {
+        org.junit.Assume.assumeTrue("true".equals(System.getenv("CANLI_DISCORD")));
+        Http.Reply r = Http.send("GET", "https://discord.com/api/v10/gateway", "", null);
+        org.junit.Assume.assumeTrue("Discord'a ulasilamadi: " + r.code, r.ok());
+        assertEquals("wss://gateway.discord.gg", Json.text(r.json(), "url"));
+        r = Http.send("PATCH", "https://discord.com/api/v10/users/@me", "gecersiz", "{}");
+        assertEquals(r.body, 401, r.code);
+        WebSocket ws = WebSocket.connect("wss://gateway.discord.gg/?v=10&encoding=json", 15_000);
+        JsonObject hello = Http.parse(ws.read()).getAsJsonObject();
+        assertEquals(10, Json.number(hello, "op", -1));
+        assertTrue(Json.number(Json.child(hello, "d"), "heartbeat_interval", 0) > 1000);
+        ws.send(Json.object("op", 1, "d", null).toString());
+        assertEquals(11, Json.number(Http.parse(ws.read()).getAsJsonObject(), "op", -1));
+        ws.send(Json.object("op", 2, "d", Json.object("token", "gecersiz", "intents", 0, "properties", Json.object("os", "linux", "browser", "RoseAC", "device", "RoseAC"))).toString());
+        while (ws.read() != null) {
+            // Kapanisa kadar
+        }
+        assertEquals(4004, ws.closeCode);
+        System.out.println("Gercek Discord: TLS, HTTP, WebSocket ve kapanis kodu tamam");
+    }
+
     @Test
     public void linksAreOneTimeAndSurviveRestart() throws Exception {
         File f = new File(folder.getRoot(), "discord-hesaplar.yml");

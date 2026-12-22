@@ -8,6 +8,7 @@ const path = require('path')
 const { spawn } = require('child_process')
 const { once } = require('events')
 const { Vec3 } = require('vec3')
+const D = require('./discord')
 
 const [version, software, jar] = process.argv.slice(2)
 const [, minor, patch = 0] = version.split('.').map(Number)
@@ -65,6 +66,7 @@ class Server {
     const args = ['-Xmx2G', '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dterminal.jline=false', '-Dterminal.ansi=false']
     if (process.env.TR_LOCALE === 'true') args.push('-Duser.language=tr', '-Duser.country=TR')
     args.push(crowd ? '-Droseac.olcum=true' : '-Droseac.iz=Bot,Uzak')
+    args.push('-Droseac.discord=http://127.0.0.1:8198/api/v10')
     args.push('-jar', 'server.jar', 'nogui')
     this.proc = spawn('java', args, { cwd: dir })
     let rest = ''
@@ -857,7 +859,8 @@ async function main () {
         await click(3, 0, 6)
         ok(bot.inventory.items().length === before, 'menuden esya alinamiyor')
         await click(49)
-        await click(16)
+        ok(bot.currentWindow && [4, 10, 11, 12, 14, 15, 16, 20, 22, 24, 30, 31, 32, 40].every(i => bot.currentWindow.slots[i]) && bot.currentWindow.slots[4].name === 'rose_bush', 'ana menu eksiksiz, basinda gul')
+        await click(22)
         ok(bot.currentWindow && JSON.stringify(bot.currentWindow.title).includes('Oyuncular'), 'oyuncu menusu')
         bot.closeWindow(bot.currentWindow)
         await menu('/roseac profil Hedef', 'Hedef')
@@ -1001,7 +1004,7 @@ async function main () {
       bot.on('physicsTick', h)
       await until('atilma', () => bot.wasKicked || Date.now() > end, 26000)
       bot.removeListener('physicsTick', h)
-      ok(!!bot.wasKicked && /RoseAC/.test(bot.wasKicked), 'hileci atildi: ' + String(bot.wasKicked).slice(0, 90))
+      ok(!!bot.wasKicked && /\u2740|\\u2740/.test(bot.wasKicked) && /Kontrol/.test(bot.wasKicked), 'hileci atildi, ekranda gul logosu: ' + String(bot.wasKicked).slice(0, 90))
       await sleep(1000)
       cardOk(seen.filter(m => /cezalandırıldı/.test(m.toString())).map(m => JSON.stringify(m.json)).pop() || '', 'ceza bildiriminin ustune gelince bilgiler gorunuyor')
       target.chat('/roseac git Bot')
@@ -1042,6 +1045,9 @@ async function main () {
       await server.ask('roseac yenile', /Ayarlar yenilendi/).then(() => ok(true, '/roseac yenile'), x => ok(false, x.message))
     }
 
+    const discord = new D.FakeDiscord(8198)
+    await botTests({ server, run, connect, target, tp, F, configFile, hooks, discord }).catch(x => ok(false, 'Discord botu: ' + x.message))
+
     console.log('== Yasal oyun, 120 ms gecikmeli baglantiyla')
     laggyProxy(25570, 25565, 120, 35)
     await sleep(1500)
@@ -1069,6 +1075,10 @@ async function main () {
       const had = await info()
       ok(had.count > 0, `sure dolmadan kayitlar duruyor: ${had.count} ihlal, ${had.size} KB`)
       run('roseac kontrol Fly-B ceza yok')
+      const soon = new Date(Date.now() + 65000)
+      const clock = soon.toTimeString().slice(0, 5)
+      fs.writeFileSync(configFile, fs.readFileSync(configFile, 'utf8').replace(/gunluk-ozet: .*/, `gunluk-ozet: "${clock}"`))
+      await server.ask('roseac yenile', /Ayarlar yenilendi/)
       fs.writeFileSync(configFile, fs.readFileSync(configFile, 'utf8').replace('ihlal-suresi: 30d', 'ihlal-suresi: 60s'))
       const last = await connect('Sureli', 25565)
       await sleep(65000) // oncekilerin hepsi 60 saniyeyi gecsin
@@ -1079,6 +1089,7 @@ async function main () {
       ok(cleaned.punished === had.punished && had.punished > 0, 'ceza kayitlari ayri sureyle duruyor: ' + cleaned.punished)
       for (let i = 0; i < 500; i++) { last._client.write('abilities', { flags: 2, flyingSpeed: 0.05, walkingSpeed: 0.1 }); if (i % 5 === 4) await sleep(20) }
       const born = Date.now()
+      ok(discord.messages.filter(m => /Son 24 saat/.test(JSON.stringify(m.body))).length === 1, 'gunluk ozet saatinde bir kez geldi: ' + clock)
       await sleep(2500)
       const full = await info()
       ok(full.count >= 300, `yeni ihlaller kaydedildi: ${full.count}, ${full.size} KB`)
@@ -1101,6 +1112,10 @@ async function main () {
     ok(bad.length === 0, 'konsolda eklenti hatasi yok' + (bad.length ? '\n' + bad.slice(0, 25).join('\n') : ''))
     for (const b of bots) b.end()
     await server.stop()
+    ok(discord.messages.some(m => /Sunucu kapandı/.test(JSON.stringify(m.body))) && discord.closes.includes(1000), 'bot kapanisi bildirdi ve duzgun ayrildi')
+    ok(discord.errors.length === 0, 'Discord kurallarina aykiri istek yok' + (discord.errors.length ? '\n' + [...new Set(discord.errors)].slice(0, 20).join('\n') : ''))
+    ok(!server.lines.some(l => l.includes(D.TOKEN)), 'token konsola hic yazilmadi')
+    discord.close()
     if (waveCheck) ok(waveCheck(), 'bekleyen ban sunucu kapanirken uygulandi')
     hook.close()
     if (failures.length) {
@@ -1118,6 +1133,228 @@ async function main () {
     if (server.proc) server.proc.kill('SIGKILL')
     process.exit(1)
   }
+}
+
+/** Botun butun yolu: kurulum, kartlar, dugmeler, pencereler, komutlar, hesap esleme, kopma, kanal hatasi. */
+async function botTests ({ server, run, connect, target, tp, F, configFile, hooks, discord }) {
+  console.log('== Discord botu')
+  const read = () => fs.readFileSync(configFile, 'utf8')
+  const set = async values => {
+    let text = read()
+    for (const [k, v] of Object.entries(values)) {
+      const line = new RegExp('^    ' + k + ': .*$', 'm')
+      if (!line.test(text)) throw new Error('config.yml icinde yok: ' + k)
+      text = text.replace(line, '    ' + k + ': ' + v)
+    }
+    fs.writeFileSync(configFile, text)
+    await server.ask('roseac yenile', /Ayarlar yenilendi/)
+  }
+  const status = async pattern => {
+    const end = Date.now() + 30000
+    let seen
+    do {
+      const from = server.lines.length
+      server.send('roseac discord')
+      await sleep(700)
+      seen = server.lines.slice(from).join('\n')
+      if (pattern.test(seen)) return seen
+    } while (Date.now() < end)
+    throw new Error('durum ' + pattern + ' olmadi:\n' + seen)
+  }
+  const admin = { id: '1001', name: 'gulyetkili', shown: 'Gül Yetkili', roles: [D.ADMIN_ROLE] }
+  const viewer = { id: '1002', name: 'bakici', roles: [D.VIEW_ROLE] }
+  const nobody = { id: '1003', name: 'yabanci' }
+  const owner = { id: '1004', name: 'sahip', admin: true }
+  const text = m => JSON.stringify(m.body)
+  const banned = n => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'banned-players.json'), 'utf8')).some(x => x.name === n) } catch (x) { return false } }
+
+  ok(/^ {2}bot:$/m.test(read()) && /Reset Token/.test(read()), 'eski config.yml bot bolumunu aciklamalariyla aldi')
+  await set({ aktif: 'true', token: '"yanlis-token"' })
+  await status(/Token geçersiz/)
+  ok(true, 'yanlis token aciklaniyor')
+  await set({ token: `"${D.TOKEN}"` })
+  const empty = await status(/hiçbir Discord sunucusunda değil/)
+  ok(empty.includes(`https://discord.com/oauth2/authorize?client_id=${D.APP}&scope=bot+applications.commands&permissions=`), 'davet baglantisi veriliyor')
+  discord.guilds = [{ id: D.GUILD, name: 'Gül Bahçesi' }]
+  await set({ kanal: `"${D.ALERTS}"`, 'ceza-kanal': `"${D.PUNISH}"`, 'yetkili-roller': `["${D.ADMIN_ROLE}"]`, 'izleyici-roller': `["${D.VIEW_ROLE}"]`, 'eslesen-rol': `"${D.LINK_ROLE}"` })
+  const up = await status(/bağlı.*Gül Bahçesi[\s\S]*#uyarilar[\s\S]*#cezalar/)
+  ok(up.length > 0 && discord.commands && discord.commands.length === 2, 'bot baglandi, komutlar yuklendi, kanallar bulundu')
+  await until('selam', () => discord.messages.some(m => m.channel === D.ALERTS && /Bot bağlandı/.test(text(m))))
+  await until('gul resmi', () => discord.avatar === 'gul')
+  ok(true, 'baglanti haberi ve gul resmi')
+  ok(discord.presences.some(p => /oyuncu \| TPS/.test(p)), 'durum yazisi: ' + discord.presences[discord.presences.length - 1])
+
+  // Yetkiler
+  let r = await discord.command(nobody, 'durum')
+  ok(r.hidden && /Yetkin yok/.test(r.text), 'yetkisiz kisi hicbir sey goremiyor')
+  r = await discord.command(viewer, 'durum')
+  ok(r.hidden && /Eklenti yükü/.test(r.text) && /TPS/.test(r.text), 'izleyici durumu goruyor')
+  r = await discord.command(viewer, 'dondur', { oyuncu: 'Hedef' })
+  ok(/Yetkin yok/.test(r.text), 'izleyici donduramiyor')
+  r = await discord.command(owner, 'durum', {}, { guild_id: '77' })
+  ok(/Burada kullanılamaz/.test(r.text), 'baska Discord sunucusu reddedildi')
+  r = await discord.complete(viewer, 'profil', 'oyuncu', 'hed')
+  ok(r.type === 8 && r.data.choices.length === 1 && r.data.choices[0].value === 'Hedef', 'oyuncu adi tamamlaniyor')
+  r = await discord.complete(nobody, 'profil', 'oyuncu', '')
+  ok(r.data.choices.length === 0, 'yetkisize oyuncu listesi verilmiyor')
+
+  // Canli kart
+  run('roseac kontrol Fly-B ceza yok')
+  let bad = await connect('Suclu_1', 25565)
+  await sleep(6500)
+  run('roseac sifirla Suclu_1')
+  const hack = async (b, n) => { for (let i = 0; i < n; i++) { b._client.write('abilities', { flags: 2, flyingSpeed: 0.05, walkingSpeed: 0.1 }); await sleep(120) } }
+  await hack(bad, 8)
+  const cards = () => discord.messages.filter(m => m.channel === D.ALERTS && /Şüpheli: Suclu/.test(text(m)))
+  await until('kart', () => cards().length > 0)
+  await sleep(3500)
+  await hack(bad, 8)
+  await until('kartin guncellenmesi', () => cards()[0].edits > 0)
+  const card = cards()[0]
+  ok(cards().length === 1 && /Fly B/.test(text(card)) && /▰/.test(text(card)), `uyarilar tek canli kartta toplandi (${card.edits} duzenleme)`)
+  const web = hooks.length
+  r = await discord.press(admin, D.FakeDiscord.button(card.body, 'Profil'))
+  ok(r.hidden && /Suclu/.test(r.text) && /Fly B/.test(r.text), 'Profil dugmesi')
+  r = await discord.press(admin, D.FakeDiscord.button(card.body, 'Geçmiş'))
+  const next = D.FakeDiscord.button(r.data, 'Sonraki')
+  ok(r.hidden && /Sayfa 1\/2/.test(r.text) && next, 'Gecmis dugmesi')
+  r = await discord.press(admin, next)
+  ok(r.type === 7 && /Sayfa 2\/2/.test(r.text), 'gecmis sayfasi ayni iletide degisiyor')
+  r = await discord.press(nobody, D.FakeDiscord.button(card.body, 'Dondur'))
+  ok(/Yetkin yok/.test(r.text), 'yetkisiz kisi dugmeyi kullanamiyor')
+  let from = server.lines.length
+  r = await discord.press(admin, D.FakeDiscord.button(card.body, 'Dondur'))
+  ok(/donduruldu/.test(r.text), 'Dondur dugmesi')
+  await sleep(500)
+  const stand = bad.entity.position.clone()
+  bad.setControlState('forward', true)
+  await sleep(1500)
+  bad.setControlState('forward', false)
+  ok(bad.entity.position.distanceTo(stand) < 0.8, 'Discord ile dondurulan oyuncu yuruyemiyor')
+  ok(server.lines.slice(from).some(l => /\[Discord\] Gül Yetkili: Suclu_1 donduruldu/.test(l)), 'islem oyundaki yetkililere duyuruldu')
+  await until('kart notu', () => /Donduruldu - Gül Yetkili/.test(text(card)))
+  ok(/çözüldü/.test((await discord.press(admin, D.FakeDiscord.button(card.body, 'Dondur'))).text), 'yeniden basinca cozuldu')
+  r = await discord.press(admin, D.FakeDiscord.button(card.body, 'At'))
+  ok(r.type === 9 && /Suclu_1/.test(r.data.title), 'At dugmesi sebep soruyor')
+  r = await discord.submit(admin, r.data.custom_id, { sebep: 'Deneme §csebebi' })
+  await sleep(1200)
+  ok(/atıldı/.test(r.text) && /Deneme sebebi/.test(String(bad.wasKicked)), 'Discord ile atildi: ' + String(bad.wasKicked).slice(0, 60))
+  await until('ceza iletisi', () => discord.messages.some(m => m.channel === D.PUNISH && /sunucudan atıldı/.test(text(m)) && /Gül Yetkili/.test(text(m)) && /@here/.test(text(m))))
+  bad = await connect('Suclu_1', 25565)
+  await sleep(1500)
+  r = await discord.press(admin, D.FakeDiscord.button(card.body, 'Yasakla'))
+  ok(r.type === 9 && r.data.components.length === 2, 'Yasakla dugmesi sure ve sebep soruyor')
+  const form = r.data.custom_id
+  r = await discord.submit(admin, form, { sure: 'uzun', sebep: '' })
+  ok(/Süre anlaşılamadı/.test(r.text) && !banned('Suclu_1'), 'anlasilmayan surede ban atilmiyor')
+  r = await discord.submit(admin, form, { sure: '7 gün', sebep: '' })
+  await sleep(1500)
+  ok(/7 gün/.test(r.text) && banned('Suclu_1') && /yasaklandın/.test(String(bad.wasKicked)), 'Discord ile yasaklandi')
+  const judged = await until('ban iletisi', () => discord.messages.find(m => m.channel === D.PUNISH && /yasaklandı/.test(text(m)) && /Suclu/.test(text(m))))
+  r = await discord.press(admin, D.FakeDiscord.button(judged.body, 'Affet'))
+  await sleep(500)
+  ok(/kaldırıldı/.test(r.text) && !r.hidden && !banned('Suclu_1'), 'Affet dugmesi yasagi kaldirdi')
+  ok(/yasaklı değil/.test((await discord.command(admin, 'af', { oyuncu: 'Suclu_1' })).text), 'yasakli olmayan affedilmiyor')
+  ok(/Geçersiz/.test((await discord.command(admin, 'ban', { oyuncu: 'x; op Suclu_1' })).text), 'bozuk oyuncu adi reddedildi')
+
+  // Komutlar
+  bad = await connect('Suclu_1', 25565)
+  await sleep(1500)
+  ok(/Suclu/.test((await discord.command(viewer, 'oyuncular')).text), '/roseac oyuncular')
+  ok(/İstemci/.test((await discord.command(viewer, 'profil', { oyuncu: 'hedef' })).text), '/roseac profil')
+  ok(/çevrimiçi değil/.test((await discord.command(viewer, 'profil', { oyuncu: 'Yok' })).text), 'cikmis oyuncunun profili')
+  ok(/Sayfa 2/.test((await discord.command(viewer, 'gecmis', { oyuncu: 'Suclu_1', sayfa: 2 })).text), '/roseac gecmis')
+  ok(/En çok işaretlenen/.test((await discord.command(viewer, 'ozet')).text), '/roseac ozet')
+  ok(/bagla/.test((await discord.command(viewer, 'yardim')).text), '/roseac yardim')
+  r = await discord.command(admin, 'muaf', { oyuncu: 'Suclu_1', sure: '1h' })
+  ok(/1 saat/.test(r.text) && !r.hidden, '/roseac muaf')
+  ok(/sıfırlandı/.test((await discord.command(admin, 'sifirla', { oyuncu: 'Suclu_1' })).text), '/roseac sifirla')
+  const other = level === 'zor' ? 'basit' : 'zor'
+  r = await discord.command(admin, 'duzey', { duzey: other })
+  ok(new RegExp('koruma-duzeyi: ' + other).test(read()), '/roseac duzey: ' + r.text.slice(0, 90))
+  await discord.command(admin, 'duzey', { duzey: level })
+  ok(new RegExp('koruma-duzeyi: ' + level).test(read()), 'duzey geri alindi')
+
+  // Hesap esleme
+  const chat = []
+  const onChat = m => chat.push(m)
+  target.on('messagestr', onChat)
+  run('op Hedef')
+  await sleep(500)
+  target.chat('/roseac bagla')
+  const code = (await until('kod', () => chat.map(m => m.match(/bagla ([A-Z0-9]{6})/)).find(x => x)))[1]
+  ok(/Kod yanlış/.test((await discord.command(nobody, 'bagla', { kod: 'AAAAAA' })).text), 'yanlis kod reddedildi')
+  r = await discord.command(nobody, 'bagla', { kod: code })
+  ok(/Hesabın eşlendi/.test(r.text) && r.hidden, 'hesap eslendi')
+  await until('oyunda haber', () => chat.some(m => /Discord hesabın eşlendi: yabanci/.test(m)))
+  await until('rol', () => discord.roles.some(x => x.join() === `PUT,${nobody.id},${D.LINK_ROLE}`))
+  ok(/Kod yanlış/.test((await discord.command(viewer, 'bagla', { kod: code })).text), 'kod ikinci kez kullanilamiyor')
+  ok(/Eklenti yükü/.test((await discord.command(nobody, 'durum')).text), 'eslenen OP komutlari kullanabiliyor')
+  ok(/sunucu yetkilisi/.test((await discord.command(admin, 'ban', { oyuncu: 'Hedef' })).text) && !banned('Hedef'), 'Discord yoneticisi olmayan, OP oyuncuyu yasaklayamiyor')
+  run('deop Hedef')
+  await sleep(500)
+  ok(/Yetkin yok/.test((await discord.command(nobody, 'durum')).text), 'oyundaki yetkisi alininca Discord yetkisi de gitti')
+  run('op Hedef')
+  await sleep(500)
+
+  // Kopma
+  const resumed = discord.resumed
+  discord.drop()
+  await until('surdurme', () => discord.resumed > resumed, 15000)
+  await sleep(500)
+  ok(/TPS/.test((await discord.command(viewer, 'durum')).text) && discord.identified === 2, `kopunca kaldigi yerden devam etti (${discord.identified} kimlik)`)
+
+  // Yazilamayan kanal: webhook devreye girer
+  await set({ kanal: `"${D.CLOSED}"` })
+  await status(/göremiyor/)
+  run('roseac muaf Suclu_1 kapat')
+  await sleep(500)
+  await hack(bad, 8)
+  await until('webhook yedegi', () => hooks.slice(web).some(([u, b]) => u === '/uyari' && /Suclu/.test(b)), 12000)
+  ok(true, 'kanala yazilamayinca uyari webhook ile geldi')
+  await set({ kanal: `"${D.ALERTS}"` })
+  await status(/#uyarilar/)
+
+  // Oyun ici yeni araclar
+  await tp(target, 0.5, F, 0.5)
+  run('tp Suclu_1 8.5 ' + F + ' 8.5')
+  await sleep(1500)
+  const home = target.entity.position.clone()
+  target.chat('/roseac izle Suclu_1')
+  await until('izleyici modu', () => target.game.gameMode === 'spectator' && target.entity.position.distanceTo(new Vec3(8.5, F, 8.5)) < 4, 8000)
+  target.chat('/roseac izle')
+  await until('geri donus', () => target.game.gameMode === 'survival' && target.entity.position.distanceTo(home) < 2, 8000)
+  await sleep(2500)
+  ok(Object.keys(await server.flags('Hedef')).length === 0, 'izleme modu: gidip geldi, isaretlenmedi')
+  chat.length = 0
+  target.chat('/roseac hakkinda')
+  await until('gul', () => chat.filter(m => /█/.test(m)).length === 9)
+  ok(chat.some(m => /RoseAC \d/.test(m)) && chat.some(m => /Gül Bahçesi/.test(m)), 'hakkinda: piksel gul')
+  const opened = once(target, 'windowOpen')
+  target.chat('/roseac profil Suclu_1')
+  await Promise.race([opened, sleep(8000)])
+  await sleep(500)
+  const click = async slot => { await Promise.race([target.clickWindow(slot, 0, 0).catch(() => {}), sleep(1000)]); await sleep(800) }
+  await click(30)
+  ok(target.currentWindow && /Emin misin/.test(JSON.stringify(target.currentWindow.title)), 'atmadan once onay soruluyor')
+  await click(11)
+  ok(/Hile kullanımı/.test(String(bad.wasKicked)), 'menuden atildi')
+  target.chat('/roseac ban Suclu_1 1d12h test sebebi')
+  await until('komutla ban', () => banned('Suclu_1'))
+  ok(chat.some(m => /yasaklandı: 1 gün 12 saat \(test sebebi\)/.test(m)), '/roseac ban sureyi ve sebebi anladi')
+  target.chat('/roseac af Suclu_1')
+  await until('komutla af', () => !banned('Suclu_1'))
+  target.chat('/roseac ban Hedef')
+  await until('kendin', () => chat.some(m => /kendine yapamazsın/.test(m)))
+  target.chat('/roseac bagla kaldir')
+  await until('rolun alinmasi', () => discord.roles.some(x => x.join() === `DELETE,${nobody.id},${D.LINK_ROLE}`))
+  ok(true, 'eslesme kaldirildi, rol geri alindi')
+  from = discord.messages.length
+  await server.ask('roseac discord dene', /Deneme mesajı gönderildi/)
+  await until('deneme iletileri', () => discord.messages.slice(from).filter(m => /Deneme/.test(text(m))).length === 2)
+  ok(true, 'deneme iki kanala da dustu')
+  target.removeListener('messagestr', onChat)
+  run('deop Hedef')
 }
 
 // Bot kutuphanesi giris sirasinda erken gelen paketlerde hata firlatabiliyor; bu eklentinin hatasi degildir

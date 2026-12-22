@@ -101,7 +101,7 @@ final class Bot implements Gateway.Watcher {
         synchronized (channels) {
             channels.clear();
         }
-        if (state == State.READY) {
+        if (state == State.READY || state == State.NO_GUILD) {
             run(this::setup);
         }
     }

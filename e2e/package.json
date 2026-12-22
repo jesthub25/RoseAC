@@ -6,6 +6,7 @@
     "minecraft-data": "3.120.0",
     "mineflayer": "4.39.1",
     "prismarine-physics": "1.11.1",
-    "vec3": "^0.1.10"
+    "vec3": "^0.1.10",
+    "ws": "^8.18.0"
   }
 }
