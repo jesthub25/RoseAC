@@ -213,7 +213,8 @@ async function main () {
       bot._client.on('entity_velocity', p => { const x = bot.entities[p.entityId]; if (x) process.nextTick(() => x.velocity.set(p.velocity.x, p.velocity.y, p.velocity.z)) })
     }
     let joined = false
-    await Promise.race([once(bot, 'spawn').then(() => { joined = true }), sleep(30000).then(() => {
+    const refused = new Promise((resolve, reject) => bot.once('end', () => { if (!joined) reject(new Error(username + ' alinmadi')) }))
+    await Promise.race([refused, once(bot, 'spawn').then(() => { joined = true }), sleep(30000).then(() => {
       if (!joined) { bot.end(); throw new Error(username + ' baglanamadi') }
     })])
     return bot
@@ -1096,6 +1097,7 @@ async function main () {
 
     const discord = new D.FakeDiscord(8198)
     await botTests({ server, run, connect, target, tp, F, configFile, hooks, discord }).catch(x => ok(false, 'Discord botu: ' + x.message))
+    await serverTests({ server, run, connect, target, tp, F, configFile, discord }).catch(x => ok(false, 'Sunucu yonetimi: ' + (x.stack || x.message)))
 
     console.log('== Yasal oyun, 120 ms gecikmeli baglantiyla')
     laggyProxy(25570, 25565, 120, 35)
@@ -1138,7 +1140,10 @@ async function main () {
       ok(cleaned.punished === had.punished && had.punished > 0, 'ceza kayitlari ayri sureyle duruyor: ' + cleaned.punished)
       for (let i = 0; i < 500; i++) { last._client.write('abilities', { flags: 2, flyingSpeed: 0.05, walkingSpeed: 0.1 }); if (i % 5 === 4) await sleep(20) }
       const born = Date.now()
-      ok(discord.messages.filter(m => /Son 24 saat/.test(JSON.stringify(m.body))).length === 1, 'gunluk ozet saatinde bir kez geldi: ' + clock)
+      const day = discord.messages.filter(m => m.channel === D.ALERTS && /📊 Son 24 saat/.test(JSON.stringify(m.body)))
+      ok(discord.messages.some(m => /TPS düzeldi/.test(JSON.stringify(m.body))), 'TPS duzelince uyari guncellendi')
+      ok(discord.messages.find(m => m.channel === D.PANEL).edits > 1, 'panel kendini guncelliyor')
+      ok(day.length === 1 && day[0].file && day[0].file.name === 'grafik.png', 'gunluk ozet saatinde bir kez geldi: ' + clock)
       await sleep(2500)
       const full = await info()
       ok(full.count >= 300, `yeni ihlaller kaydedildi: ${full.count}, ${full.size} KB`)
@@ -1161,6 +1166,7 @@ async function main () {
     ok(bad.length === 0, 'konsolda eklenti hatasi yok' + (bad.length ? '\n' + bad.slice(0, 25).join('\n') : ''))
     for (const b of bots) b.end()
     await server.stop()
+    ok(discord.messages.filter(m => m.channel === D.PANEL).length === 1 && /Kapalı/.test(JSON.stringify(discord.messages.find(m => m.channel === D.PANEL).body)), 'panel tek ileti ve kapaninca kirmizi')
     ok(discord.messages.some(m => /Sunucu kapandı/.test(JSON.stringify(m.body))) && discord.closes.includes(1000), 'bot kapanisi bildirdi ve duzgun ayrildi')
     ok(discord.errors.length === 0, 'Discord kurallarina aykiri istek yok' + (discord.errors.length ? '\n' + [...new Set(discord.errors)].slice(0, 20).join('\n') : ''))
     ok(!server.lines.some(l => l.includes(D.TOKEN)), 'token konsola hic yazilmadi')
@@ -1182,6 +1188,229 @@ async function main () {
     if (server.proc) server.proc.kill('SIGKILL')
     process.exit(1)
   }
+}
+
+/** Konsol, sohbet, panel, rapor, sicil, bakim, kapatma, OP bekcisi, giris saldirisi. */
+async function serverTests ({ server, run, connect, target, tp, F, configFile, discord }) {
+  console.log('== Discord ile sunucu yonetimi')
+  const read = () => fs.readFileSync(configFile, 'utf8')
+  const set = async sections => {
+    let text = read()
+    for (const [s, values] of Object.entries(sections)) {
+      const at = text.search(new RegExp('^  ' + s + ':$', 'm'))
+      if (at < 0) throw new Error('bolum yok: ' + s)
+      let tail = text.slice(at)
+      for (const [k, v] of Object.entries(values)) {
+        if (!new RegExp('^    ' + k + ': .*$', 'm').test(tail)) throw new Error('ayar yok: ' + s + '.' + k)
+        tail = tail.replace(new RegExp('^    ' + k + ': .*$', 'm'), '    ' + k + ': ' + v)
+      }
+      text = text.slice(0, at) + tail
+    }
+    fs.writeFileSync(configFile, text)
+    await server.ask('roseac yenile', /Ayarlar yenilendi/)
+  }
+  const status = async pattern => {
+    const end = Date.now() + 30000
+    let seen
+    do {
+      const from = server.lines.length
+      server.send('roseac discord')
+      await sleep(700)
+      seen = server.lines.slice(from).join('\n')
+      if (pattern.test(seen)) return seen
+    } while (Date.now() < end)
+    throw new Error('durum ' + pattern + ' olmadi:\n' + seen)
+  }
+  const text = m => JSON.stringify(m.body)
+  const admin = { id: '1001', name: 'gulyetkili', shown: 'Gül Yetkili', roles: [D.ADMIN_ROLE] }
+  const viewer = { id: '1002', name: 'bakici', roles: [D.VIEW_ROLE] }
+  const nobody = { id: '1005', name: 'gecerken' }
+  const owner = { id: '1004', name: 'sahip', admin: true }
+  const operator = { id: '1006', name: 'konsolcu', roles: [D.CONSOLE_ROLE] }
+  const button = D.FakeDiscord.button
+  const inChannel = (c, r, from = 0) => discord.messages.slice(from).find(m => m.channel === c && r.test(text(m)))
+  const chat = []
+  const onChat = m => chat.push(m)
+  target.on('messagestr', onChat)
+  const said = (r, what) => until(what || String(r), () => chat.some(m => r.test(m)))
+  let r
+
+  ok(/Konsol kapalı/.test((await discord.command(owner, 'konsol', { komut: 'list' })).text), 'konsol ayarla acilana kadar kapali')
+  discord.denyIntents = true
+  await set({ konsol: { aktif: 'true', roller: `["${D.CONSOLE_ROLE}"]`, kanal: `"${D.CONSOLE}"`, 'kanaldan-komut': 'true' }, sohbet: { kanal: `"${D.CHAT}"` }, panel: { kanal: `"${D.PANEL}"`, ad: '"Gül Sunucusu"', adres: '"oyna.gul.net"' }, rapor: { kanal: `"${D.REPORT}"`, bekleme: '5' }, izleme: { 'dusuk-tps': '21', 'giris-saldirisi': '3' } })
+  await status(/Message Content Intent/)
+  ok(/TPS/.test((await discord.command(viewer, 'durum')).text), 'mesaj izni verilmemisse bot onsuz calisiyor ve nedenini yaziyor')
+  discord.denyIntents = false
+  await set({})
+  await until('mesaj izniyle baglanti', () => discord.intents === 33280, 20000)
+  const all = await status(/Sohbet: #sohbet[\s\S]*Panel: #durum[\s\S]*Konsol: #konsol/)
+  ok(/Rapor kanalı: #raporlar/.test(all) && !/Message Content/.test(all), 'butun kanallar bulundu')
+
+  // Konsol
+  r = await discord.command(admin, 'konsol', { komut: 'list' })
+  ok(r.hidden && /Konsol yetkin yok/.test(r.text), 'yetkili rolu konsola yetmiyor')
+  r = await discord.command(operator, 'konsol', { komut: '/list' })
+  ok(r.hidden && /Hedef/.test(r.text), 'konsol komutunun ciktisi geldi: ' + r.text.slice(80, 230))
+  ok(server.lines.some(l => /Discord konsol: konsolcu \(1006\) -> list/.test(l)), 'kimin yazdigi sunucu kaydinda')
+  r = await discord.command(operator, 'konsol', { komut: 'roseac durum' })
+  ok(/Eklenti yükü/.test(r.text) && !/§/.test(r.text), 'eklenti komutunun ciktisi renksiz geldi')
+  ok(/Böyle bir komut yok|Unknown/.test((await discord.command(operator, 'konsol', { komut: 'yokboylekomut' })).text), 'olmayan komut soyleniyor')
+  for (const c of ['op konsolcu', 'minecraft:op konsolcu', 'execute as @a run op konsolcu', 'deop Hedef']) ok(/Discord'dan çalıştırılamaz/.test((await discord.command(operator, 'konsol', { komut: c })).text), 'yasakli: ' + c)
+  r = await discord.command(operator, 'konsol', { komut: 'say adresim 10.20.30.40 tamam' })
+  ok(/adresim \*\*\* tamam/.test(r.text), 'IP adresi gizlendi')
+  r = await discord.command(operator, 'konsol', { komut: 'say ' + 'gul '.repeat(950) })
+  ok(r.file && r.file.name === 'cikti.txt' && r.file.data.length > 3500, 'uzun cikti dosya olarak geldi')
+  r = await discord.command(operator, 'konsol', { komut: 'stop' })
+  const yes = button(r.data, 'Evet, yap')
+  ok(/Emin misin/.test(r.text) && yes, 'stop once onay istiyor')
+  ok(/senin değil/.test((await discord.press(owner, yes)).text), 'baskasinin onayina basilamiyor')
+  ok(/Vazgeçildi/.test((await discord.press(operator, button(r.data, 'Vazgeç'))).text) && /Süresi geçti/.test((await discord.press(operator, yes)).text), 'vazgecince onay gecersiz')
+  r = await discord.command(operator, 'konsol', { komut: 'kill Yokboyle' })
+  r = await discord.press(operator, button(r.data, 'Evet, yap'))
+  ok(r.type === 7 && /kill Yokboyle/.test(r.text), 'onaylaninca calisti')
+  r = await discord.complete(operator, 'konsol', 'komut', 'time set d')
+  ok(r.data.choices.some(c => c.value === 'time set day'), 'konsol komutu tamamlaniyor: ' + r.data.choices.map(c => c.value).join(', '))
+  ok((await discord.complete(admin, 'konsol', 'komut', 'time')).data.choices.length === 0, 'yetkisize komut listesi verilmiyor')
+  r = await discord.command(operator, 'konsol')
+  const quick = button(r.data, '/list')
+  ok(quick && button(r.data, 'Komut yaz'), 'kisayollar')
+  ok(/Hedef/.test((await discord.press(operator, quick)).text), 'kisayol calisti')
+  r = await discord.press(operator, button(r.data, 'Komut yaz'))
+  ok(r.type === 9 && /Hedef/.test((await discord.submit(operator, r.data.custom_id, { komut: 'list' })).text), 'komut yazma penceresi')
+  run('say canli-konsol-denemesi')
+  await until('konsol akisi', () => inChannel(D.CONSOLE, /canli-konsol-denemesi/))
+  ok(discord.messages.filter(m => m.channel === D.CONSOLE).every(m => m.body.content.length <= 2000), 'konsol kanala canli akiyor')
+  let id = discord.write(operator, D.CONSOLE, 'say kanaldan-yazildi')
+  await until('kanaldan komut', () => server.lines.some(l => /\] ?kanaldan-yazildi/.test(l)) && discord.reactions.some(x => x[0] === id && x[1] === '✅'))
+  id = discord.write(nobody, D.CONSOLE, 'say olmamali')
+  await until('yetkisiz yazar', () => discord.reactions.some(x => x[0] === id && x[1] === '⛔'))
+  id = discord.write(owner, D.CONSOLE, 'stop')
+  await until('kanaldan stop', () => discord.reactions.some(x => x[0] === id && x[1] === '⛔') && inChannel(D.CONSOLE, /onay istiyor/))
+  ok(!server.lines.some(l => /\] ?olmamali/.test(l)), 'konsol kanali: yetkili yaziyor, yetkisiz yazamiyor, stop onaysiz calismiyor')
+  r = await discord.command(operator, 'konsol', { komut: 'roseac yenile' })
+  ok(/Ayarlar yenilendi/.test(r.text) && r.took < 8000, 'Discord konsolundan yenileme sunucuyu kilitlemiyor (' + r.took + ' ms)')
+  await status(/Sohbet: #sohbet/)
+
+  // Sohbet
+  target.chat('selam **gul** @everyone https://a.b/c_d')
+  const line = await until('oyundan Discord', () => inChannel(D.CHAT, /selam/))
+  ok(line.hook && line.body.username === 'Hedef' && line.body.content.includes('\\*\\*gul') && line.body.content.includes('https://a.b/c_d') && line.body.allowed_mentions.parse.length === 0, 'oyun sohbeti oyuncunun adiyla Discord\'da: ' + line.body.content)
+  discord.write(admin, D.CHAT, 'naber §c<@1002> <:gul:5>', { mentions: [{ id: '1002', username: 'bakici' }] })
+  await said(/\[Discord\] Gül Yetkili: naber c@bakici :gul:/, 'Discord -> oyun')
+  discord.write({ id: '5', name: 'baskabot', bot: true }, D.CHAT, 'bot-mesaji')
+  const guest = await connect('Konuk_1', 25565)
+  await until('giris haberi', () => inChannel(D.CHAT, /Konuk.*ilk kez girdi/))
+  ok(!chat.some(m => /bot-mesaji/.test(m)), 'sohbet koprusu iki yonde calisiyor, botlar yansimiyor')
+
+  // Panel ve herkese acik komut
+  await until('panel', () => inChannel(D.PANEL, /Gül Sunucusu/))
+  ok(/Konuk|Hedef/.test(text(inChannel(D.PANEL, /oyna.gul.net/))), 'canli panel')
+  r = await discord.command(nobody, 'sunucu')
+  ok(!r.hidden && /Açık/.test(r.text) && /oyna.gul.net/.test(r.text), '/sunucu herkese acik')
+  r = await discord.command(viewer, 'grafik', { saat: '1' })
+  ok(r.file && r.file.data.subarray(1, 4).toString() === 'PNG' && /attachment:\/\/grafik.png/.test(r.text), 'grafik resmi: ' + (r.file ? r.file.data.length : r.text.slice(0, 200)) + ' bayt')
+
+  // Rapor
+  target.chat('/rapor Konuk_1 ucuyor galiba')
+  await said(/Raporun alındı/)
+  const card = await until('rapor karti', () => inChannel(D.REPORT, /Rapor #\d+: Konuk/))
+  target.chat('/rapor Konuk_1 yine')
+  await said(/saniye bekle/)
+  ok(/ucuyor galiba/.test(text(card)) && /Hedef/.test(text(card)), 'rapor Discord\'a dustu, bekleme suresi calisiyor')
+  ok(/ucuyor/.test((await discord.command(viewer, 'raporlar')).text), 'acik raporlar listesi')
+  ok(/Yetkin yok/.test((await discord.press(viewer, button(card.body, 'Üstlen'))).text), 'izleyici rapor kapatamiyor')
+  await discord.press(admin, button(card.body, 'Üstlen'))
+  await until('ustlenme', () => /İnceleyen: Gül Yetkili/.test(text(card)))
+  await discord.press(admin, button(card.body, 'Haklı'))
+  await said(/raporun haklı bulundu/)
+  await until('kapanma', () => /Haklı bulundu/.test(text(card)) && !card.body.components.length)
+  ok(true, 'rapor ustlenildi, kapandi, raporlayana haber gitti')
+
+  // Oyuncu araclari
+  const seen = []
+  guest.on('messagestr', m => seen.push(m))
+  run('give Konuk_1 minecraft:diamond 5')
+  await sleep(500)
+  ok(/diamond ×5/.test((await discord.command(viewer, 'envanter', { oyuncu: 'Konuk_1' })).text), 'envanter goruluyor')
+  r = await discord.command(admin, 'uyar', { oyuncu: 'Konuk_1', sebep: 'reklam yapma' })
+  await until('uyari', () => seen.some(m => /seni uyardı: reklam yapma/.test(m)))
+  await discord.command(admin, 'not', { oyuncu: 'Konuk_1', metin: 'ikinci hesap olabilir' })
+  await sleep(700)
+  r = await discord.command(viewer, 'sicil', { oyuncu: 'konuk_1' })
+  ok(/reklam yapma/.test(r.text) && /ikinci hesap/.test(r.text) && /0 ceza, 1 uyarı/.test(r.text), 'uyari ve not sicilde')
+  ok(/temiz işaretlendi/.test((await discord.command(admin, 'temiz', { oyuncu: 'Konuk_1' })).text), 'temiz')
+  await discord.command(admin, 'mesaj', { oyuncu: 'Konuk_1', metin: 'gel bakalim' })
+  await until('ozel mesaj', () => seen.some(m => /Gül Yetkili sana yazdı: gel bakalim/.test(m)))
+  await discord.command(admin, 'duyuru', { metin: '&cYarisma basliyor', ekranda: true })
+  await said(/DUYURU » Yarisma basliyor/)
+  ok(!seen.some(m => /ikinci hesap/.test(m)), 'mesaj ve duyuru gitti, not oyuncuya gorunmedi')
+  r = await discord.command(viewer, 'profil', { oyuncu: 'Konuk_1' })
+  ok(/Toplam oynama/.test(r.text) && /İlk giriş/.test(r.text), 'profilde oyun bilgileri')
+  ok(/Fly-A/.test((await discord.command(viewer, 'koruma')).text), 'koruma listesi')
+  ok(/Yetkin yok/.test((await discord.command(viewer, 'koruma', { ad: 'Fly-A', ayar: 'ceza', deger: 'ban' })).text), 'izleyici koruma degistiremiyor')
+  r = await discord.command(admin, 'koruma', { ad: 'NoWeb-A', ayar: 'ceza-vl', deger: '33' })
+  ok(/33/.test(r.text) && /NoWeb-A:[\s\S]{0,200}ceza-vl: 33/.test(fs.readFileSync(path.join(dir, 'plugins', 'RoseAC', 'duzeyler', level + '.yml'), 'utf8')), 'koruma Discord\'dan degisti')
+  ok(/Geçersiz/.test((await discord.command(admin, 'koruma', { ad: 'NoWeb-A', ayar: 'ceza', deger: 'ucur' })).text), 'gecersiz deger reddedildi')
+
+  // Yonetim
+  r = await discord.command(viewer, 'yonet bilgi')
+  ok(/RoseAC/.test(r.text) && /Bellek/.test(r.text) && /oyuncu/.test(r.text), 'sunucu bilgisi')
+  await discord.command(admin, 'yonet beyazliste', { islem: 'ekle', oyuncu: 'Konuk_1' })
+  ok(/Konuk/.test((await discord.command(admin, 'yonet beyazliste', { islem: 'liste' })).text), 'beyaz listeye eklendi')
+  ok(/çıkarıldı/.test((await discord.command(admin, 'yonet beyazliste', { islem: 'cikar', oyuncu: 'Konuk_1' })).text), 'beyaz listeden cikarildi')
+  run('ban Yasakli_1 deneme')
+  await sleep(1200)
+  ok(/Yasakli/.test((await discord.command(viewer, 'yonet banlar')).text), 'yasaklilar listesi')
+  r = await discord.command(admin, 'yonet kapat', { dakika: 5, sebep: 'guncelleme' })
+  await discord.press(admin, button(r.data, 'Evet, yap'))
+  await said(/Sunucu 5 dakika sonra kapanacak \(guncelleme\)/)
+  await discord.command(admin, 'yonet kapatma-iptal')
+  await said(/kapanması iptal edildi/)
+  ok(true, 'geri sayim basladi ve iptal edildi')
+
+  // OP bekcisi
+  let at = discord.messages.length
+  run('op Konuk_1')
+  const alarm = await until('OP uyarisi', () => inChannel(D.ALERTS, /OP verildi: Konuk/, at), 15000)
+  ok(/Konsol: \/op konuk/.test(text(alarm)), 'OP verilince nasil verildigi yaziyor')
+  ok(/Yetkin yok/.test((await discord.press(admin, button(alarm.body, "OP'u geri al"))).text), 'OP geri alma yalniz yoneticide')
+  await discord.press(owner, button(alarm.body, "OP'u geri al"))
+  const ops = () => { try { return fs.readFileSync(path.join(dir, 'ops.json'), 'utf8') } catch (x) { return '' } }
+  await until('OP geri alma', () => !/Konuk_1/.test(ops()))
+  ok(true, 'OP Discord\'dan geri alindi')
+
+  // Bakim modu
+  run('op Hedef')
+  await sleep(800)
+  r = await discord.command(admin, 'yonet bakim', { durum: 'ac', sebep: 'harita degisiyor' })
+  ok(!guest.gone, 'bakim once onay istiyor')
+  await discord.press(admin, button(r.data, 'Evet, yap'))
+  await until('bakimda atilma', () => guest.gone)
+  ok(!target.gone, 'bakim acilinca yetkili olmayan atildi, yetkili kaldi')
+  const refused = await connect('Konuk_1', 25565).then(b => { b.end(); return false }, () => true)
+  ok(refused, 'bakimda girilemiyor')
+  ok(/Bakımda/.test((await discord.command(nobody, 'sunucu')).text), '/sunucu bakimi soyluyor')
+  await discord.command(admin, 'yonet bakim', { durum: 'kapat' })
+  await sleep(500)
+
+  // Giris saldirisi
+  at = discord.messages.length
+  const crowd = []
+  for (let i = 0; i < 3; i++) crowd.push(connect('Yeni_' + i, 25565).catch(() => null))
+  for (const b of await Promise.all(crowd)) if (b) b.end()
+  const flood = await until('saldiri uyarisi', () => inChannel(D.ALERTS, /Giriş saldırısı/, at), 15000)
+  await discord.press(admin, button(flood.body, 'Yeni hesapları 10 dk durdur'))
+  ok(await connect('Yeni_9', 25565).then(b => { b.end(); return false }, () => true), 'yeni hesap giremiyor')
+  const back = await connect('Konuk_1', 25565)
+  ok(!back.gone, 'eski oyuncu girebiliyor')
+  back.end()
+  await discord.command(admin, 'yonet yenihesap', { sure: '0' })
+
+  await until('TPS uyarisi', () => inChannel(D.ALERTS, /TPS düştü/), 40000)
+  ok(/varlık|oyuncu/.test(text(inChannel(D.ALERTS, /TPS düştü/))), 'TPS uyarisi dunyalarla geldi')
+  await set({ izleme: { 'dusuk-tps': '15', 'giris-saldirisi': '0' } })
+  target.removeListener('messagestr', onChat)
+  run('deop Hedef')
 }
 
 /** ViaBackwards/ViaRewind ile giren eski istemciler: denetleniyorlar mi, yasal oyunda temiz mi, temel hileler yakalaniyor mu. */
@@ -1296,7 +1525,7 @@ async function botTests ({ server, run, connect, target, tp, F, configFile, hook
   discord.guilds = [{ id: D.GUILD, name: 'Gül Bahçesi' }]
   await set({ kanal: `"${D.ALERTS}"`, 'ceza-kanal': `"${D.PUNISH}"`, 'yetkili-roller': `["${D.ADMIN_ROLE}"]`, 'izleyici-roller': `["${D.VIEW_ROLE}"]`, 'eslesen-rol': `"${D.LINK_ROLE}"` })
   const up = await status(/bağlı.*Gül Bahçesi[\s\S]*#uyarilar[\s\S]*#cezalar/)
-  ok(up.length > 0 && discord.commands && discord.commands.length === 2, 'bot baglandi, komutlar yuklendi, kanallar bulundu')
+  ok(up.length > 0 && discord.commands && discord.commands.length === 5, 'bot baglandi, komutlar yuklendi, kanallar bulundu')
   await until('selam', () => discord.messages.some(m => m.channel === D.ALERTS && /Bot bağlandı/.test(text(m))))
   await until('gul resmi', () => discord.avatar === 'gul')
   ok(true, 'baglanti haberi ve gul resmi')

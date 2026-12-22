@@ -21,6 +21,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.locks.ReentrantLock;
 
 /** Discord'dan konsol: komutu gercek konsol olarak calistirir, ciktisini yakalar, istenirse butun konsolu kanala akitir. */
 final class Console {
@@ -42,6 +43,8 @@ final class Console {
     private final Deque<String> stream = new ArrayDeque<>();
     private int skipped;
     private volatile List<Tap.Line> capture;
+    /** Ayni anda tek komut. tune() bunu beklemez: Discord'dan "roseac yenile" yazilinca ana is parcacigi kilitlenirdi. */
+    private final ReentrantLock one = new ReentrantLock();
 
     Console(RoseAC plugin) {
         this.plugin = plugin;
@@ -186,12 +189,15 @@ final class Console {
     }
 
     /** Komutu calistirir ve ciktisini bekler. Ayni anda tek komut: ciktilar karismasin. */
-    synchronized Output run(String command) throws InterruptedException, ExecutionException, TimeoutException {
+    Output run(String command) throws InterruptedException, ExecutionException, TimeoutException {
         String line = Policy.clean(command);
         List<Tap.Line> heard = new ArrayList<>();
         CompletableFuture<Output> f = new CompletableFuture<>();
         String[] thread = {""};
         long[] time = new long[2];
+        if (!one.tryLock(60, TimeUnit.SECONDS)) {
+            throw new TimeoutException("onceki komut bitmedi");
+        }
         capture = heard;
         try {
             Sched.later(plugin, () -> {
@@ -228,6 +234,7 @@ final class Console {
             return o;
         } finally {
             capture = null;
+            one.unlock();
         }
     }
 

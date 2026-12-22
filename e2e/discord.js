@@ -12,6 +12,12 @@ const CLOSED = '900000000000000005'
 const LINK_ROLE = '900000000000000006'
 const ADMIN_ROLE = '900000000000000007'
 const VIEW_ROLE = '900000000000000008'
+const CONSOLE = '900000000000000011'
+const CHAT = '900000000000000012'
+const PANEL = '900000000000000013'
+const REPORT = '900000000000000014'
+const CONSOLE_ROLE = '900000000000000015'
+const NAMES = { [ALERTS]: 'uyarilar', [PUNISH]: 'cezalar', [CONSOLE]: 'konsol', [CHAT]: 'sohbet', [PANEL]: 'durum', [REPORT]: 'raporlar' }
 
 class FakeDiscord {
   constructor (port) {
@@ -26,13 +32,17 @@ class FakeDiscord {
     this.resumed = 0
     this.presences = []
     this.closes = []
+    this.reactions = []
+    this.hook = null
+    this.denyIntents = false
+    this.intents = -1
     this.replies = new Map() // etkilesim -> [cevaplar]
     this.limited = false
     this.nextId = 910000000000000000n
     this.seq = 0
     this.server = http.createServer((req, res) => {
-      let body = ''
-      req.on('data', d => { body += d }).on('end', () => this.rest(req, res, body))
+      const body = []
+      req.on('data', d => { body.push(d) }).on('end', () => this.rest(req, res, Buffer.concat(body)))
     }).listen(port, '127.0.0.1')
     this.wss = new WebSocketServer({ server: this.server })
     this.wss.on('connection', ws => this.gateway(ws))
@@ -53,7 +63,9 @@ class FakeDiscord {
       if (m.op === 2) {
         this.identified++
         if (m.d.token !== TOKEN) return ws.close(4004, 'Authentication failed.')
-        if (m.d.intents !== 0) this.bad('intents ' + m.d.intents)
+        if (![0, 512 + 32768].includes(m.d.intents)) this.bad('intents ' + m.d.intents)
+        if (m.d.intents && this.denyIntents) return ws.close(4014, 'Disallowed intent(s).')
+        this.intents = m.d.intents
         this.presence(m.d.presence)
         return this.dispatch('READY', {
           v: 10, session_id: 'oturum', resume_gateway_url: 'ws://127.0.0.1:' + this.port, user: { id: APP, username: 'GulBot', avatar: this.avatar }, application: { id: APP }, guilds: this.guilds
@@ -119,10 +131,18 @@ class FakeDiscord {
       for (const x of all) {
         if (depth === 0 && all.some(y => y.type === 1) && x.type !== 1) this.bad('karisik secenek ' + x.name)
         if (x.type !== 1) { if (x.required && optional) this.bad('zorunlu secenek sonda ' + x.name); optional = optional || !x.required }
+        if (x.choices && (x.choices.length > 25 || x.autocomplete)) this.bad('secenekler ' + x.name)
         option(x, depth + 1)
       }
     }
-    for (const c of commands) { if (c.type !== 1) this.bad('komut turu'); option(c, 0) }
+    const size = o => (o.name || '').length + (o.description || '').length + (o.options || []).reduce((n, x) => n + size(x), 0) + (o.choices || []).reduce((n, x) => n + x.name.length + String(x.value).length, 0)
+    const names = new Set()
+    for (const c of commands) {
+      if (c.type !== 1 || names.has(c.name)) this.bad('komut turu ' + c.name)
+      names.add(c.name)
+      if (size(c) > 8000) this.bad('komut cok buyuk ' + c.name + ' ' + size(c))
+      option(c, 0)
+    }
   }
 
   // ------------------------------------------------------------------ REST
@@ -134,6 +154,19 @@ class FakeDiscord {
     }
     const path = req.url.replace(/^\/api\/v10/, '')
     let body
+    let file = null
+    const kind = (req.headers['content-type'] || '').match(/^multipart\/form-data; boundary=(.+)$/)
+    if (kind) {
+      const text = raw.toString('latin1')
+      const parts = text.split('--' + kind[1])
+      const find = n => parts.find(p => p.includes(`name="${n}"`))
+      if (!parts[parts.length - 1].startsWith('--') || !find('payload_json') || !find('files[0]')) this.bad('bozuk multipart ' + path)
+      const data = find('files[0]')
+      file = { name: data.match(/filename="([^"]+)"/)[1], data: Buffer.from(data.slice(data.indexOf('\r\n\r\n') + 4, -2), 'latin1') }
+      raw = Buffer.from(find('payload_json').split('\r\n\r\n')[1].replace(/\r\n$/, ''), 'latin1')
+      if (JSON.stringify(raw.toString()).includes('attachment://') && !raw.toString().includes('attachment://' + file.name)) this.bad('resim adi uyusmuyor')
+    }
+    raw = raw.toString()
     try { body = raw ? JSON.parse(raw) : null } catch (e) { this.bad('JSON degil ' + path); return send(400, { message: 'json' }) }
     if (!/^DiscordBot \(https:\/\/.+, .+\)$/.test(req.headers['user-agent'] || '')) this.bad('user-agent ' + req.headers['user-agent'])
     let m
@@ -146,16 +179,35 @@ class FakeDiscord {
         if (!body.data.title || body.data.title.length > 45 || !body.data.custom_id) this.bad('pencere ' + raw)
         body.data.components.forEach(c => this.component(c, true))
       }
+      if (file) body.file = file
       list.push(body)
       return send(204)
     }
     if ((m = path.match(/^\/webhooks\/(\d+)\/([^/]+)\/messages\/@original$/)) && req.method === 'PATCH') {
       if (m[1] !== APP) this.bad('uygulama ' + m[1])
       this.message(body)
-      this.replies.get(m[2]).push({ type: 'son', data: body })
+      this.replies.get(m[2]).push({ type: 'son', data: body, file })
       return send(200, {})
     }
     if (req.headers.authorization !== 'Bot ' + TOKEN) return send(401, { message: '401: Unauthorized', code: 0 })
+    if ((m = path.match(/^\/webhooks\/(\d+)\/([^/]+)$/)) && req.method === 'POST') {
+      if (!this.hook || m[2] !== this.hook.token) return send(404, { message: 'Unknown Webhook', code: 10015 })
+      if (!body.username || body.username.length > 80 || /discord|clyde/i.test(body.username)) this.bad('webhook adi ' + body.username)
+      if (!body.content || body.content.length > 2000) this.bad('webhook icerigi')
+      this.messages.push({ id: this.id(), channel: CHAT, body, edits: 0, hook: true })
+      return send(204)
+    }
+    if ((m = path.match(/^\/channels\/(\d+)\/webhooks$/))) {
+      if (req.method === 'GET') return send(200, this.hook ? [this.hook] : [])
+      if (m[1] !== CHAT || !/^data:image\/png/.test(body.avatar)) this.bad('webhook acma ' + m[1])
+      this.hook = { id: '77', name: body.name, token: 'sohbet-anahtari', application_id: APP }
+      return send(200, this.hook)
+    }
+    if ((m = path.match(/^\/channels\/(\d+)\/messages\/(\d+)\/reactions\/([^/]+)\/@me$/)) && req.method === 'PUT') { this.reactions.push([m[2], decodeURIComponent(m[3])]); return send(204) }
+    if (path === '/guilds/' + GUILD) {
+      return send(200, { id: GUILD, owner_id: '1004', roles: [{ id: GUILD, color: 0, position: 0, permissions: '0' }, { id: ADMIN_ROLE, color: 0xff2e63, position: 3, permissions: '0' },
+        { id: VIEW_ROLE, color: 0x00ff00, position: 1, permissions: '0' }, { id: CONSOLE_ROLE, color: 0, position: 5, permissions: '0' }] })
+    }
     if (path === '/gateway/bot') return send(200, { url: 'ws://127.0.0.1:' + this.port, shards: 1, session_start_limit: { total: 1000, remaining: 999, reset_after: 0, max_concurrency: 1 } })
     if (path === '/users/@me/guilds') return send(200, this.guilds)
     if (path === '/users/@me' && req.method === 'PATCH') {
@@ -166,15 +218,14 @@ class FakeDiscord {
     if (path === `/applications/${APP}/guilds/${GUILD}/commands` && req.method === 'PUT') { this.schema(body); this.commands = body; return send(200, body) }
     if ((m = path.match(new RegExp(`^/guilds/${GUILD}/members/(\\d+)/roles/(\\d+)$`)))) { this.roles.push([req.method, m[1], m[2]]); return send(204) }
     if ((m = path.match(/^\/channels\/(\d+)$/)) && req.method === 'GET') {
-      const names = { [ALERTS]: 'uyarilar', [PUNISH]: 'cezalar' }
       if (m[1] === CLOSED) return send(403, { message: 'Missing Access', code: 50001 })
-      return names[m[1]] ? send(200, { id: m[1], type: 0, name: names[m[1]], guild_id: GUILD }) : send(404, { message: 'Unknown Channel', code: 10003 })
+      return NAMES[m[1]] ? send(200, { id: m[1], type: 0, name: NAMES[m[1]], guild_id: GUILD }) : send(404, { message: 'Unknown Channel', code: 10003 })
     }
     if ((m = path.match(/^\/channels\/(\d+)\/messages(?:\/(\d+))?$/))) {
       if (!this.limited) { this.limited = true; return send(429, { message: 'You are being rate limited.', retry_after: 0.4, global: false }, { 'Retry-After': '1' }) }
       this.message(body)
       if (req.method === 'POST') {
-        const x = { id: this.id(), channel: m[1], body, edits: 0 }
+        const x = { id: this.id(), channel: m[1], body, edits: 0, file }
         this.messages.push(x)
         return send(200, { id: x.id }, { 'X-RateLimit-Remaining': '4', 'X-RateLimit-Reset-After': '1.0' })
       }
@@ -205,7 +256,7 @@ class FakeDiscord {
       const last = list[list.length - 1]
       if (last && last.type !== 5 && last.type !== 6) {
         const first = list[0]
-        return { type: last.type, data: last.data, text: JSON.stringify(last.data), hidden: ((first.data || {}).flags & 64) === 64, deferred: list.length > 1, took: Date.now() - from }
+        return { type: last.type, file: last.file, data: last.data, text: JSON.stringify(last.data), hidden: ((first.data || {}).flags & 64) === 64, deferred: list.length > 1, took: Date.now() - from }
       }
       if (!last && Date.now() - from > 3000) throw new Error('etkilesime 3 saniyede cevap gelmedi: ' + JSON.stringify(data))
       await new Promise(resolve => setTimeout(resolve, 20))
@@ -214,12 +265,21 @@ class FakeDiscord {
   }
 
   command (user, sub, options = {}, extra) {
-    const list = Object.entries(options).map(([name, value]) => ({ name, type: typeof value === 'number' ? 4 : 3, value }))
-    return this.interact(user, 2, sub === 'bagla' ? { id: '1', name: 'bagla', type: 1, options: list } : { id: '1', name: 'roseac', type: 1, options: [{ name: sub, type: 1, options: list }] }, extra)
+    const list = Object.entries(options).map(([name, value]) => ({ name, type: typeof value === 'number' ? 4 : typeof value === 'boolean' ? 5 : 3, value }))
+    return this.interact(user, 2, ['bagla', 'konsol', 'sunucu'].includes(sub) ? { id: '1', name: sub, type: 1, options: list } : sub.startsWith('yonet ') ? { id: '1', name: 'yonet', type: 1, options: [{ name: sub.slice(6), type: 1, options: list }] } : { id: '1', name: 'roseac', type: 1, options: [{ name: sub, type: 1, options: list }] }, extra)
   }
 
   complete (user, sub, name, value) {
+    if (sub === 'konsol') return this.interact(user, 4, { id: '1', name: 'konsol', type: 1, options: [{ name, type: 3, value, focused: true }] })
     return this.interact(user, 4, { id: '1', name: 'roseac', type: 1, options: [{ name: sub, type: 1, options: [{ name, type: 3, value, focused: true }] }] })
+  }
+
+  /** Kanala yazilan mesaj; dondurdugu numara tepkilerde kullanilir. */
+  write (user, channel, content, extra = {}) {
+    const id = this.id()
+    this.dispatch('MESSAGE_CREATE', { id, channel_id: channel, guild_id: GUILD, content, author: { id: user.id, username: user.name, global_name: user.shown || null, bot: !!user.bot },
+      member: { nick: null, roles: user.roles || [] }, mentions: [], attachments: [], type: 0, ...extra })
+    return id
   }
 
   press (user, id) { return this.interact(user, 3, { custom_id: id, component_type: 2 }) }
@@ -237,4 +297,4 @@ class FakeDiscord {
   close () { this.wss.close(); this.server.close() }
 }
 
-module.exports = { FakeDiscord, TOKEN, APP, GUILD, ALERTS, PUNISH, CLOSED, LINK_ROLE, ADMIN_ROLE, VIEW_ROLE }
+module.exports = { FakeDiscord, TOKEN, APP, GUILD, ALERTS, PUNISH, CLOSED, LINK_ROLE, ADMIN_ROLE, VIEW_ROLE, CONSOLE, CHAT, PANEL, REPORT, CONSOLE_ROLE }

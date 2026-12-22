@@ -4,6 +4,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.entity.Player;
+import org.bukkit.event.HandlerList;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jestron.roseac.check.CheckType;
 import org.jestron.roseac.command.ReportCommand;
@@ -21,6 +22,7 @@ import org.jestron.roseac.data.PlayerData;
 import org.jestron.roseac.data.Sessions;
 import org.jestron.roseac.discord.Discord;
 import org.jestron.roseac.gui.MenuListener;
+import org.jestron.roseac.listener.ChatListener;
 import org.jestron.roseac.listener.PlayerListener;
 import org.jestron.roseac.listener.ServerListener;
 import org.jestron.roseac.listener.WorldListener;
@@ -78,6 +80,7 @@ public final class RoseAC extends JavaPlugin {
     private Countdown countdown;
     private OpWatch opWatch;
     private Reports reports;
+    private ChatListener chat;
 
     private final List<Connection> pinged = new ArrayList<>();
     private long lastError;
@@ -118,6 +121,7 @@ public final class RoseAC extends JavaPlugin {
         opWatch = new OpWatch(this);
         reports = new Reports(this);
         discord = new Discord(this);
+        listenChat();
 
         getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
         getServer().getPluginManager().registerEvents(new WorldListener(this), this);
@@ -179,6 +183,17 @@ public final class RoseAC extends JavaPlugin {
         }
     }
 
+    /** Sohbet dinleyicisi yalniz gerektiginde. */
+    private void listenChat() {
+        if (settings.chatOut && chat == null) {
+            chat = new ChatListener(this);
+            getServer().getPluginManager().registerEvents(chat, this);
+        } else if (!settings.chatOut && chat != null) {
+            HandlerList.unregisterAll(chat);
+            chat = null;
+        }
+    }
+
     private void loadFiles() throws IOException, InvalidConfigurationException {
         // Once hepsi okunur; biri bozuksa eskiler korunur.
         Settings s = Settings.load(this);
@@ -216,6 +231,7 @@ public final class RoseAC extends JavaPlugin {
         Log oldLog = log;
         log = new Log(this, settings);
         discord.reload();
+        listenChat();
         health = new Health(settings.minTps);
         Thread t = new Thread(oldLog::close, "RoseAC-kapanis");
         t.start();

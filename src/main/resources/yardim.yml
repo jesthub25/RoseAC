@@ -403,6 +403,26 @@ konular:
           - "&7Discord'da &f/roseac yardim &7yaz:"
           - "&7durum, oyuncular, profil, gecmis, dondur,"
           - "&7at, ban, af, muaf, duzey, ozet."
+      - ad: "&fKonsol komutu"
+        simge: REPEATING_COMMAND_BLOCK
+        metin:
+          - "&7config.yml > &fdiscord.konsol.aktif: true"
+          - "&7Discord'da &f/konsol &7yaz: komut tamamlanır,"
+          - "&7çıktısı sana gelir. &croller &7listesine"
+          - "&7yalnızca çok güvendiğin rolü yaz."
+      - ad: "&fSohbet köprüsü"
+        simge: BELL
+        metin:
+          - "&fdiscord.sohbet.kanal &7satırına kanal ID'si yaz:"
+          - "&7oyun sohbeti ile Discord birbirine bağlanır."
+          - "&7Developer Portal > Bot > &fMessage Content Intent"
+          - "&7açık olmalı."
+      - ad: "&fCanlı panel"
+        simge: MAP
+        metin:
+          - "&fdiscord.panel.kanal &7satırına kanal ID'si yaz:"
+          - "&7oyuncular, TPS ve 24 saatlik grafik"
+          - "&7her dakika kendini günceller."
       - ad: "&fHesabını eşle"
         simge: TRIPWIRE_HOOK
         metin:
@@ -431,6 +451,9 @@ konular:
       - { ad: "&f/roseac at <oyuncu> [sebep]", simge: LEATHER_BOOTS, metin: ["&7Sunucudan at"], komut: "/roseac at " }
       - { ad: "&f/roseac ban <oyuncu> [süre] [sebep]", simge: IRON_AXE, metin: ["&7Yasakla: 7d, 12h; süre yoksa süresiz"], komut: "/roseac ban " }
       - { ad: "&f/roseac af <oyuncu>", simge: WHITE_DYE, metin: ["&7Yasağını kaldır"], komut: "/roseac af " }
+      - { ad: "&f/roseac uyar <oyuncu> [sebep]", simge: BLAZE_POWDER, metin: ["&7Ekranında uyar, siciline işle"], komut: "/roseac uyar " }
+      - { ad: "&f/roseac sicil <oyuncu>", simge: WRITTEN_BOOK, metin: ["&7Cezaları, uyarıları, notları", "&7Not ekle: /roseac not <oyuncu> <metin>"], komut: "/roseac sicil " }
+      - { ad: "&f/roseac raporlar", simge: PAPER, metin: ["&7Oyuncuların /rapor ile bildirdikleri", "&7Kapat: /roseac raporlar hakli <no>"], komut: "/roseac raporlar" }
       - { ad: "&f/roseac muaf <oyuncu> <süre>", simge: MILK_BUCKET, metin: ["&7Geçici muafiyet: 10m, 1h, kapat"], komut: "/roseac muaf " }
       - { ad: "&f/roseac sifirla <oyuncu>", simge: SPONGE, metin: ["&7Puanlarını sil"], komut: "/roseac sifirla " }
       - { ad: "&f/roseac kontrol", simge: COMPARATOR, metin: ["&7Tek korumanın ayarı"], ac: ayarlama }
@@ -438,6 +461,7 @@ konular:
       - { ad: "&f/roseac kayit", simge: HOPPER, metin: ["&7Kayıtların süresi ve kapladığı yer"], komut: "/roseac kayit" }
       - { ad: "&f/roseac discord", simge: FIREWORK_ROCKET, metin: ["&7Bot ve webhook durumu, davet bağlantısı"], ac: discord }
       - { ad: "&f/roseac bagla", simge: TRIPWIRE_HOOK, metin: ["&7Discord hesabını eşle"], komut: "/roseac bagla" }
+      - { ad: "&f/roseac bakim / kapat", simge: IRON_DOOR, metin: ["&7bakim ac: yalnızca yetkililer girer", "&7kapat 5m: geri sayımla kapatır"], komut: "/roseac bakim ac" }
       - { ad: "&f/roseac yenile", simge: SUNFLOWER, metin: ["&7Dosyaları yeniden yükle"], komut: "/roseac yenile" }
       - { ad: "&f/roseac bandalgasi", simge: TNT, metin: ["&7Bekleyen toplu banları uygula"], komut: "/roseac bandalgasi" }
       - { ad: "&f/roseac hakkinda", simge: POPPY, metin: ["&7Sürüm bilgisi"], komut: "/roseac hakkinda" }

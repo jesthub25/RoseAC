@@ -6,7 +6,6 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.PlayerDeathEvent;
-import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.AsyncPlayerPreLoginEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
@@ -41,11 +40,6 @@ public final class ServerListener implements Listener {
         if (plugin.gate().closed()) {
             e.setMotd(plugin.messages().text("bakim.motd", "sebep", plugin.gate().reason()));
         }
-    }
-
-    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
-    public void onChat(AsyncPlayerChatEvent e) {
-        plugin.discord().chat(e.getPlayer(), e.getMessage());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
