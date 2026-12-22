@@ -19,6 +19,8 @@
 ### Düzeltilen hatalar
 
 - 1.17+ sunucuya ViaBackwards ile giren 1.16 ve altı oyuncular ölçüm paketine cevap veremediği için hiç kontrol edilmiyor, "Bağlantı doğrulanamadı" diye atılabiliyordu
+- ViaRewind ile giren 1.8 oyuncularda 1.2x hız ve havada durma çok geç yakalanıyordu; art arda ışınlanmadan sonra birkaç saniye hiç denetlenmeyebiliyordu
+- 1.16 ve altı istemcinin göremediği yükseklikte (0'ın altı, 255'in üstü) bloklara takılan oyuncu artık yargılanmıyor
 - Eski sürümle girenlerin tanımadığı yeni bloklar, sıvılar, iksirler ve oyuncu özellikleri artık onların gördüğü hâliyle hesaplanıyor
 - Bungee/Velocity arkasında oyuncunun gerçek sürümü bilinmiyorsa kesin olmayan kontroller gevşiyor
 - 1.21 ağ örme (Weaving) iksiri, 1.21.11 Nautilus ve deve hızı tanınıyor

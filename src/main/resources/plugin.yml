@@ -3,7 +3,7 @@ version: '${project.version}'
 main: org.jestron.roseac.RoseAC
 api-version: '1.16'
 author: Jestron
-description: Simülasyon tabanlı anticheat (1.16 - 1.21.x)
+description: Simülasyon tabanlı anticheat ve Discord botu (1.16 - 1.21.x)
 folia-supported: true
 softdepend: [ViaVersion, ViaBackwards, ViaRewind, floodgate, Geyser-Spigot, ProtocolLib]
 commands:

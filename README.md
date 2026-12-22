@@ -6,7 +6,7 @@ Minecraft sunucuları için simülasyon tabanlı anticheat. Oyuncunun her hareke
 
 - **Sürümler:** 1.16 – 1.21.x, tek jar (Spigot, Paper, Purpur, Folia)
 - **Java:** Sunucunun kullandığı sürüm yeterli (Java 8+)
-- **Bağımlılık:** Yok. ViaVersion ve Floodgate varsa kendiliğinden tanır
+- **Bağımlılık:** Yok. ViaVersion, ViaBackwards, ViaRewind ve Floodgate varsa kendiliğinden tanır; 1.8 – 1.16 istemciler de denetlenir
 
 ## Kurulum
 
