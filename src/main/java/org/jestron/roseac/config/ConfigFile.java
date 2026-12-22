@@ -28,7 +28,7 @@ final class ConfigFile {
     static {
         SHIPPED.put("config.yml", Arrays.asList(3924764169L, 4001322284L, 2212436067L));
         SHIPPED.put("messages.yml", Arrays.asList(1350701959L, 2892821311L, 3952830542L));
-        SHIPPED.put("cezalar.yml", Collections.singletonList(2942075626L));
+        SHIPPED.put("cezalar.yml", Arrays.asList(1066168258L, 2942075626L));
         SHIPPED.put("yardim.yml", Arrays.asList(3173601689L, 1610671581L));
     }
 
