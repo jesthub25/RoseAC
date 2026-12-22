@@ -60,19 +60,20 @@ jobs:
               ["1.16.1", 8], ["1.16.5", 8], ["1.17.1", 17], ["1.18.2", 17, "purpur", true], ["1.19.4", 17], ["1.20.1", 17],
               ["1.20.4", 17], ["1.20.6", 21], ["1.21.1", 21], ["1.21.4", 21], ["1.21.8", 21], ["1.21.11", 21], ["1.21.8", 21, "folia"],
               ["1.16.5", 8, "paper", false, "zor"], ["1.21.11", 21, "paper", false, "zor"], ["1.18.2", 17, "purpur", true, "basit"], ["1.21.11", 21, "paper", false, "basit"],
-              ["1.21.11", 21, "paper", false, "orta", "mysql"], ["1.16.5", 8, "paper", false, "orta", "mysql"]
-            ].map(([mc, java, yazilim = "paper", tr = false, duzey = "orta", db = "sqlite"]) => ({ mc, java, yazilim, tr, duzey, db }))
+              ["1.21.11", 21, "paper", false, "orta", "mysql"], ["1.16.5", 8, "paper", false, "orta", "mysql"],
+              ["1.21.11", 21, "paper", false, "orta", "sqlite", "1.16.5 1.12.2 1.8.8"], ["1.21.11", 21, "spigot"]
+            ].map(([mc, java, yazilim = "paper", tr = false, duzey = "orta", db = "sqlite", eski = ""]) => ({ mc, java, yazilim, tr, duzey, db, eski }))
             const s = process.env.SECIM.trim()
-            const plain = x => x.duzey === "orta" && x.db === "sqlite"
-            const pick = s === "hepsi" ? all : all.filter(x => (s === "hizli" ? ["1.16.5", "1.18.2", "1.21.11"] : s.split(/\s+/)).some(k => k === x.mc && x.yazilim !== "folia" && plain(x) || k === x.yazilim && plain(x) || !plain(x) && (k === x.mc + ":" + x.duzey && x.db === "sqlite" || k === x.mc + ":" + x.db)))
+            const plain = x => x.duzey === "orta" && x.db === "sqlite" && !x.eski
+            const pick = s === "hepsi" ? all : all.filter(x => (s === "hizli" ? ["1.16.5", "1.18.2", "1.21.11"] : s.split(/\s+/)).some(k => k === x.mc && !["folia", "spigot"].includes(x.yazilim) && plain(x) || x.eski && k === "eski" || k === x.yazilim && plain(x) || !plain(x) && !x.eski && (k === x.mc + ":" + x.duzey && x.db === "sqlite" || k === x.mc + ":" + x.db)))
             console.log("liste=" + JSON.stringify({ include: pick }))
           ' >> "$GITHUB_OUTPUT"
 
   sunucu-testi:
-    name: ${{ matrix.yazilim }} ${{ matrix.mc }} (Java ${{ matrix.java }}${{ matrix.tr && ', tr_TR' || '' }}, ${{ matrix.duzey }}${{ matrix.db == 'mysql' && ', mysql' || '' }})
+    name: ${{ matrix.yazilim }} ${{ matrix.mc }} (Java ${{ matrix.java }}${{ matrix.eski && ', eski istemciler' || '' }}${{ matrix.tr && ', tr_TR' || '' }}, ${{ matrix.duzey }}${{ matrix.db == 'mysql' && ', mysql' || '' }})
     needs: derle
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix: ${{ fromJson(needs.derle.outputs.liste) }}
@@ -94,6 +95,13 @@ jobs:
         run: |
           sudo systemctl start mysql.service
           mysql -uroot -proot -e 'CREATE DATABASE roseac'
+      - name: Spigot derle
+        if: matrix.yazilim == 'spigot'
+        run: |
+          mkdir spigot && cd spigot
+          curl -fsSLo BuildTools.jar https://hub.spigotmc.org/jenkins/job/BuildTools/lastSuccessfulBuild/artifact/target/BuildTools.jar
+          java -jar BuildTools.jar --rev "${{ matrix.mc }}" --output-dir cikti > derleme.log 2>&1 || { tail -40 derleme.log; exit 1; }
+          ls -la cikti
       - name: Sunucuyu aç ve botlarla dene
         working-directory: e2e
         env:
@@ -102,6 +110,8 @@ jobs:
           DUZEY: ${{ matrix.duzey }}
           VERITABANI: ${{ matrix.db }}
           YUK: ${{ inputs.yuk }}
+          ISTEMCI: ${{ matrix.eski }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           npm install --no-audit --no-fund --loglevel=error
           node run.js "${{ matrix.mc }}" "${{ matrix.yazilim }}" ../jar/RoseAC-*.jar

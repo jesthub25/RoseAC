@@ -1,4 +1,6 @@
-# RoseAC
+<p align="center"><img src="docs/gul.png" width="160" alt="RoseAC gül logosu"></p>
+
+# 🌹 RoseAC
 
 Minecraft sunucuları için simülasyon tabanlı anticheat. Oyuncunun her hareketini oyunun kendi fiziğiyle yeniden hesaplar, mümkün olmayanı engeller.
 
@@ -59,15 +61,21 @@ Her düzeyin 60 koruması ayrı ayrı `duzeyler/basit.yml`, `orta.yml`, `zor.yml
 | `/roseac profil <oyuncu>` | Oyuncunun ihlalleri, pingi, sürümü, CPS değeri |
 | `/roseac gecmis <oyuncu> [sayfa]` | Kayıtlı ihlaller |
 | `/roseac git <oyuncu>` | Oyuncunun yanına ışınlan (çıkmışsa son işaretlendiği yere) |
+| `/roseac izle <oyuncu>` | İzleyici modunda takip et. Tekrar `/roseac izle`: eski yerine ve moduna dön |
 | `/roseac dondur <oyuncu>` | Kontrol için dondur / çöz |
+| `/roseac at <oyuncu> [sebep]` | Sunucudan at |
+| `/roseac ban <oyuncu> [süre] [sebep]` | Yasakla. Süre `7d`, `12h`, `1d12h`; yazılmazsa süresiz |
+| `/roseac af <oyuncu>` | Yasağı kaldır |
 | `/roseac muaf <oyuncu> <10m\|1h\|kapat>` | Geçici muafiyet |
 | `/roseac sifirla <oyuncu>` | İhlalleri sıfırla |
 | `/roseac kontrol <Fly-A> <ayar> <değer>` | Tek kontrolün ayarı |
-| `/roseac webhook` | Discord'a deneme mesajı |
+| `/roseac discord` | Bot ve webhook durumu, sorunlar, davet bağlantısı. `dene`: deneme mesajı |
+| `/roseac bagla` | Discord hesabını eşle. `kaldir`: eşlemeyi kaldır |
 | `/roseac bandalgasi` | Bekleyen toplu banları hemen uygula |
 | `/roseac durum` | TPS ve eklentinin yükü |
 | `/roseac kayit` | Kayıtların süresi, sayısı ve kapladığı yer |
 | `/roseac yenile` | Dosyaları yeniden yükle |
+| `/roseac hakkinda` | Sürüm bilgisi |
 | `/roseac komutlar` | Komut listesi (metin) |
 
 ## İzinler
@@ -84,7 +92,7 @@ Her düzeyin 60 koruması ayrı ayrı `duzeyler/basit.yml`, `orta.yml`, `zor.yml
 - `config.yml`: koruma düzeyi, genel ayarlar, kayıt, Discord
 - `duzeyler/*.yml`: her kontrol için aktif, engelle, seviye (dusuk/orta/yuksek), ceza, ceza-vl, bildirim-vl; ayrıca CPS ve blok sınırı
 - `cezalar.yml`: kick, süreli ban, süresiz ban, konsol komutu, kademeli ceza, ban dalgası
-- `messages.yml`: bütün metinler (`&` ve `&#RRGGBB`)
+- `messages.yml`: bütün metinler (`&` ve `&#RRGGBB`). Gül ve RoseAC yazısı en üstte: `gul`, `logo`, `baslik`, `onek`
 - `yardim.yml`: `/roseac help` konuları
 
 Ceza değiştirme örneği (`duzeyler/orta.yml`): Reach A yakalanınca 7 gün ban.
@@ -102,6 +110,14 @@ LiteBans gibi bir eklenti kullanıyorsan `cezalar.yml` içinde `komutlar` satır
     komutlar: ["tempban {oyuncu} 7d {sebep} [{kontrol}]"]
 ```
 
+`/roseac ban`, `at`, `af`, menü ve Discord düğmeleri için aynı dosyadaki `yetkili` bölümü kullanılır:
+
+```yaml
+yetkili:
+  ban-komutlari: ["ban {oyuncu} {sure-kisa} {sebep}"]
+  af-komutlari: ["unban {oyuncu}"]
+```
+
 ### Kayıtların süresi
 
 ```yaml
@@ -116,7 +132,30 @@ MySQL'de boşalan yer yeni kayıtlara kullanılır; çok kayıt silindiğinde g�
 
 ### Discord
 
-`config.yml` içinde `discord.aktif: true` yap, webhook adresini yaz, `/roseac yenile` ve `/roseac webhook` ile dene. Uyarılar ile cezaları (atılma, ban) `uyari-webhook` ve `ceza-webhook` ile ayrı kanallara gönderebilirsin.
+**Webhook** (kolay, yalnızca kayıt düşer): `config.yml` içinde `discord.aktif: true` yap, webhook adresini yaz, `/roseac yenile`. Uyarılar ile cezaları `uyari-webhook` ve `ceza-webhook` ile ayırabilirsin.
+
+**Bot** (düğmeler ve komutlar):
+
+1. [discord.com/developers/applications](https://discord.com/developers/applications) → **New Application** → **Bot** → **Reset Token** → kopyala.
+2. `config.yml` içinde `discord.bot.token` satırına yapıştır, `discord.bot.aktif: true` yap, `/roseac yenile`.
+3. `/roseac discord` davet bağlantısını verir; botu Discord sunucuna ekle.
+4. Discord'da Geliştirici Modu'nu aç. Kanalın ID'sini `kanal`, yetkili rolün ID'sini `yetkili-roller` satırına yaz, `/roseac yenile`.
+5. `/roseac discord dene`
+
+Token şifre gibidir: kimseyle paylaşma, sızarsa **Reset Token** ile yenile. Bot ayrı bir program değildir, eklentinin içinde çalışır; ayrıcalıklı izin (privileged intent) istemez.
+
+| Botta ne var | |
+|---|---|
+| Canlı uyarı kartı | Bir oyuncunun uyarıları tek mesajda güncellenir. Altında Profil, Geçmiş, Dondur, At, Yasakla düğmeleri |
+| Ceza mesajı | Sebep, kontrol, ölçümler; altında Geçmiş ve Affet |
+| Komutlar | `/roseac` durum, oyuncular, profil, gecmis, dondur, at, ban, af, sifirla, muaf, duzey, ozet, yardim |
+| Hesap eşleme | Oyunda `/roseac bagla`, Discord'da `/bagla kod`. Oyundaki yetkin Discord'da da geçerli olur, istersen rol verilir |
+| Günlük özet | Her gün seçtiğin saatte son 24 saat |
+| Durum | Botun altında oyuncu sayısı ve TPS; sunucu açılınca ve kapanınca haber |
+
+Yetki: Discord yöneticileri, `yetkili-roller` ve hesabını eşlemiş `roseac.admin` sahipleri işlem yapar; `izleyici-roller` yalnızca bakar. OP oyunculara yalnızca Discord yöneticileri işlem yapabilir. Discord'dan yapılan her işlem oyundaki yetkililere ve konsola yazılır.
+
+Bot ve webhook birlikte ayarlıysa kayıtlar botun kanalına gider; bot yazamazsa webhook devreye girer.
 
 ## Geliştiriciler için
 

@@ -1,5 +1,36 @@
 # Değişiklikler
 
+## 1.3.0
+
+### Yeni
+
+- **🌹 Gül logosu:** RoseAC adının geçtiği her yerde (sohbet logları, menü başlıkları, atılma ve ban ekranı, yardım, konsol açılışı, Discord). `/roseac hakkinda` pikselli gülü gösterir. Rengini ve simgesini `messages.yml` başındaki `gul`, `logo`, `baslik` satırlarından değiştirirsin
+- **Discord botu:** eklentinin içinde çalışır, ayrı program gerekmez. Token'ı yaz, davet bağlantısına tıkla, kanalı seç
+  - Oyuncu başına tek canlı uyarı kartı; altında Profil, Geçmiş, Dondur, At, Yasakla düğmeleri
+  - Ceza mesajında Affet düğmesi
+  - Discord'da `/roseac` komutları: durum, oyuncular, profil, gecmis, dondur, at, ban, af, sifirla, muaf, duzey, ozet
+  - Hesap eşleme (`/roseac bagla`), eşleyene isteğe bağlı rol
+  - Günlük özet, sunucu açıldı/kapandı haberi, botun altında oyuncu sayısı ve TPS
+  - Yetkili ve izleyici rolleri; bot yazamazsa kayıtlar webhook'a düşer
+- Yeni komutlar: `/roseac izle` (izleyici modunda takip et, sonra eski yerine dön), `at`, `ban`, `af`, `discord`, `bagla`, `hakkinda`
+- Yönetim menüsü yenilendi: gül çerçevesi, Discord durumu, bildirim düğmesi; profil menüsünden onaylı atma ve ban
+- Ban eklentileri için `cezalar.yml` içinde `yetkili` bölümü ve `{sure-kisa}` (7d)
+
+### Düzeltilen hatalar
+
+- 1.17+ sunucuya ViaBackwards ile giren 1.16 ve altı oyuncular ölçüm paketine cevap veremediği için hiç kontrol edilmiyor, "Bağlantı doğrulanamadı" diye atılabiliyordu
+- Eski sürümle girenlerin tanımadığı yeni bloklar, sıvılar, iksirler ve oyuncu özellikleri artık onların gördüğü hâliyle hesaplanıyor
+- Bungee/Velocity arkasında oyuncunun gerçek sürümü bilinmiyorsa kesin olmayan kontroller gevşiyor
+- 1.21 ağ örme (Weaving) iksiri, 1.21.11 Nautilus ve deve hızı tanınıyor
+- Dondurulan oyuncu eşya yiyebiliyor, envanterini kullanabiliyor ve varlıklarla etkileşebiliyordu
+- Piston kolu gibi tam olmayan bloklara koymada yanlış uyarı ihtimali
+- `/roseac kontrol` geçersiz seviye ve sayıları kabul ediyordu
+- Yalnızca `roseac.bildirim` izni olanlar komutlarını tamamlayamıyordu
+
+### Yükseltme
+
+Jar'ı değiştir, yeter. Değiştirmediğin dosyalar yenilenir; değiştirdiğin `messages.yml` içindeki RoseAC yazıları güllü logoya çevrilir, kendi metinlerine dokunulmaz. `config.yml` dosyana `discord.bot` bölümü açıklamalarıyla eklenir (kapalı gelir).
+
 ## 1.2.0
 
 ### Yeni

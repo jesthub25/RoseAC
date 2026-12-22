@@ -23,6 +23,8 @@ const level = process.env.DUZEY || 'orta'
 const database = process.env.VERITABANI || 'sqlite'
 // YUK=30: test yerine 30 botla yuk olcumu
 const crowd = Number(process.env.YUK || 0)
+// ISTEMCI='1.16.5 1.12.2 1.8.8': eski istemciler ViaBackwards/ViaRewind ile girer; yasal oyun ve temel hileler onlarla denenir
+const old = (process.env.ISTEMCI || '').split(/\s+/).filter(x => x)
 const only = process.env.SADECE ? new RegExp(process.env.SADECE) : null
 
 async function until (what, check, timeout = 10000) {
@@ -47,12 +49,28 @@ function ok (condition, what) {
 async function download () {
   const headers = { 'User-Agent': 'jesthub25-roseac-ci (https://github.com/jesthub25/RoseAC)' }
   let url
+  if (software === 'spigot') {
+    // Is akisinda BuildTools ile derlenir
+    const built = path.resolve('..', 'spigot', 'cikti')
+    fs.copyFileSync(path.join(built, fs.readdirSync(built).find(f => /^spigot-[\d.]+\.jar$/.test(f))), path.join(dir, 'server.jar'))
+    return
+  }
   if (software === 'purpur') {
     url = `https://api.purpurmc.org/v2/purpur/${version}/latest/download`
   } else {
     const res = await fetch(`https://fill.papermc.io/v3/projects/${software}/versions/${version}/builds/latest`, { headers })
     if (!res.ok) throw new Error('Sunucu surumu bulunamadi: HTTP ' + res.status)
     url = (await res.json()).downloads['server:default'].url
+  }
+  if (old.length) {
+    for (const name of ['ViaVersion', 'ViaBackwards', 'ViaRewind']) {
+      const h = process.env.GH_TOKEN ? { ...headers, Authorization: 'Bearer ' + process.env.GH_TOKEN } : headers
+      const release = await (await fetch(`https://api.github.com/repos/ViaVersion/${name}/releases/latest`, { headers: h })).json()
+      const asset = (release.assets || []).find(a => a.name.endsWith('.jar') && !/sources|javadoc|java8/i.test(a.name))
+      if (!asset) throw new Error(name + ' bulunamadi: ' + JSON.stringify(release).slice(0, 200))
+      fs.writeFileSync(path.join(dir, 'plugins', name + '.jar'), Buffer.from(await (await fetch(asset.browser_download_url, { headers })).arrayBuffer()))
+      console.log('    ' + asset.name)
+    }
   }
   const res = await fetch(url, { headers })
   if (!res.ok) throw new Error('Sunucu indirilemedi: HTTP ' + res.status)
@@ -157,9 +175,15 @@ async function main () {
   fs.copyFileSync(jar, path.join(dir, 'plugins', 'RoseAC.jar'))
   fs.copyFileSync('fizik.js', require.resolve('prismarine-physics'))
   const hooks = []
+  const dressed = []
   const hook = http.createServer((req, res) => {
     let body = ''
-    req.on('data', d => { body += d }).on('end', () => { hooks.push([req.url, body]); res.writeHead(204); res.end() })
+    req.on('data', d => { body += d }).on('end', () => {
+      if (req.method === 'POST') { hooks.push([req.url, body]); res.writeHead(204); return res.end() }
+      dressed.push([req.method, req.url, body.slice(0, 60)])
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify({ id: '1', token: 'x', avatar: null }))
+    })
   }).listen(8199, '127.0.0.1')
   fs.writeFileSync(path.join(dir, 'plugins', 'RoseAC', 'config.yml'), [
     `koruma-duzeyi: ${level}`, 'bildirim:', '  konsol: true',
@@ -176,13 +200,13 @@ async function main () {
 
   const server = new Server()
   const bots = []
-  const connect = async (username, port) => {
-    const bot = require('mineflayer').createBot({ host: '127.0.0.1', port, username, auth: 'offline', version })
+  const connect = async (username, port, clientVersion = version) => {
+    const bot = require('mineflayer').createBot({ host: '127.0.0.1', port, username, auth: 'offline', version: clientVersion })
     bots.push(bot)
     bot.on('error', e => console.log(`    ${username} hatasi: ${e.message}`))
     bot.on('end', r => { console.log(`    ${username} baglantisi bitti: ${r}`) })
     bot.on('kicked', r => { bot.wasKicked = typeof r === 'string' ? r : JSON.stringify(r) })
-    if (atLeast(21, 9)) {
+    if (atLeast(21, 9) && clientVersion === version) {
       // mineflayer 4.39 yeni hiz paketini de 8000'e boluyor; botun geri tepmeyi gercekten almasi icin duzeltilir
       bot._client.on('entity_velocity', p => { const x = bot.entities[p.entityId]; if (x) process.nextTick(() => x.velocity.set(p.velocity.x, p.velocity.y, p.velocity.z)) })
     }
@@ -445,6 +469,19 @@ async function main () {
         run(atLeast(17) ? `item replace entity ${b.username} armor.chest with air` : `replaceitem entity ${b.username} armor.chest air`)
         run(`effect give ${b.username} minecraft:instant_health 1 3`)
       })
+    }
+
+    if (old.length) {
+      bot.end()
+      await sleep(1000)
+      await oldClients({ server, run, connect, tp, F, face, ticks, lookAt, target, legitSuite, legit, wander })
+      const bad = server.lines.filter(l => /Beklenmeyen hata|org\.jestron|Could not pass event|generated an exception/i.test(l))
+      ok(bad.length === 0, 'konsolda eklenti hatasi yok' + (bad.length ? '\n' + bad.slice(0, 25).join('\n') : ''))
+      for (const b of bots) b.end()
+      await server.stop()
+      if (failures.length) console.log(`\n== eski istemciler: ${failures.length} HATA\n - ` + failures.join('\n - '))
+      else console.log('== eski istemciler: TUM TESTLER GECTI')
+      process.exit(failures.length ? 1 : 0)
     }
 
     console.log('== Yasal oyun: hic isaret olmamali')
@@ -1015,6 +1052,7 @@ async function main () {
       ok(hooks.some(([u, b]) => u === '/uyari' && /Bot \| Fly A/.test(b)), `Discord uyari kanalina dustu (${hooks.filter(x => x[0] === '/uyari').length} istek)`)
       ok(hooks.some(([u, b]) => u === '/ceza' && /Bot \| kick/.test(b) && /@here/.test(b)), 'atilma Discord ceza kanalina dustu')
       ok(hooks.every(([, b]) => { try { return Array.isArray(JSON.parse(b).embeds) } catch (x) { return false } }), 'Discord govdeleri gecerli JSON')
+      ok(dressed.some(([m, u, b]) => m === 'PATCH' && u === '/uyari' && /data:image\/png;base64,/.test(b)) && hooks.every(([, b]) => JSON.parse(b).username === '🌹 RoseAC'), 'webhook gul resmini ve adini aldi')
       const logs = path.join(dir, 'plugins', 'RoseAC', 'kayitlar')
       const text = fs.existsSync(logs) ? fs.readdirSync(logs).map(f => fs.readFileSync(path.join(logs, f), 'utf8')).join('') : ''
       ok(/Bot \| Fly A \| VL/.test(text) && />>> CEZA Bot \| kick/.test(text), 'dosya kaydi yazildi')
@@ -1026,7 +1064,7 @@ async function main () {
       const hack = async () => {
         const b = await connect('Banli', 25565)
         await sleep(6500)
-        for (let i = 0; i < 8 && !b.wasKicked; i++) { b._client.write('abilities', { flags: 2, flyingSpeed: 0.05, walkingSpeed: 0.1 }); await sleep(200) }
+        for (let i = 0; i < 8 && !b.wasKicked; i++) { b._client.write('abilities', { flags: 2, flyingSpeed: 0.05, walkingSpeed: 0.1 }); await sleep(500) }
         await sleep(1500)
         return b
       }
@@ -1132,6 +1170,73 @@ async function main () {
     console.log('\n--- Sunucu konsolu (son 60 satir) ---\n' + server.lines.filter(l => !/ iz /.test(l)).slice(-60).join('\n'))
     if (server.proc) server.proc.kill('SIGKILL')
     process.exit(1)
+  }
+}
+
+/** ViaBackwards/ViaRewind ile giren eski istemciler: denetleniyorlar mi, yasal oyunda temiz mi, temel hileler yakalaniyor mu. */
+async function oldClients ({ server, run, connect, tp, F, face, ticks, lookAt, target, legitSuite }) {
+  for (const v of old) {
+    console.log(`== Istemci ${v}`)
+    let b = null
+    for (let i = 0; i < 3 && !b; i++) b = await connect('Bot', 25565, v).catch(async x => { console.log('    ' + x.message); await sleep(4000); return null })
+    if (!ok(b, v + ' baglandi')) continue
+    const since = Date.now()
+    await sleep(7000)
+    run('gamemode survival Bot')
+    run('effect give Bot minecraft:saturation 99999 0')
+    const e = () => b.entity
+    const cheat = async (name, expected, fn) => {
+      if (only && !only.test(name)) return
+      if (b.wasKicked) return ok(false, `${v} hile: ${name}: bot atildi: ${b.wasKicked}`)
+      const from = server.lines.length
+      run('roseac sifirla Bot')
+      await sleep(150)
+      let error = ''
+      try { await fn() } catch (x) { error = ' (' + x.message + ')' }
+      b.clearControlStates()
+      await sleep(400)
+      const f = await server.flags('Bot')
+      if (!ok(expected.some(k => f[k]), `${v} hile: ${name} -> ${JSON.stringify(f)}${error}`)) console.log(server.lines.slice(from).slice(-14).map(l => '      | ' + l).join('\n'))
+      run('effect give Bot minecraft:instant_health 1 3')
+    }
+    await legitSuite(b, v + ': ')
+    await cheat('havada asili kalma', ['Fly A'], async () => {
+      await tp(b, 0.5, F, 0.5)
+      b.setControlState('jump', true)
+      await sleep(250)
+      b.setControlState('jump', false)
+      const y = e().position.y
+      await ticks(b, 30, () => { e().position.y = y; e().velocity.y = 0; e().onGround = false })
+    })
+    await cheat('hizli kosma (1.4x)', ['Speed A'], async () => {
+      await tp(b, -20.5, F, 0.5, -90)
+      face(b, -90)
+      b.setControlState('forward', true)
+      b.setControlState('sprint', true)
+      await ticks(b, 40, () => { e().position.x += 0.09 })
+    })
+    await cheat('yuksek ziplama', ['HighJump A', 'Fly A'], async () => {
+      await tp(b, 0.5, F, 0.5)
+      await ticks(b, 30, i => { if (i === 5) { e().position.y += 0.75; e().velocity.y = 0.7; e().onGround = false } })
+    })
+    await cheat('oyunu hizlandirma (timer)', ['Timer A'], async () => {
+      await tp(b, 0.5, F, 0.5)
+      const kind = /^1\.8/.test(v) ? 'flying' : 'look'
+      await ticks(b, 60, i => { for (let k = 0; k < 2; k++) b._client.write(kind, { yaw: i * 3.1 + k, pitch: 5 + k, onGround: true, flags: { onGround: true, hasHorizontalCollision: undefined } }) })
+    })
+    await cheat('uzaktan vurma (reach 4.4)', ['Reach A'], async () => {
+      await tp(b, 0.5, F, 20.5)
+      await tp(target, 4.9, F, 20.5)
+      run('effect give Hedef minecraft:instant_health 1 3')
+      await sleep(500)
+      const t = b.players.Hedef.entity
+      await lookAt(b, t.position.offset(0, 1.2, 0))
+      for (let i = 0; i < 6; i++) { b.attack(t); await sleep(650) }
+      await tp(target, -28.5, F, 28.5)
+    })
+    ok(!b.wasKicked && Date.now() - since > 60000, `${v}: ${Math.round((Date.now() - since) / 1000)} saniye bagli kaldi` + (b.wasKicked ? ', atildi: ' + b.wasKicked : ''))
+    b.end()
+    await sleep(1500)
   }
 }
 
@@ -1302,7 +1407,7 @@ async function botTests ({ server, run, connect, target, tp, F, configFile, hook
   discord.drop()
   await until('surdurme', () => discord.resumed > resumed, 15000)
   await sleep(500)
-  ok(/TPS/.test((await discord.command(viewer, 'durum')).text) && discord.identified === 2, `kopunca kaldigi yerden devam etti (${discord.identified} kimlik)`)
+  ok(/TPS/.test((await discord.command(viewer, 'durum')).text) && discord.identified === 1, `kopunca kaldigi yerden devam etti (${discord.identified} kimlik)`)
 
   // Yazilamayan kanal: webhook devreye girer
   await set({ kanal: `"${D.CLOSED}"` })
