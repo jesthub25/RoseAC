@@ -5,6 +5,7 @@ import org.apache.logging.log4j.Logger;
 import org.apache.logging.log4j.core.LogEvent;
 import org.apache.logging.log4j.core.appender.AbstractAppender;
 
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 /** Sunucu konsoluna yazilan her satiri dinler (log4j). Satirlar degistirilmez, yalnizca kopyalanir. */
@@ -27,10 +28,13 @@ final class Tap extends AbstractAppender {
         }
     }
 
+    /** log4j ada gore kaldirir: bot degisirken eskisi giderken yenisini de susturmasin. */
+    private static final AtomicInteger COUNT = new AtomicInteger();
+
     private final Consumer<Line> to;
 
     private Tap(Consumer<Line> to) {
-        super("RoseAC-konsol", null, null);
+        super("RoseAC-konsol-" + COUNT.incrementAndGet(), null, null);
         this.to = to;
     }
 

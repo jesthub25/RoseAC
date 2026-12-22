@@ -409,8 +409,9 @@ public class DiscordTest {
     @Test
     public void tapHearsTheConsole() {
         List<Tap.Line> heard = Collections.synchronizedList(new ArrayList<>());
-        Tap t = Tap.open(heard::add);
+        Tap before = Tap.open(x -> { }), t = Tap.open(heard::add);
         assertNotNull(t);
+        before.close();
         org.apache.logging.log4j.LogManager.getLogger("Deneme").error("merhaba {}", 5);
         t.close();
         org.apache.logging.log4j.LogManager.getLogger("Deneme").error("duyulmaz");
