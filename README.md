@@ -92,7 +92,7 @@ Her düzeyin 60 koruması ayrı ayrı `duzeyler/basit.yml`, `orta.yml`, `zor.yml
 | `/kontrol <oyuncu>` | Oyuncuyu hile kontrolüne (SS) al |
 | `/kontrol` | Süren kontrolünün menüsü. `ban [süre] [sebep]`, `iptal`, `sure`, `kod`, `izin`, `liste`, `istatistik` |
 | `/temiz <oyuncu> [not]` | Oyuncu temiz: bırak, raporlarını sil |
-| `/kontrolalani` | Alanı kur: `oyuncu`, `yetkili`, `oda`, `cikis`, `git`, `sil`, `liste` |
+| `/kontrolalani` | Alanı kur: `oyuncu`, `yetkili`, `cikis`, `git`, `sil`, `liste` |
 
 ## İzinler
 
@@ -158,7 +158,7 @@ MySQL'de boşalan yer yeni kayıtlara kullanılır; çok kayıt silindiğinde g�
 1. Oyuncunun duracağı yere geç: `/kontrolalani oyuncu`
 2. Yetkilinin duracağı yere geç: `/kontrolalani yetkili`
 
-Odan yoksa boş bir yerde `/kontrolalani oda` hazır oda kurar. Aynı anda birkaç kontrol için sona ad ekle: `/kontrolalani oyuncu ikinci`.
+Aynı anda birkaç kontrol için sona ad ekle: `/kontrolalani oyuncu ikinci`.
 
 **Raporlar:** `/rapor` ile gelenler veritabanında durur. `/rapormenu` oyuncuları kafalarıyla, en çok raporlanandan aza (eşitse en yeni önde) sıralar. Kafaya tıklayınca ortadaki kağıtta bütün sebepler, onun iki solundaki spawner'da **Kontrol çek** vardır; yalnızca oyuncu çevrimiçiyken çalışır. Bir kişi aynı oyuncuyu 6 saatte bir raporlayabilir, sıralamayı tek başına şişiremez. Üstteki huni sırayı değiştirir, sağ tık yalnızca çevrimiçi olanları gösterir. En az 3 raporu olan oyuncu girince yetkililere haber düşer.
 
@@ -180,7 +180,15 @@ Odan yoksa boş bir yerde `/kontrolalani oda` hazır oda kurar. Aynı anda birka
 | Yetkili çıkarsa | Oyuncunun süresi durur. Başka yetkili `/kontrol <oyuncu>` ile devralabilir; 5 dakikada kimse gelmezse cezasız biter |
 | Sunucu kapanırsa | Kimse ceza almaz, girince alandan çıkarılır |
 
-Süreler ve cezalar `kontrol.yml` içindedir. Konuşmalar `kontrol-kayitlari` klasörüne yazılır, 30 gün sonra silinir; AnyDesk kodu kayda, konsola ve Discord'a yazılmaz.
+Süreler ve cezalar `kontrol.yml` içindedir. Konuşmalar `kontrol-kayitlari` klasörüne yazılır, 30 gün sonra silinir; AnyDesk kodu kayda, konsola ve Discord kanalına yazılmaz.
+
+**Discord'dan:** bot bağlıysa oyunda olmadan da kontrol yapabilirsin. Rapor kartındaki **Kontrole al** düğmesine bas ya da `/kontrol baslat` yaz.
+
+- Kontrolün canlı kartı rapor kanalına düşer: durum, kalan süre ve düğmeler (Mesaj yaz, Kodu göster, +1 dakika, Çıkış izni, Temiz, Yasakla, İptal)
+- Oyuncunun yazdıkları kanala gelir, sen **Mesaj yaz** ya da `/kontrol mesaj` ile cevap verirsin
+- AnyDesk kodu gelince etiketlenirsin; kod kanala yazılmaz, **Kodu göster** yalnızca kontrolü yapana gizli mesajla gösterir
+- Hesabını eşlediysen ve oyundaysan sen de yetkili yerine ışınlanırsın
+- Oyundaki bir yetkili `/kontrol <oyuncu>` ile senden devralabilir. 30 dakika hiçbir şey yapmazsan kontrol cezasız biter (`discord-bekleme`)
 
 AnyDesk kişinin bilgisayarını gösterir. Sunucu kurallarına kontrolü ve ne yapılacağını yaz, yetkililer yalnızca hile arasın ve şifre istemesin.
 
@@ -207,9 +215,11 @@ Token şifre gibidir: kimseyle paylaşma, sızarsa **Reset Token** ile yenile. B
 | Konsol kanalı | Konsol canlı akar; istersen o kanala yazılan mesaj komut olur. IP adresleri `***` görünür |
 | Sohbet köprüsü | Oyun sohbeti ile Discord kanalı bağlanır. Oyuncular kendi adı ve kafasıyla yazar; giriş, çıkış ve ölümler de düşer |
 | Canlı panel | Açık/kapalı, oyuncular, TPS, son 24 saat; her dakika kendini günceller |
-| `/yonet` | bilgi, kontroller, bakim, kapat (geri sayımlı), kapatma-iptal, beyazliste, banlar, yenihesap |
+| `/kontrol` | baslat, liste, mesaj, kod, sure, izin, temiz, ban, iptal, istatistik, alan |
+| `/rapor` | liste, goster, ekle, ustlen, hakli, asilsiz |
+| `/yonet` | bilgi, bakim, kapat (geri sayımlı), kapatma-iptal, beyazliste, banlar, yenihesap |
 | `/sunucu` | Herkes için: sunucu açık mı, kimler oyunda, adres |
-| Raporlar | Raporlanan her oyuncu için tek kart, altında bütün sebepler: Üstlen, Haklı, Asılsız. Raporlayanlara sonuç bildirilir. Hile kontrolünün başlangıcı ve sonucu da düşer |
+| Raporlar | Raporlanan her oyuncu için tek kart, altında bütün sebepler: Üstlen, Haklı, Asılsız, Kontrole al. Raporlayanlara sonuç bildirilir. Her hile kontrolü için canlı kart düşer |
 | Uyarılar | Birine OP verilince (geri alma düğmesiyle), TPS uzun süre düşünce, kısa sürede çok sayıda yeni hesap girince |
 | Hesap eşleme | Oyunda `/roseac bagla`, Discord'da `/bagla kod`. Oyundaki yetkin Discord'da da geçerli olur, istersen rol verilir |
 | Günlük özet | Her gün seçtiğin saatte son 24 saat |

@@ -50,6 +50,7 @@ final class Bot implements Gateway.Watcher {
     final Links links;
     final Rest rest;
     final Cards cards;
+    final ControlCards controls;
     final Console console;
     final Panel panel;
     private final Bridge bridge;
@@ -104,6 +105,7 @@ final class Bot implements Gateway.Watcher {
         this.starting = starting;
         this.rest = new Rest(API, token);
         this.cards = new Cards(plugin, rest);
+        this.controls = new ControlCards(rest);
         this.console = new Console(plugin);
         this.panel = new Panel(plugin, rest);
         this.bridge = new Bridge(plugin, rest);
@@ -402,6 +404,12 @@ final class Bot implements Gateway.Watcher {
                     broken(s.botAlertChannel, error);
                 }
             }
+            if (usable(s.reportChannel)) {
+                String error = controls.flush(s, false);
+                if (error != null) {
+                    broken(s.reportChannel, error);
+                }
+            }
             if (usable(s.consoleChannel) && now > nextStream) {
                 String lines = console.next();
                 if (lines != null) {
@@ -539,10 +547,6 @@ final class Bot implements Gateway.Watcher {
         edit(c.message, m);
     }
 
-    void send(String channel, JsonObject m) {
-        post(channel, m, null);
-    }
-
     /** @return ileti yerinde mi */
     private boolean edit(String message, JsonObject m) {
         String[] at = message.split("/");
@@ -646,6 +650,9 @@ final class Bot implements Gateway.Watcher {
                 try {
                     if (usable(plugin.settings().botAlertChannel)) {
                         cards.flush(plugin.settings(), true);
+                    }
+                    if (usable(plugin.settings().reportChannel)) {
+                        controls.flush(plugin.settings(), true);
                     }
                 } catch (IOException ignored) {
                     // Kapanirken beklenmez

@@ -6,6 +6,7 @@ import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.entity.Player;
 import org.jestron.roseac.RoseAC;
 import org.jestron.roseac.config.Settings;
+import org.jestron.roseac.control.Session;
 import org.jestron.roseac.server.Reports;
 import org.jestron.roseac.violation.ReportTable.Suspect;
 import org.jestron.roseac.violation.Violations;
@@ -139,21 +140,37 @@ public final class Discord {
         }
     }
 
-    /** Hile kontrolu basladi ya da bitti: rapor kanalina yazilir. */
-    public void control(String player, String uuid, String title, int color, String... lines) {
-        Settings s = plugin.settings();
-        List<String> text = new ArrayList<>();
-        for (String l : lines) {
-            text.add(Look.plain(l));
-        }
-        JsonObject e = Look.embed(title + ": " + Look.plain(player), String.join("\n", text), color);
-        Look.head(e, s, player, uuid);
-        Look.time(e, System.currentTimeMillis());
+    /** Rapor kanalina yazilabiliyor mu: Discord'dan yurutulen kontrol buradan izlenir. */
+    boolean reportsReady() {
         Bot b = bot;
-        if (b != null && b.usable(s.reportChannel)) {
-            b.run(() -> b.send(s.reportChannel, Look.message(e)));
-        } else {
-            webhook.text(false, e);
+        return b != null && b.usable(plugin.settings().reportChannel);
+    }
+
+    /** Hile kontrolunun kartini yeniler. @param edge basladi ya da bitti; bot yoksa webhook yalniz bunlari alir */
+    public void control(Session c, boolean edge) {
+        Bot b = bot;
+        if (b != null && !plugin.settings().reportChannel.isEmpty()) {
+            // Bot o an kopuksa kart baglaninca guncellenir
+            b.controls.changed(c);
+        }
+        if (edge && !reportsReady()) {
+            webhook.text(false, ControlCards.embed(plugin.settings(), c));
+        }
+    }
+
+    /** Discord'dan yurutulen kontrolde oyuncunun yazdigi; kod gizlenmis olmali. */
+    public void controlChat(Session c, String text) {
+        Bot b = bot;
+        if (b != null) {
+            b.controls.chat(c, text);
+        }
+    }
+
+    /** Discord'daki yetkiliyi etiketler. @param code kodu gosterme dugmesi olsun */
+    public void controlPing(Session c, String text, boolean code) {
+        Bot b = bot;
+        if (b != null) {
+            b.controls.ping(c, text, code);
         }
     }
 

@@ -167,6 +167,23 @@ public class ConfigTest {
         }
     }
 
+    /** Liste yazilmis ileti satir satir gider; "[a, b]" gibi koseli parantezle tek satir olmaz. */
+    @Test
+    public void multiLineMessagesStayMultiLine() throws Exception {
+        Messages m = new Messages(resource("messages.yml"));
+        for (String k : new String[]{"kick.mesaj", "kick.mesaj-yetkili", "ban.mesaj", "bakim.mesaj", "uyari.mesaj", "kontrol.oyuncuya", "kontrol.alan-yok"}) {
+            String t = m.text(k);
+            assertFalse(k + ": " + t, t.startsWith("[") || t.endsWith("]"));
+            assertTrue(k + ": " + t, t.contains("\n"));
+            assertFalse(k, m.plain(k).startsWith("[") || m.plain(k).contains("{onek}"));
+        }
+        assertEquals("yok.boyle", m.text("yok.boyle"));
+        // Degistirilmemis anahtarlar jar icindekinden gelir
+        YamlConfiguration own = new YamlConfiguration();
+        own.setDefaults(resource("messages.yml"));
+        assertEquals(m.text("kontrol.oyuncuya"), new Messages(own).text("kontrol.oyuncuya"));
+    }
+
     /** Sahibinin duzenledigi 1.4.0 dosyasinda rapor numarasi yazisi kalmaz; geri kalanina dokunulmaz. */
     @Test
     public void oldReportMessagesAreRenewed() {
@@ -185,7 +202,7 @@ public class ConfigTest {
     public void controlMessagesMatch() throws Exception {
         YamlConfiguration m = resource("messages.yml");
         StringBuilder code = new StringBuilder();
-        for (String f : new String[]{"control/Controls", "control/ControlListener", "command/ControlCommand", "command/AreaCommand", "gui/ControlMenu"}) {
+        for (String f : new String[]{"control/Controls", "control/ControlListener", "discord/ControlDesk", "command/ControlCommand", "command/AreaCommand", "gui/ControlMenu"}) {
             code.append(new String(Files.readAllBytes(new File("src/main/java/org/jestron/roseac/" + f + ".java").toPath()), StandardCharsets.UTF_8));
         }
         String all = code.toString();
@@ -196,7 +213,7 @@ public class ConfigTest {
             }
         }
         java.util.regex.Matcher x = java.util.regex.Pattern.compile("\"([a-z]+(?:-[a-z]+)+)\"").matcher(all);
-        Set<String> files = new HashSet<>(Arrays.asList("kontrol-icerde", "kontrol-kayitlari"));
+        Set<String> files = new HashSet<>(Arrays.asList("kontrol-icerde", "kontrol-kayitlari", "cikis-sil"));
         while (x.find()) {
             String k = x.group(1);
             assertTrue(k, files.contains(k) || m.isSet("kontrol." + k) || m.isSet("kontrol.alan." + k) || m.isSet("kontrol.menu." + k));

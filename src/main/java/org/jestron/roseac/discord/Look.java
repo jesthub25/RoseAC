@@ -36,6 +36,15 @@ final class Look {
         return s.replaceAll("([\\\\*_~`|>#\\[\\]()])", "\\\\$1").replace("@", "@\u200b").replaceAll("[\r\n]+", " ");
     }
 
+    /** Satirlari koruyarak {@link #plain}. */
+    static String lines(String s) {
+        StringBuilder b = new StringBuilder();
+        for (String l : s.split("\n")) {
+            b.append(b.length() == 0 ? "" : "\n").append(plain(l));
+        }
+        return b.toString();
+    }
+
     static String code(String s) {
         return "`" + s.replace('`', '\'').replaceAll("[\r\n]+", " ") + "`";
     }

@@ -43,6 +43,8 @@ public final class Rules {
     public final List<Long> bans;
     final String cheat;
     final int staffWait;
+    /** Discord'daki yetkili bu kadar hicbir sey yapmazsa kontrol biter (sn). */
+    final int remoteWait;
     final double radius;
     final boolean hubFirst;
     final Set<String> commands;
@@ -75,6 +77,7 @@ public final class Rules {
         bans = list.isEmpty() ? Arrays.asList(30 * 86_400_000L, 0L) : list;
         cheat = y.getString("hile.sebep", "Hile");
         staffWait = seconds(y, "yetkili-bekleme", 300, log);
+        remoteWait = Math.max(60, seconds(y, "discord-bekleme", 1800, log));
         radius = Math.max(2, y.getDouble("yaricap", 8));
         hubFirst = "hub".equalsIgnoreCase(y.getString("hubthat"));
         commands = new HashSet<>();

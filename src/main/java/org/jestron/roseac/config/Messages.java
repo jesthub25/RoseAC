@@ -22,7 +22,7 @@ public final class Messages {
 
     private final YamlConfiguration yaml;
 
-    private Messages(YamlConfiguration yaml) {
+    Messages(YamlConfiguration yaml) {
         this.yaml = yaml;
     }
 
@@ -62,20 +62,20 @@ public final class Messages {
         return s;
     }
 
+    /** Liste yazilmis ileti satir satir okunur; getString listeyi "[a, b]" diye tek satira cevirir. */
+    private String raw(String key) {
+        String s = yaml.isList(key) ? String.join("\n", yaml.getStringList(key)) : yaml.getString(key);
+        return s == null ? key : s;
+    }
+
     /** @param args ad, deger, ad, deger... */
     public String text(String key, Object... args) {
-        String s = yaml.getString(key);
-        if (s == null) {
-            List<String> l = yaml.getStringList(key);
-            s = l.isEmpty() ? key : String.join("\n", l);
-        }
-        return fill(color(expand(s)), args);
+        return fill(color(expand(raw(key))), args);
     }
 
     /** Oneksiz: baska bir iletinin icine gomulurken. */
     public String bare(String key, Object... args) {
-        String s = yaml.getString(key);
-        return s == null ? key : fill(color(expand(s.replace("{onek}", ""))), args);
+        return fill(color(expand(raw(key).replace("{onek}", ""))), args);
     }
 
     /** Oneksiz ve renksiz: konsol, Discord. */

@@ -1,12 +1,12 @@
 package org.jestron.roseac.command;
 
-import org.bukkit.Location;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.Player;
 import org.jestron.roseac.RoseAC;
 import org.jestron.roseac.control.Areas;
+import org.jestron.roseac.control.Caller;
 import org.jestron.roseac.control.Controls;
 
 import java.util.ArrayList;
@@ -18,7 +18,7 @@ import java.util.Locale;
 /** /kontrolalani: kontrol odalari, yetkilinin duracagi yer ve kontrol sonrasi cikis. */
 public final class AreaCommand implements TabExecutor {
 
-    private static final List<String> SUBS = Arrays.asList("oyuncu", "yetkili", "oda", "cikis", "liste", "git", "sil");
+    private static final List<String> SUBS = Arrays.asList("oyuncu", "yetkili", "cikis", "liste", "git", "sil");
 
     private final RoseAC plugin;
 
@@ -52,39 +52,28 @@ public final class AreaCommand implements TabExecutor {
         switch (sub) {
             case "oyuncu":
             case "olustur":
-                if (c.set(p, name, p.getLocation(), null)) {
+                if (c.set(Caller.of(p), name, p.getLocation(), null)) {
                     say(p, area == null || area.staff == null ? "oyuncu-ayarlandi-devam" : "oyuncu-ayarlandi", "alan", name);
                 }
                 break;
             case "yetkili":
-                if (c.set(p, name, null, p.getLocation())) {
+                if (c.set(Caller.of(p), name, null, p.getLocation())) {
                     say(p, area == null || area.player == null ? "yetkili-ayarlandi-devam" : "yetkili-ayarlandi", "alan", name);
                 }
                 break;
-            case "oda": {
-                Location[] at = Room.build(p.getLocation());
-                if (at == null) {
-                    say(p, "oda-dolu");
-                } else if (c.set(p, name, at[0], at[1])) {
-                    // Taban ayak hizasina gelir: kuran kisi bloga gomulmesin
-                    c.visit(p, c.areas().get(name));
-                    say(p, "oda-kuruldu", "alan", name);
-                }
-                break;
-            }
             case "cikis":
                 if (a.length > 1 && name.equals("sil")) {
-                    if (c.exit(p, null)) {
+                    if (c.exit(Caller.of(p), null)) {
                         say(p, "cikis-silindi");
                     }
-                } else if (c.exit(p, p.getLocation())) {
+                } else if (c.exit(Caller.of(p), p.getLocation())) {
                     say(p, "cikis-ayarlandi");
                 }
                 break;
             case "sil":
                 if (area == null) {
                     say(p, "yok", "alan", name);
-                } else if (c.remove(p, name)) {
+                } else if (c.remove(Caller.of(p), name)) {
                     say(p, "silindi", "alan", name);
                 }
                 break;

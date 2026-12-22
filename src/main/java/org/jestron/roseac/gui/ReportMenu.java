@@ -9,6 +9,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.jestron.roseac.RoseAC;
 import org.jestron.roseac.compat.Compat;
 import org.jestron.roseac.compat.Sched;
+import org.jestron.roseac.control.Caller;
 import org.jestron.roseac.data.PlayerData;
 import org.jestron.roseac.server.Reports;
 import org.jestron.roseac.violation.Alerts;
@@ -155,7 +156,7 @@ public final class ReportMenu extends Menu {
                     return;
                 }
                 viewer.closeInventory();
-                plugin.controls().pull(viewer, s.name);
+                plugin.controls().pull(Caller.of(viewer), s.name);
             });
         }
         if (d != null && viewer.hasPermission("roseac.izle")) {

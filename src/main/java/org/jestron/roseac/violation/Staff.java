@@ -405,6 +405,12 @@ public final class Staff {
         return ms <= 0 ? done(by, "komut.muaf-bitti", "oyuncu", d.name) : done(by, "komut.muaf", "oyuncu", d.name, "sure", Punishments.format(ms));
     }
 
+    /** Eslenen hesap hile kontrolu yapabilir mi; cevrimdisi yetkililerden yalniz OP olanlar bilinir. */
+    public boolean controls(UUID id) {
+        Player p = Bukkit.getPlayer(id);
+        return p != null ? p.hasPermission("roseac.kontrol") : rank(id) == 2;
+    }
+
     /** Eslenen hesabin yetkisi: 2 yonetim, 1 izleme, 0 yok. Cevrimdisi yetkililerden yalniz OP olanlar bilinir. */
     public int rank(UUID id) {
         Player p = Bukkit.getPlayer(id);

@@ -3,10 +3,9 @@
 # Kurulum, oyunda sırayla:
 #  1. Oyuncunun duracağı yere geç:   /kontrolalani oyuncu
 #  2. Yetkilinin duracağı yere geç:  /kontrolalani yetkili
-#  Hazır oda istersen boş bir yerde: /kontrolalani oda
 #  Aynı anda birkaç kontrol yapılacaksa sona alan adı ekle: /kontrolalani oyuncu ikinci
 #
-# Kontrol: /rapormenu içindeki spawner ya da /kontrol <oyuncu>. Bitirmek: /temiz <oyuncu> ya da /kontrol menüsünden yasakla.
+# Kontrol: /rapormenu içindeki spawner, /kontrol <oyuncu> ya da Discord'da /kontrol baslat. Bitirmek: /temiz <oyuncu> ya da /kontrol menüsünden yasakla.
 # Süreler: 90s, 2m, 12h, 30d. Yasaklarda 0 = süresiz.
 
 # Ekranda "/kontrol & /itiraf" yazısının kaldığı süre. Oyuncu hiçbir şey yazmazsa kod süresi kendiliğinden başlar
@@ -47,6 +46,9 @@ raporlu-giris: 3
 
 # Yetkili çıkarsa oyuncunun süresi durur. Bu kadar dönmezse kontrol cezasız biter, raporlar silinmez
 yetkili-bekleme: 5m
+
+# Discord'dan yürütülen kontrolde (/kontrol baslat) yetkili bu kadar hiçbir şey yapmazsa kontrol cezasız biter
+discord-bekleme: 30m
 
 # Oyuncu kendi noktasından en fazla bu kadar blok uzaklaşabilir
 yaricap: 8

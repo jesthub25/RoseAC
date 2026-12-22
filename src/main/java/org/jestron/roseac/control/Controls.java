@@ -12,6 +12,7 @@ import org.bukkit.World;
 import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.PluginCommand;
 import org.bukkit.entity.Player;
 import org.bukkit.event.HandlerList;
 import org.bukkit.plugin.Plugin;
@@ -62,11 +63,6 @@ public final class Controls {
         }
     }
 
-    private static final int GREEN = 0x57F287;
-    private static final int RED = 0xED4245;
-    private static final int AMBER = 0xFEE75C;
-    private static final int GRAY = 0x95A5A6;
-
     private final RoseAC plugin;
     private final Areas areas;
     private final Map<UUID, Session> players = new ConcurrentHashMap<>();
@@ -110,6 +106,30 @@ public final class Controls {
         }
     }
 
+    private void say(Caller to, String key, Object... args) {
+        to.say(plugin, "kontrol." + key, args);
+    }
+
+    private static Player officer(Session s) {
+        UUID id = s.staff;
+        return id == null ? null : Bukkit.getPlayer(id);
+    }
+
+    /** Kontrolu yapana: oyundaysa sohbetine, Discord'daysa kanala etiketiyle. */
+    private void notify(Session s, String key, Object... args) {
+        if (s.remote != null) {
+            plugin.discord().controlPing(s, plugin.messages().plain("kontrol." + key, args), false);
+        } else {
+            say(officer(s), key, args);
+        }
+    }
+
+    /** Discord'daki kart yenilenir. */
+    private void changed(Session s) {
+        plugin.discord().control(s, false);
+        show(s);
+    }
+
     /** Durumu degistiren her is buradan gecer. */
     private void game(Runnable r) {
         if (!Sched.FOLIA && Bukkit.isPrimaryThread()) {
@@ -145,18 +165,18 @@ public final class Controls {
     // ------------------------------------------------------------------ alanlar
 
     /** @param staffAt null olan nokta degismez. @return kaydedildi mi */
-    public boolean set(Player by, String name, Location playerAt, Location staffAt) {
+    public boolean set(Caller by, String name, Location playerAt, Location staffAt) {
         areas.put(name, playerAt == null ? null : Point.of(playerAt), staffAt == null ? null : Point.of(staffAt));
         return stored(by);
     }
 
     /** @param at null: silinir, yeniden HubThat kullanilir */
-    public boolean exit(Player by, Location at) {
+    public boolean exit(Caller by, Location at) {
         areas.exit(at == null ? null : Point.of(at));
         return stored(by);
     }
 
-    public boolean remove(Player by, String name) {
+    public boolean remove(Caller by, String name) {
         areas.remove(name);
         return stored(by);
     }
@@ -178,13 +198,13 @@ public final class Controls {
         return own != null ? own.text() : !found.isEmpty() ? "HubThat, " + found.get(0).text() : "dünyanın doğma noktası" + (hub == null ? "" : " (HubThat'te spawn ayarlı değil)");
     }
 
-    private boolean stored(Player by) {
+    private boolean stored(Caller by) {
         try {
             areas.save();
             return true;
         } catch (IOException e) {
             plugin.getLogger().warning("Kontrol alanı kaydedilemedi: " + e.getMessage());
-            plugin.messages().send(by, "komut.hata");
+            by.say(plugin, "komut.hata");
             return false;
         }
     }
@@ -205,7 +225,8 @@ public final class Controls {
         return staff.get(p.getUniqueId());
     }
 
-    Session find(String name) {
+    /** Bu addaki oyuncunun suren kontrolu; yoksa null. */
+    public Session find(String name) {
         for (Session s : players.values()) {
             if (s.name.equalsIgnoreCase(name)) {
                 return s;
@@ -220,8 +241,8 @@ public final class Controls {
 
     // ------------------------------------------------------------------ baslama
 
-    /** Oyuncuyu bos bir kontrol alanina ceker; olmazsa nedenini yetkiliye yazar. */
-    public void pull(Player by, String wanted) {
+    /** Oyuncuyu bos bir kontrol alanina ceker; olmazsa nedenini isteyene yazar. */
+    public void pull(Caller by, String wanted) {
         Player seen = Bukkit.getPlayerExact(wanted);
         if (seen == null) {
             pull(by, wanted, new Log.Past());
@@ -231,21 +252,22 @@ public final class Controls {
         }
     }
 
-    private void pull(Player by, String wanted, Log.Past past) {
+    private void pull(Caller by, String wanted, Log.Past past) {
         game(() -> {
-            Player p = Bukkit.getPlayerExact(wanted);
-            Session s = find(wanted);
-            if (!by.isOnline()) {
+            Player p = Bukkit.getPlayerExact(wanted), me = by.player();
+            Session s = find(wanted), mine = me == null ? null : staff.get(me.getUniqueId());
+            if (me == null && by.discord == null) {
+                // Bu arada cikmis
                 return;
             }
             if (s != null) {
-                takeOver(by, s);
+                takeOver(by, me, s);
             } else if (p == null) {
-                plugin.messages().send(by, "komut.oyuncu-yok", "oyuncu", wanted);
-            } else if (p.equals(by)) {
-                plugin.messages().send(by, "komut.kendin");
-            } else if (staff.containsKey(by.getUniqueId())) {
-                say(by, "zaten-yapiyorsun", "oyuncu", staff.get(by.getUniqueId()).name);
+                by.say(plugin, "komut.oyuncu-yok", "oyuncu", wanted);
+            } else if (p.equals(me)) {
+                by.say(plugin, "komut.kendin");
+            } else if (mine != null) {
+                say(by, "zaten-yapiyorsun", "oyuncu", mine.name);
             } else if (p.hasPermission("roseac.kontrol")) {
                 say(by, "yetkili-cekilemez", "oyuncu", p.getName());
             } else if (p.isDead()) {
@@ -259,52 +281,73 @@ public final class Controls {
                 if (a == null) {
                     say(by, "alan-dolu");
                 } else {
-                    start(by, p, a, past);
+                    start(by, me, p, a, past);
                 }
             }
         });
     }
 
-    private void start(Player by, Player p, Areas.Area a, Log.Past past) {
+    private void start(Caller by, Player me, Player p, Areas.Area a, Log.Past past) {
         Rules r = rules();
-        Session s = new Session(p.getUniqueId(), p.getName(), by.getUniqueId(), by.getName(), a, Bukkit.createBossBar("", BarColor.YELLOW, BarStyle.SOLID),
-                r.call, past.confessions > 0 ? r.confessedAgain : r.confessed);
+        Session s = new Session(p.getUniqueId(), p.getName(), me == null ? null : me.getUniqueId(), me == null ? by.discord : null, by.name, a,
+                Bukkit.createBossBar("", BarColor.YELLOW, BarStyle.SOLID), r.call, past.confessions > 0 ? r.confessedAgain : r.confessed);
+        if (past.controls > 0) {
+            s.past = past.controls + " kez, son: " + new SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.ROOT).format(new Date(past.time)) + ", " + past.result;
+        }
         players.put(s.player, s);
-        staff.put(s.staff, s);
+        if (me != null) {
+            staff.put(s.staff, s);
+        }
         listen(true);
         inside.add(s.player);
         storeInside();
-        s.line("Kontrol başladı. Yetkili: " + s.staffName + ", oyuncu: " + s.name);
+        s.line("Kontrol başladı. Yetkili: " + s.staffName + (me == null ? " (Discord)" : "") + ", oyuncu: " + s.name);
         Sched.player(plugin, p, () -> enter(s, p, true));
-        Sched.player(plugin, by, () -> arrive(s, by, true));
         say(p, "oyuncuya", "yetkili", s.staffName, "cagri", Session.clock(r.call), "sure", Session.clock(r.code),
                 "itiraf", Punishments.format(s.confession.time), "kacma", Session.clock(r.escapeWait));
-        say(by, "yetkiliye", "oyuncu", s.name, "isaret", r.publicMark);
-        if (past.controls > 0) {
-            say(by, "onceki", "oyuncu", s.name, "adet", past.controls, "tarih", new SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.ROOT).format(new Date(past.time)), "sonuc", past.result);
-        }
+        attach(by, me, s);
         plugin.alerts().staff(text("basladi", "yetkili", s.staffName, "oyuncu", s.name));
-        plugin.discord().control(s.name, s.player.toString(), "\uD83D\uDD0E Kontrole alındı", AMBER, "Yetkili: " + s.staffName);
+        plugin.discord().control(s, true);
         show(s);
     }
 
-    /** Yetkilisi cikmis kontrolu baskasi surdurur. */
-    private void takeOver(Player by, Session s) {
-        if (s.staff.equals(by.getUniqueId())) {
+    /** Kontrolu yapan (yeni baslayan ya da devralan) yerine gider ve bilgilendirilir. */
+    private void attach(Caller by, Player me, Session s) {
+        by.reply(plugin, me == null ? "kontrol.discorddan-basladi-uzak" : "kontrol.discorddan-basladi", "oyuncu", s.name);
+        if (me == null) {
+            return;
+        }
+        Sched.player(plugin, me, () -> arrive(s, me, true));
+        say(me, "yetkiliye", "oyuncu", s.name, "isaret", rules().publicMark);
+        if (!s.past.isEmpty()) {
+            say(me, "onceki-kontroller", "oyuncu", s.name, "gecmis", s.past);
+        }
+    }
+
+    /** Yetkilisi cikmis ya da Discord'dan yurutulen kontrolu baskasi surdurur. */
+    private void takeOver(Caller by, Player me, Session s) {
+        if (me != null ? me.getUniqueId().equals(s.staff) : by.discord.equals(s.remote)) {
             say(by, "zaten-yapiyorsun", "oyuncu", s.name);
-        } else if (Bukkit.getPlayer(s.staff) != null || staff.containsKey(by.getUniqueId())) {
+        } else if (officer(s) != null) {
             say(by, "baskasinda", "oyuncu", s.name, "yetkili", s.staffName);
+        } else if (me != null && staff.containsKey(me.getUniqueId())) {
+            say(by, "zaten-yapiyorsun", "oyuncu", staff.get(me.getUniqueId()).name);
         } else {
-            staff.remove(s.staff, s);
-            s.staff = by.getUniqueId();
-            s.staffName = by.getName();
+            if (s.staff != null) {
+                staff.remove(s.staff, s);
+            }
+            s.staff = me == null ? null : me.getUniqueId();
+            s.remote = me == null ? by.discord : null;
+            s.staffName = by.name;
             s.staffAway = 0;
-            staff.put(s.staff, s);
-            Sched.player(plugin, by, () -> arrive(s, by, true));
-            say(by, "yetkiliye", "oyuncu", s.name, "isaret", rules().publicMark);
+            s.touched = System.currentTimeMillis();
+            if (me != null) {
+                staff.put(s.staff, s);
+            }
+            attach(by, me, s);
             say(Bukkit.getPlayer(s.player), "yetkili-dondu", "yetkili", s.staffName);
             s.line("Kontrolü " + s.staffName + " devraldı");
-            show(s);
+            changed(s);
         }
     }
 
@@ -319,6 +362,8 @@ public final class Controls {
         }
         p.closeInventory();
         p.leaveVehicle();
+        // Sirtinda yolcu (evcil hayvan, oyuncu) olan isinlanamaz
+        p.eject();
         if (p.getGameMode() == GameMode.CREATIVE || p.getGameMode() == GameMode.SPECTATOR) {
             s.mode = p.getGameMode();
             p.setGameMode(GameMode.ADVENTURE);
@@ -375,7 +420,7 @@ public final class Controls {
             if (s.stage == Stage.CAGRI) {
                 s.line(s.name + " /kontrol yazdı");
                 askCode(s, p);
-                say(Bukkit.getPlayer(s.staff), "kabul-etti", "oyuncu", s.name);
+                notify(s, "kabul-etti", "oyuncu", s.name);
             } else {
                 say(p, s.stage == Stage.KOD ? "kod-yaz" : "kod-alindi", "sure", Session.clock(s.left));
             }
@@ -387,7 +432,7 @@ public final class Controls {
         s.stage(Stage.KOD, rules().code);
         say(p, "kod-yaz", "sure", Session.clock(s.left));
         p.sendTitle(text("kod-baslik"), text("kod-alt", "sure", Session.clock(s.left)), 5, 80, 10);
-        show(s);
+        changed(s);
     }
 
     /** /itiraf: yanlislikla yazilmasin diye ikinci kez istenir. */
@@ -414,8 +459,8 @@ public final class Controls {
             }
             s.stage(Stage.INCELEME, 0);
             say(p, "itiraf-alindi");
-            say(Bukkit.getPlayer(s.staff), "itiraf-etti", "oyuncu", s.name);
-            show(s);
+            notify(s, "itiraf-etti", "oyuncu", s.name);
+            changed(s);
         });
     }
 
@@ -423,7 +468,10 @@ public final class Controls {
 
     /** Kontrol edilenin yazdigi: yalniz yetkilisiyle kendisi gorur. Her is parcacigindan cagrilabilir. */
     void fromPlayer(Session s, Player p, String message) {
-        relay(s, p, "sohbet-oyuncu", s.name, message);
+        relay(s, "sohbet-oyuncu", s.name, message);
+        if (s.remote != null) {
+            plugin.discord().controlChat(s, Code.mask(message));
+        }
         String code = Code.find(message);
         if (code != null) {
             if (!code.equals(s.code)) {
@@ -437,17 +485,46 @@ public final class Controls {
         }
     }
 
-    void fromStaff(Session s, Player p, String message) {
-        relay(s, p, "sohbet-yetkili", s.staffName, message);
+    void fromStaff(Session s, String message) {
+        relay(s, "sohbet-yetkili", s.staffName, message);
     }
 
-    private void relay(Session s, Player from, String key, String name, String message) {
+    /** Discord'dan oyuncuya yazi. */
+    public void message(Caller by, String name, String message) {
+        ours(by, name, s -> {
+            String t = message.replaceAll("[\\p{Cntrl}\u00a7]+", " ").trim();
+            if (t.isEmpty()) {
+                by.say(plugin, "komut.gecersiz", "deger", "mesaj");
+            } else if (Bukkit.getPlayer(s.player) == null) {
+                by.say(plugin, "komut.oyuncu-yok", "oyuncu", s.name);
+            } else {
+                relay(s, "sohbet-yetkili", by.name, t);
+                say(by, "mesaj-gitti", "oyuncu", s.name, "mesaj", t);
+            }
+        });
+    }
+
+    /** Kod yalnizca kontrolu yapana soylenir. @param result kod ya da neden soylenmedigi */
+    public void code(Caller by, String name, Consumer<String> result) {
+        ours(by, name, s -> {
+            Player me = by.player();
+            if (!(by.discord != null && by.discord.equals(s.remote) || me != null && me.getUniqueId().equals(s.staff))) {
+                say(by, "kod-gizli", "yetkili", s.staffName);
+            } else if (s.code == null) {
+                say(by, "kod-yok", "oyuncu", s.name);
+            } else {
+                result.accept(s.code);
+            }
+        });
+    }
+
+    private void relay(Session s, String key, String name, String message) {
         String shown = text(key, "oyuncu", name, "mesaj", message);
         s.line(name + ": " + message);
-        from.sendMessage(shown);
-        Player other = Bukkit.getPlayer(from.getUniqueId().equals(s.player) ? s.staff : s.player);
-        if (other != null) {
-            other.sendMessage(shown);
+        for (Player x : new Player[]{Bukkit.getPlayer(s.player), officer(s)}) {
+            if (x != null) {
+                x.sendMessage(shown);
+            }
         }
     }
 
@@ -458,10 +535,14 @@ public final class Controls {
         boolean first = s.waiting();
         s.code = code;
         s.stage(Stage.INCELEME, 0);
+        s.touched = System.currentTimeMillis();
         p.resetTitle();
         say(p, "kod-alindi");
         Sched.player(plugin, p, () -> Compat.sound(p, "entity.player.levelup", 0.7f, 1.4f));
-        Player by = Bukkit.getPlayer(s.staff);
+        Player by = officer(s);
+        if (s.remote != null) {
+            plugin.discord().controlPing(s, s.name + (first ? " AnyDesk kodunu gönderdi, süre durdu." : " yeni bir AnyDesk kodu gönderdi."), true);
+        }
         if (by != null) {
             TextComponent c = new TextComponent(TextComponent.fromLegacyText(text(first ? "kod-geldi" : "kod-degisti", "oyuncu", s.name, "kod", code)));
             c.setClickEvent(new ClickEvent(ClickEvent.Action.COPY_TO_CLIPBOARD, code.replace(" ", "")));
@@ -471,7 +552,7 @@ public final class Controls {
             Sched.player(plugin, by, () -> Compat.sound(by, "entity.player.levelup", 0.7f, 1.4f));
         }
         s.line("AnyDesk kodu geldi, süre durdu");
-        show(s);
+        changed(s);
     }
 
     /** Tiklanabilir kisayollar. */
@@ -490,89 +571,97 @@ public final class Controls {
     // ------------------------------------------------------------------ yetkilinin yapabildikleri
 
     /** @param note sicile eklenecek not; bos olabilir */
-    public void clean(CommandSender by, String name, String note) {
+    public void clean(Caller by, String name, String note) {
         end(by, name, End.TEMIZ, 0, note.trim());
     }
 
-    public void cancel(CommandSender by, String name) {
+    public void cancel(Caller by, String name) {
         end(by, name, End.IPTAL, 0, "");
     }
 
     /** @param ms negatifse kontrol.yml'deki ilk secenek; @param why bossa varsayilan sebep */
-    public void ban(CommandSender by, String name, long ms, String why) {
+    public void ban(Caller by, String name, long ms, String why) {
         end(by, name, End.HILE, ms < 0 ? rules().bans.get(0) : ms, why.trim().isEmpty() ? rules().cheat : why.trim());
     }
 
-    private void end(CommandSender by, String name, End how, long ms, String why) {
-        game(() -> {
-            Session s = find(name);
-            if (s == null) {
-                say(by, "degil", "oyuncu", name);
-            } else {
-                finish(s, how, by.getName(), ms, why);
+    private void end(Caller by, String name, End how, long ms, String why) {
+        ours(by, name, s -> {
+            Player me = officer(s), asker = by.player();
+            finish(s, how, by.name, ms, why);
+            by.reply(plugin, "kontrol.bitti", "yetkili", by.name, "oyuncu", s.name, "sonuc", s.result);
+            // Kontrolu yapana finish soyler, bildirimleri acik olana duyuru gider
+            if (asker == null || !asker.equals(me) && !plugin.alerts().enabled(asker)) {
+                by.tell(plugin, "kontrol.bitti", "yetkili", by.name, "oyuncu", s.name, "sonuc", s.result);
             }
         });
     }
 
     /** Sureye bir dakika ekler. */
-    public void extend(Player by) {
-        mine(by, s -> {
+    public void extend(Caller by, String name) {
+        ours(by, name, s -> {
             if (!s.waiting()) {
                 say(by, "sure-yok");
                 return;
             }
             s.left = Math.min(3600, s.left + 60);
             s.total = Math.max(s.total, s.left);
-            s.line(s.staffName + " süreyi 1 dakika uzattı");
+            s.line(by.name + " süreyi 1 dakika uzattı");
             say(by, "sure-uzadi", "sure", Session.clock(s.left));
             say(Bukkit.getPlayer(s.player), "sure-uzadi", "sure", Session.clock(s.left));
-            show(s);
+            changed(s);
         });
     }
 
     /** Kod beklenirken: kodu baska yoldan aldi, sure durur. Kod geldiyse: yeniden istenir. */
-    public void toggleCode(Player by) {
-        mine(by, s -> {
+    public void toggleCode(Caller by, String name) {
+        ours(by, name, s -> {
             Player p = Bukkit.getPlayer(s.player);
             if (!s.waiting()) {
-                s.line(s.staffName + " kodu yeniden istedi");
+                s.line(by.name + " kodu yeniden istedi");
                 say(by, "kod-istendi", "oyuncu", s.name);
                 if (p != null) {
                     askCode(s, p);
                 } else {
+                    s.code = null;
                     s.stage(Stage.KOD, rules().code);
+                    changed(s);
                 }
                 return;
             }
             s.stage(Stage.INCELEME, 0);
-            s.line(s.staffName + " süreyi durdurdu");
+            s.line(by.name + " süreyi durdurdu");
             say(by, "sure-durdu", "oyuncu", s.name);
             if (p != null) {
                 p.resetTitle();
                 say(p, "kod-alindi");
             }
-            show(s);
+            changed(s);
         });
     }
 
     /** Oyuncu yetkilinin istegiyle oyundan cikabilsin. */
-    public void toggleLeave(Player by) {
-        mine(by, s -> {
+    public void toggleLeave(Caller by, String name) {
+        ours(by, name, s -> {
             s.mayLeave = !s.mayLeave;
-            s.line(s.staffName + (s.mayLeave ? " çıkış izni verdi" : " çıkış iznini kaldırdı"));
+            s.line(by.name + (s.mayLeave ? " çıkış izni verdi" : " çıkış iznini kaldırdı"));
             say(by, s.mayLeave ? "cikis-izni" : "cikis-izni-yok", "oyuncu", s.name);
             say(Bukkit.getPlayer(s.player), s.mayLeave ? "cikabilirsin" : "cikamazsin", "sure", Session.clock(rules().escapeWait));
+            changed(s);
         });
     }
 
-    private void mine(Player by, Consumer<Session> what) {
+    /** Suren kontrolde bir is; kontrol yoksa isteyene soylenir. */
+    private void ours(Caller by, String name, Consumer<Session> what) {
         game(() -> {
-            Session s = by(by);
+            Session s = find(name);
             if (s == null) {
-                say(by, "kontrol-yok");
-            } else {
-                what.accept(s);
+                say(by, "degil", "oyuncu", name);
+                return;
             }
+            if (by.discord != null) {
+                s.touched = System.currentTimeMillis();
+            }
+            what.accept(s);
         });
     }
 
@@ -598,7 +687,12 @@ public final class Controls {
             finish(s, End.BASKA, s.bannedBy.isEmpty() ? s.staffName : s.bannedBy, 0, "");
             return;
         }
-        if (Bukkit.getPlayer(s.staff) == null) {
+        if (s.remote != null && System.currentTimeMillis() - s.touched > r.remoteWait * 1000L) {
+            s.line("Discord'daki yetkili uzun süre bir şey yapmadı");
+            finish(s, End.IPTAL, s.staffName, 0, "");
+            return;
+        }
+        if (!s.attended()) {
             // Yetkili yokken oyuncunun suresi islemez
             if (++s.staffAway >= r.staffWait) {
                 finish(s, End.IPTAL, s.staffName, 0, "");
@@ -645,7 +739,7 @@ public final class Controls {
     private void show(Session s) {
         String key;
         int left = s.left, total = s.total;
-        if (Bukkit.getPlayer(s.staff) == null) {
+        if (!s.attended()) {
             key = "cubuk-yetkili-yok";
             total = rules().staffWait;
             left = total - s.staffAway;
@@ -664,13 +758,18 @@ public final class Controls {
     // ------------------------------------------------------------------ giris, cikis, baska yoldan yasak
 
     /** Bir yetkili ya da konsol oyuncuyu yasaklayan bir komut yazdi mi; ban eklentileri boyle anlasilir. */
-    public void command(String by, String line) {
+    public void command(CommandSender sender, String by, String line) {
         if (players.isEmpty()) {
             return;
         }
         String[] w = line.trim().split("\\s+");
         String c = w[0].replaceFirst("^/", "").toLowerCase(Locale.ROOT);
         c = c.substring(c.indexOf(':') + 1);
+        PluginCommand known = Bukkit.getPluginCommand(c);
+        if (known != null && !known.testPermissionSilent(sender)) {
+            // Izni yok, komut calismayacak
+            return;
+        }
         if (c.contains("ban") && !c.contains("unban") && !c.contains("banlist")) {
             for (int i = 1; i < w.length; i++) {
                 banned(w[i], by);
@@ -706,8 +805,9 @@ public final class Controls {
             restore(s, p);
             s.line(s.name + (s.kicked ? " atıldı" : " çıktı"));
             if (!banned(s)) {
-                say(Bukkit.getPlayer(s.staff), s.mayLeave || s.kicked ? "disarida" : "cikti", "oyuncu", s.name, "sure", Session.clock(Math.max(0, rules().escapeWait - s.away)));
+                notify(s, s.mayLeave || s.kicked ? "disarida" : "cikti", "oyuncu", s.name, "sure", Session.clock(Math.max(0, rules().escapeWait - s.away)));
             }
+            plugin.discord().control(s, false);
         }
         s = by(p);
         if (s != null) {
@@ -715,6 +815,7 @@ public final class Controls {
             s.staffAway = 0;
             s.line(s.staffName + " çıktı");
             say(Bukkit.getPlayer(s.player), "yetkili-cikti", "yetkili", s.staffName);
+            plugin.discord().control(s, false);
         }
     }
 
@@ -729,7 +830,8 @@ public final class Controls {
                 enter(s, p, false);
                 say(p, s.stage == Stage.INCELEME ? "kod-alindi" : s.stage == Stage.KOD ? "kod-yaz" : "geri-geldin", "sure", Session.clock(s.left));
             }), 3);
-            say(Bukkit.getPlayer(s.staff), "dondu", "oyuncu", s.name);
+            notify(s, "dondu", "oyuncu", s.name);
+            Sched.later(plugin, () -> plugin.discord().control(s, false), 5);
             return;
         }
         Session mine = by(p);
@@ -738,6 +840,7 @@ public final class Controls {
             Sched.later(plugin, () -> Sched.player(plugin, p, () -> arrive(mine, p, false)), 20);
             say(p, "geri-dondun", "oyuncu", mine.name);
             say(Bukkit.getPlayer(mine.player), "yetkili-dondu", "yetkili", mine.staffName);
+            Sched.later(plugin, () -> plugin.discord().control(mine, false), 5);
         } else if (inside.contains(id)) {
             // Kontrol o yokken bitti ya da sunucu yarida kapandi: alanda kalmasin
             Sched.later(plugin, () -> Sched.player(plugin, p, () -> {
@@ -754,15 +857,20 @@ public final class Controls {
         if (!players.remove(s.player, s)) {
             return;
         }
-        staff.remove(s.staff, s);
+        if (s.staff != null) {
+            staff.remove(s.staff, s);
+        }
         listen(!players.isEmpty());
         s.bar.removeAll();
-        Player p = Bukkit.getPlayer(s.player), me = Bukkit.getPlayer(s.staff);
+        Player p = Bukkit.getPlayer(s.player), me = officer(s);
         boolean ban = how != End.TEMIZ && how != End.IPTAL && how != End.BASKA;
         String result = plugin.messages().plain("kontrol.sonuc-" + how.key, "sure", Punishments.format(ms), "sebep", why);
         if (how == End.TEMIZ && !why.isEmpty()) {
             result += " (" + why + ")";
         }
+        s.result = result;
+        s.cleared = how == End.TEMIZ;
+        s.cancelled = how == End.IPTAL;
         if (p != null) {
             p.resetTitle();
         }
@@ -814,8 +922,7 @@ public final class Controls {
         if (me != null && !plugin.alerts().enabled(me)) {
             say(me, "bitti", "yetkili", by, "oyuncu", s.name, "sonuc", result);
         }
-        plugin.discord().control(s.name, s.player.toString(), how == End.TEMIZ ? "\u2705 Kontrol bitti" : how == End.IPTAL ? "Kontrol iptal" : "\uD83D\uDD28 Kontrol bitti",
-                how == End.TEMIZ ? GREEN : how == End.IPTAL ? GRAY : RED, result, "Yetkili: " + by);
+        plugin.discord().control(s, true);
         s.line("Kontrol bitti: " + result + " (" + by + ")");
         long keep = rules().keep;
         if (keep > 0) {
@@ -884,11 +991,13 @@ public final class Controls {
     public void close() {
         for (Session s : active()) {
             players.remove(s.player, s);
-            staff.remove(s.staff, s);
+            s.result = "Sunucu kapandı, kontrol yarıda kaldı";
+            s.cancelled = true;
+            plugin.discord().control(s, true);
             s.line("Sunucu kapandı, kontrol yarıda kaldı");
             try {
                 s.bar.removeAll();
-                Player p = Bukkit.getPlayer(s.player), me = Bukkit.getPlayer(s.staff);
+                Player p = Bukkit.getPlayer(s.player), me = officer(s);
                 if (!Sched.FOLIA && p != null) {
                     say(p, "iptal-oyuncu");
                     release(s, p, false);

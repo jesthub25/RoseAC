@@ -68,7 +68,7 @@ final class ControlListener implements Listener {
             e.setMessage(text.substring(mark.length()).trim());
         } else {
             e.setCancelled(true);
-            controls.fromStaff(s, p, text);
+            controls.fromStaff(s, text);
         }
     }
 

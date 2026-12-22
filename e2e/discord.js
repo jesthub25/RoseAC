@@ -272,12 +272,13 @@ class FakeDiscord {
 
   command (user, sub, options = {}, extra) {
     const list = Object.entries(options).map(([name, value]) => ({ name, type: typeof value === 'number' ? 4 : typeof value === 'boolean' ? 5 : 3, value }))
-    return this.interact(user, 2, ['bagla', 'konsol', 'sunucu'].includes(sub) ? { id: '1', name: sub, type: 1, options: list } : sub.startsWith('yonet ') ? { id: '1', name: 'yonet', type: 1, options: [{ name: sub.slice(6), type: 1, options: list }] } : { id: '1', name: 'roseac', type: 1, options: [{ name: sub, type: 1, options: list }] }, extra)
+    return this.interact(user, 2, ['bagla', 'konsol', 'sunucu'].includes(sub) ? { id: '1', name: sub, type: 1, options: list } : /^(yonet|kontrol|rapor) /.test(sub) ? { id: '1', name: sub.split(' ')[0], type: 1, options: [{ name: sub.split(' ')[1], type: 1, options: list }] } : { id: '1', name: 'roseac', type: 1, options: [{ name: sub, type: 1, options: list }] }, extra)
   }
 
   complete (user, sub, name, value) {
     if (sub === 'konsol') return this.interact(user, 4, { id: '1', name: 'konsol', type: 1, options: [{ name, type: 3, value, focused: true }] })
-    return this.interact(user, 4, { id: '1', name: 'roseac', type: 1, options: [{ name: sub, type: 1, options: [{ name, type: 3, value, focused: true }] }] })
+    const [group, inner] = /^(kontrol|rapor) /.test(sub) ? sub.split(' ') : ['roseac', sub]
+    return this.interact(user, 4, { id: '1', name: group, type: 1, options: [{ name: inner, type: 1, options: [{ name, type: 3, value, focused: true }] }] })
   }
 
   /** Kanala yazilan mesaj; dondurdugu numara tepkilerde kullanilir. */

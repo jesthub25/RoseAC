@@ -9,6 +9,7 @@ import org.bukkit.Location;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.jestron.roseac.RoseAC;
+import org.jestron.roseac.compat.Compat;
 import org.jestron.roseac.compat.Sched;
 import org.jestron.roseac.data.PlayerData;
 import org.jestron.roseac.violation.ReportTable;
@@ -165,8 +166,8 @@ public final class Reports {
     // ------------------------------------------------------------------ raporlama
 
     /** @return kac saniye daha beklemeli; 0 ise raporlayabilir */
-    public int wait(Player p) {
-        Long t = last.get(p.getUniqueId());
+    public int wait(UUID by) {
+        Long t = last.get(by);
         long rest = t == null ? 0 : t + plugin.settings().reportWait * 1000L - System.currentTimeMillis();
         return rest <= 0 ? 0 : (int) Math.ceil(rest / 1000.0);
     }
@@ -182,21 +183,28 @@ public final class Reports {
         return new Target(p, plugin.data(p), 0);
     }
 
-    /** Az once cikan oyuncu; bilinmiyorsa null. */
-    public Target gone(String name) {
+    /** Cevrimici ya da az once cikmis oyuncu; bilinmiyorsa null. */
+    public Target target(String name) {
+        Player p = Bukkit.getPlayerExact(name);
+        if (p != null) {
+            return online(p);
+        }
         Target t = gone.get(name.toLowerCase(Locale.ROOT));
         return t == null || System.currentTimeMillis() - t.left > REMEMBER ? null : t;
     }
 
-    /** @param result yazilamadiysa null gelir */
-    public void add(Player by, Target target, String reason, Consumer<Added> result) {
+    /**
+     * @param by     raporlayanin kimligi; Discord'dan geldiyse hesabindan turetilen kimlik
+     * @param result yazilamadiysa null gelir
+     */
+    public void add(UUID by, String name, Target target, String reason, Consumer<Added> result) {
         long now = System.currentTimeMillis();
         last.values().removeIf(t -> now - t > 3_600_000L);
-        last.put(by.getUniqueId(), now);
+        last.put(by, now);
         Report r = new Report();
         r.time = now;
-        r.reporter = by.getName();
-        r.reporterId = by.getUniqueId().toString();
+        r.reporter = name;
+        r.reporterId = by.toString();
         r.target = target.name;
         r.targetId = target.id;
         r.reason = flat(reason.length() > 200 ? reason.substring(0, 200) : reason);
@@ -219,9 +227,25 @@ public final class Reports {
         }, a -> {
             result.accept(a);
             if (all[0] != null) {
+                announce(r, a.total);
                 plugin.discord().report(all[0], card(r.targetId), true);
             }
         });
+    }
+
+    /** Bildirimleri acik yetkililere: tiklayinca raporlarini acar, menu izni olmayani oyuncunun yanina goturur. */
+    private void announce(Report r, int total) {
+        String text = plugin.messages().text("rapor.yetkili", "adet", total, "oyuncu", r.target, "raporlayan", r.reporter, "sebep", r.reason);
+        for (Player x : Bukkit.getOnlinePlayers()) {
+            if (!plugin.alerts().enabled(x)) {
+                continue;
+            }
+            boolean menu = x.hasPermission("roseac.rapormenu");
+            x.spigot().sendMessage(link(text, (menu ? "/rapormenu " : "/roseac git ") + r.target,
+                    plugin.messages().text(menu ? "rapor.ustune-gelince-menu" : "rapor.ustune-gelince", "konum", r.place, "olcum", r.facts, "oyuncu", r.target)));
+            Sched.player(plugin, x, () -> Compat.sound(x, "block.note_block.bell", 0.7f, 1f));
+        }
+        plugin.getLogger().info("Rapor: " + r.reporter + " -> " + r.target + ": " + r.reason + " (toplam " + total + ")");
     }
 
     // ------------------------------------------------------------------ okuma
@@ -245,7 +269,7 @@ public final class Reports {
         Suspect s = known.get(p.getUniqueId().toString());
         int from = plugin.rules().notifyReports;
         if (s != null && from > 0 && s.count >= from) {
-            TextComponent c = link(plugin.messages().text("rapor.girdi", "oyuncu", p.getName(), "adet", s.count), "/rapormenu " + p.getName());
+            TextComponent c = link(plugin.messages().text("rapor.girdi", "oyuncu", p.getName(), "adet", s.count), "/rapormenu " + p.getName(), plugin.messages().text("rapor.tikla"));
             for (Player x : Bukkit.getOnlinePlayers()) {
                 if (x != p && x.hasPermission("roseac.rapormenu") && plugin.alerts().enabled(x)) {
                     x.spigot().sendMessage(c);
@@ -256,16 +280,16 @@ public final class Reports {
             Sched.later(plugin, () -> {
                 Suspect top = known.values().stream().max(Comparator.comparingInt((Suspect x) -> x.count).thenComparingLong(x -> x.last)).orElse(null);
                 if (top != null && p.isOnline()) {
-                    p.spigot().sendMessage(link(plugin.messages().text("rapor.bekleyen", "adet", known.size(), "oyuncu", top.name, "rapor", top.count), "/rapormenu"));
+                    p.spigot().sendMessage(link(plugin.messages().text("rapor.bekleyen", "adet", known.size(), "oyuncu", top.name, "rapor", top.count), "/rapormenu", plugin.messages().text("rapor.tikla")));
                 }
             }, 60);
         }
     }
 
-    private TextComponent link(String text, String command) {
+    private static TextComponent link(String text, String command, String hover) {
         TextComponent c = new TextComponent(TextComponent.fromLegacyText(text));
         c.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, command));
-        c.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new Text(TextComponent.fromLegacyText(plugin.messages().text("rapor.tikla")))));
+        c.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new Text(TextComponent.fromLegacyText(hover))));
         return c;
     }
 

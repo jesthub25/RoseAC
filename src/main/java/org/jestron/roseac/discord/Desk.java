@@ -48,7 +48,11 @@ final class Desk {
     private static final int PAGE = 10;
     /** Bir sey degistirenler: yetkili ister, cevabi herkese gorunur. */
     private static final List<String> CHANGES = Arrays.asList("dondur", "at", "ban", "af", "sifirla", "muaf", "duzey", "uyar", "not", "temiz", "duyuru", "mesaj", "yenile",
-            "bakim", "kapat", "kapatma-iptal", "yenihesap", "opal", "beyazliste", "rapor");
+            "bakim", "kapat", "kapatma-iptal", "yenihesap", "opal", "beyazliste");
+    /** /kontrol ve /rapor altinda yalniz bakanlar; gerisi yetkili ister. */
+    private static final List<String> LOOKS = Arrays.asList("liste", "istatistik", "goster");
+    /** Cevabi yalniz isteyene gorunen kontrol isleri: kod ve ara islemler. */
+    private static final List<String> QUIET = Arrays.asList("kod", "kodugoster", "mesaj", "sure", "izin", "alan");
     private static final List<String> CONSOLE = Arrays.asList("konsol", "kisayol", "komutyaz");
 
     /** Etkilesimi yapan kisi. */
@@ -58,6 +62,8 @@ final class Desk {
         String tag;
         boolean top;
         int rank;
+        /** Eslesmis oyun hesabinda roseac.kontrol izni var. */
+        boolean control;
         /** Konsol komutu gonderebilir. */
         boolean console;
     }
@@ -89,7 +95,7 @@ final class Desk {
 
     // ------------------------------------------------------------------ komut tanimlari
 
-    private static JsonObject option(int type, String name, String about, boolean required, boolean auto) {
+    static JsonObject option(int type, String name, String about, boolean required, boolean auto) {
         JsonObject o = Json.object("type", type, "name", name, "description", about, "required", required);
         if (auto) {
             o.addProperty("autocomplete", true);
@@ -97,11 +103,11 @@ final class Desk {
         return o;
     }
 
-    private static JsonObject sub(String name, String about, Object... options) {
+    static JsonObject sub(String name, String about, Object... options) {
         return Json.object("type", 1, "name", name, "description", about, "options", Json.array(options));
     }
 
-    private static JsonObject pick(String name, String about, boolean required, String... pairs) {
+    static JsonObject pick(String name, String about, boolean required, String... pairs) {
         JsonObject o = option(3, name, about, required, false);
         JsonArray c = new JsonArray();
         for (int i = 0; i < pairs.length; i += 2) {
@@ -154,9 +160,10 @@ final class Desk {
                         sub("kapatma-iptal", "Geri sayımı iptal et"),
                         sub("beyazliste", "Beyaz liste", pick("islem", "Ne yapılsın", true, "Listele", "liste", "Ekle", "ekle", "Çıkar", "cikar", "Aç", "ac", "Kapat", "kapat"),
                                 option(3, "oyuncu", "Ekle ve çıkar için oyuncu adı", false, false)),
-                        sub("kontroller", "Süren hile kontrolleri"),
                         sub("banlar", "Yasaklı oyuncular", option(4, "sayfa", "Sayfa numarası", false, false)),
                         sub("yenihesap", "Hiç oynamamış hesapların girişini durdur", option(3, "sure", "Örnek: 10m, 1h. 0 = serbest bırak", false, false)))),
+                Json.object("type", 1, "name", "kontrol", "description", "Hile kontrolü (SS)", "options", ControlDesk.controlCommands(player)),
+                Json.object("type", 1, "name", "rapor", "description", "Oyuncu raporları", "options", ControlDesk.reportCommands(player)),
                 Json.object("type", 1, "name", "sunucu", "description", "Sunucu açık mı, kimler oyunda"),
                 Json.object("type", 1, "name", "bagla", "description", "Discord hesabını Minecraft hesabınla eşle",
                         "options", Json.array(option(3, "kod", "Oyunda /roseac bagla yazınca çıkan kod", true, false))));
@@ -172,32 +179,39 @@ final class Desk {
         }
     }
 
-    private static boolean changes(String action) {
-        return CHANGES.contains(action);
+    private static boolean grouped(String action) {
+        return action.equals("kontrol") || action.equals("rapor");
+    }
+
+    private static boolean changes(String action, String extra) {
+        return grouped(action) ? !LOOKS.contains(extra) : CHANGES.contains(action);
     }
 
     /** Bu dugmeler once pencere acar. */
-    private static boolean asks(String action) {
-        return Arrays.asList("at", "ban", "uyar", "komutyaz").contains(action);
+    private static boolean asks(String action, String extra) {
+        return Arrays.asList("at", "ban", "uyar", "komutyaz").contains(action) || action.equals("kontrol") && Arrays.asList("ban", "mesaj").contains(extra);
     }
 
     private void run(JsonObject i) {
         int type = Json.number(i, "type", 0);
         JsonObject data = Json.child(i, "data");
-        String action = "", player = "", extra = "";
+        String action = "", player = "", extra = "", typing = "";
         JsonObject options = new JsonObject();
         if (type == 2 || type == 4) {
             action = Json.text(data, "name");
             JsonArray list = Json.list(data, "options");
-            if ((action.equals("roseac") || action.equals("yonet")) && list.size() > 0) {
-                action = Json.text(list.get(0).getAsJsonObject(), "name");
+            if ((action.equals("roseac") || action.equals("yonet") || grouped(action)) && list.size() > 0) {
+                String sub = Json.text(list.get(0).getAsJsonObject(), "name");
                 list = Json.list(list.get(0).getAsJsonObject(), "options");
+                extra = grouped(action) ? sub : "";
+                action = grouped(action) ? action : sub;
             }
             for (JsonElement e : list) {
                 options.add(Json.text(e.getAsJsonObject(), "name"), e.getAsJsonObject().get("value"));
+                typing = Json.text(e.getAsJsonObject(), "focused").equals("true") ? Json.text(e.getAsJsonObject(), "name") : typing;
             }
             player = Json.text(options, "oyuncu").trim();
-            extra = Json.text(options, "sayfa");
+            extra = grouped(action) ? extra : Json.text(options, "sayfa");
         } else if (type == 3 || type == 5) {
             String[] id = Json.text(data, "custom_id").split("\\|", 4);
             if (id.length < 3 || !Look.ID.startsWith(id[0])) {
@@ -216,11 +230,11 @@ final class Desk {
         }
         boolean turning = type == 3 && ((action.equals("gecmis") || action.equals("banlar")) && !extra.isEmpty() || action.equals("onayla") || action.equals("vazgec"));
         // Bakma cevaplari yalniz sorana, degistiren komutlar herkese gorunur
-        boolean hidden = !(type == 2 && changes(action) && !action.equals("not") || Arrays.asList("af", "opal", "yenihesap", "sunucu").contains(action));
+        boolean hidden = !(type == 2 && changes(action, extra) && !action.equals("not") && !(grouped(action) && QUIET.contains(extra)) || Arrays.asList("af", "opal", "yenihesap", "sunucu").contains(action));
         Answer answer = new Answer(bot.rest.api, bot.app, i, hidden, turning);
         try {
             // Pencere acan dugmeler ve ad tamamlama ertelenemez
-            if (type == 2 || type == 5 || type == 3 && !asks(action)) {
+            if (type == 2 || type == 5 || type == 3 && !asks(action, extra)) {
                 late.schedule(answer::defer, 1500, TimeUnit.MILLISECONDS);
             }
             if (bot.guild.isEmpty() || !Json.text(i, "guild_id").equals(bot.guild)) {
@@ -232,7 +246,7 @@ final class Desk {
             Who who = who(i);
             if (type == 4) {
                 answer.choices(action.equals("konsol") ? who.console ? list(game(() -> bot.console.complete(Json.text(options, "komut")))) : new JsonArray()
-                        : who.rank >= VIEW ? choices(action, options) : new JsonArray());
+                        : who.rank >= VIEW ? choices(action, extra, typing, options) : new JsonArray());
                 return;
             }
             if (action.equals("bagla")) {
@@ -248,7 +262,7 @@ final class Desk {
                     answer.text("Konsol yetkin yok", "Bunu yalnızca Discord yöneticileri ve `discord.konsol.roller` listesindeki roller kullanabilir.", Look.GRAY);
                     return;
                 }
-            } else if (action.equals("opal") ? !who.top && !who.console : who.rank < (changes(action) ? ADMIN : VIEW)
+            } else if (action.equals("opal") ? !who.top && !who.console : who.rank < (changes(action, extra) ? ADMIN : VIEW) && !(action.equals("kontrol") && who.control)
                     && !(action.equals("sunucu") && plugin.settings().panelPublic) && !action.equals("onayla") && !action.equals("vazgec")) {
                 refuse(answer);
                 return;
@@ -257,8 +271,8 @@ final class Desk {
                 answer.modal(ServerDesk.window());
                 return;
             }
-            if (type == 3 && asks(action)) {
-                answer.modal(window(action, player));
+            if (type == 3 && asks(action, extra)) {
+                answer.modal(action.equals("kontrol") ? server.controls.window(extra, player) : window(action, player));
                 return;
             }
             act(answer, who, action, player, extra, options, type);
@@ -356,15 +370,22 @@ final class Desk {
         Links.Link l = bot.links == null || w.rank == ADMIN ? null : bot.links.of(w.id);
         if (l != null) {
             w.rank = Math.max(w.rank, game(() -> plugin.staff().rank(l.player)));
+            w.control = game(() -> plugin.staff().controls(l.player));
         }
         return w;
     }
 
-    private JsonArray choices(String action, JsonObject options) {
-        String key = action.equals("duzey") ? "duzey" : action.equals("koruma") ? "ad" : "oyuncu", typed = Json.text(options, key).toLowerCase(Locale.ROOT);
+    private JsonArray choices(String action, String extra, String typing, JsonObject options) {
+        String key = action.equals("duzey") ? "duzey" : action.equals("koruma") ? "ad" : typing.isEmpty() ? "oyuncu" : typing, typed = Json.text(options, key).toLowerCase(Locale.ROOT);
         List<String> all = new ArrayList<>();
         if (key.equals("duzey")) {
             all.addAll(plugin.levels().keySet());
+        } else if (action.equals("kontrol") && key.equals("ad")) {
+            plugin.controls().areas().all().forEach(a -> all.add(a.name));
+        } else if (action.equals("kontrol") && key.equals("oyuncu") && !extra.equals("baslat")) {
+            plugin.controls().active().forEach(c -> all.add(c.name));
+        } else if (action.equals("rapor") && !extra.equals("ekle")) {
+            all.addAll(plugin.reports().names());
         } else if (key.equals("ad")) {
             for (CheckType t : CheckType.ALL) {
                 all.add(t.key());
@@ -684,7 +705,8 @@ final class Desk {
         // Dugme kimligi en fazla 32 harf tasir: tireler atilir
         String id = "rapor|" + p.id.replace("-", "") + "|";
         return Look.message(e, Look.row(Look.button(Look.BLUE_BUTTON, "Üstlen", "\uD83D\uDC40", id + "ustlen"), Look.button(Look.GREEN_BUTTON, "Haklı", "\u2705", id + "hakli"),
-                Look.button(Look.GRAY_BUTTON, "Asılsız", "\u274C", id + "asilsiz")), Look.suspectButtons(p.name));
+                Look.button(Look.GRAY_BUTTON, "Asılsız", "\u274C", id + "asilsiz"), Look.button(Look.RED_BUTTON, "Kontrole al", "\uD83D\uDD0E", "kontrol|" + p.name + "|baslat")),
+                Look.suspectButtons(p.name));
     }
 
     static JsonObject closed(Settings s, Suspect p, Reports.End end, String by) {
@@ -715,10 +737,12 @@ final class Desk {
         return Look.embed("Yardım", "**Bakma** (izleyici ve yetkili)\n"
                 + "`/roseac durum` TPS, yük, koruma düzeyi\n`/roseac oyuncular` en şüpheli en üstte\n`/roseac profil` oyuncunun şu anki durumu\n"
                 + "`/roseac gecmis` kayıtlı ihlaller\n`/roseac sicil` cezaları, uyarıları, notları\n`/roseac envanter` üstündekiler\n`/roseac ozet` son 24 saat\n"
-                + "`/roseac grafik` oyuncu ve TPS grafiği\n`/roseac raporlar` raporlanan oyuncular\n`/yonet kontroller` süren hile kontrolleri\n`/yonet bilgi` bellek, dünyalar, eklentiler\n`/yonet banlar` yasaklılar\n\n**Yönetim** (yetkili)\n"
+                + "`/roseac grafik` oyuncu ve TPS grafiği\n`/roseac raporlar` raporlanan oyuncular\n`/yonet bilgi` bellek, dünyalar, eklentiler\n`/yonet banlar` yasaklılar\n\n**Yönetim** (yetkili)\n"
                 + "`/roseac dondur` dondur ya da çöz\n`/roseac at` sunucudan at\n`/roseac ban` yasakla\n`/roseac af` yasağı kaldır\n"
                 + "`/roseac sifirla` ihlal puanlarını sıfırla\n`/roseac muaf` geçici muafiyet\n`/roseac duzey` basit, orta, zor\n\n"
                 + "`/roseac uyar`, `not`, `temiz`, `mesaj`, `duyuru`, `koruma`, `yenile`\n`/yonet bakim`, `kapat`, `beyazliste`, `yenihesap`\n\n"
+                + "**Rapor ve hile kontrolü** (yetkili)\n`/rapor ekle`, `liste`, `goster`, `ustlen`, `hakli`, `asilsiz`\n"
+                + "`/kontrol baslat` oyuncuyu kontrole al (oyunda olman gerekmez)\n`/kontrol liste`, `mesaj`, `kod`, `sure`, `izin`, `temiz`, `ban`, `iptal`\n`/kontrol alan` alanları kur, `istatistik` kim kaç kontrol yaptı\n\n"
                 + "**Konsol** (konsol rolü)\n`/konsol` komut çalıştır, çıktısını gör\n\n**Herkes**\n`/sunucu` sunucu durumu\n\n"
                 + "**Hesap eşleme**\nOyunda `/roseac bagla` yaz, çıkan kodu burada `/bagla` ile gir. Oyundaki yetkin burada da geçerli olur.\n\n"
                 + "Uyarıların altındaki düğmeler aynı işleri tek tıkla yapar.", Look.RED);

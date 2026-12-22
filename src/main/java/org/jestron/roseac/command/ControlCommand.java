@@ -7,6 +7,7 @@ import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.Player;
 import org.jestron.roseac.RoseAC;
 import org.jestron.roseac.config.Punishments;
+import org.jestron.roseac.control.Caller;
 import org.jestron.roseac.control.Controls;
 import org.jestron.roseac.control.Session;
 import org.jestron.roseac.gui.ControlMenu;
@@ -45,7 +46,7 @@ public final class ControlCommand implements TabExecutor {
             if (a.length == 0 && own == null) {
                 say(s, "komut.kullanim", "kullanim", "/temiz <oyuncu>");
             } else {
-                c.clean(s, a.length > 0 ? a[0] : own.name, a.length > 1 ? String.join(" ", Arrays.copyOfRange(a, 1, a.length)) : "");
+                c.clean(Caller.of(s), a.length > 0 ? a[0] : own.name, a.length > 1 ? String.join(" ", Arrays.copyOfRange(a, 1, a.length)) : "");
             }
             return true;
         }
@@ -70,32 +71,32 @@ public final class ControlCommand implements TabExecutor {
                     say(s, "kontrol.kontrol-yok");
                 } else {
                     long ms = a.length > 1 ? Punishments.length(a[1]) : -1;
-                    c.ban(s, own.name, ms, String.join(" ", Arrays.copyOfRange(a, ms < 0 ? 1 : 2, a.length)));
+                    c.ban(Caller.of(s), own.name, ms, String.join(" ", Arrays.copyOfRange(a, ms < 0 ? 1 : 2, a.length)));
                 }
                 break;
             case "iptal":
                 if (own == null && a.length < 2) {
                     say(s, "komut.kullanim", "kullanim", "/kontrol iptal <oyuncu>");
                 } else {
-                    c.cancel(s, a.length > 1 ? a[1] : own.name);
+                    c.cancel(Caller.of(s), a.length > 1 ? a[1] : own.name);
                 }
                 break;
             case "sure":
             case "kod":
             case "izin":
-                if (!(s instanceof Player)) {
-                    say(s, "komut.yalniz-oyuncu");
+                if (own == null) {
+                    say(s, "kontrol.kontrol-yok");
                 } else if (sub.equals("sure")) {
-                    c.extend((Player) s);
+                    c.extend(Caller.of(s), own.name);
                 } else if (sub.equals("kod")) {
-                    c.toggleCode((Player) s);
+                    c.toggleCode(Caller.of(s), own.name);
                 } else {
-                    c.toggleLeave((Player) s);
+                    c.toggleLeave(Caller.of(s), own.name);
                 }
                 break;
             default:
                 if (s instanceof Player) {
-                    c.pull((Player) s, a[0]);
+                    c.pull(Caller.of(s), a[0]);
                 } else {
                     say(s, "komut.yalniz-oyuncu");
                 }

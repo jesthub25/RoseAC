@@ -191,8 +191,8 @@ konular:
         simge: IRON_BARS
         metin:
           - "&7Kontrol odanda oyuncunun duracağı yere geç,"
-          - "&7komutu yaz. Odan yoksa boş bir yerde"
-          - "&f/kontrolalani oda &7hazır oda kurar."
+          - "&7komutu yaz. Birkaç odan varsa sona ad ekle:"
+          - "&f/kontrolalani oyuncu ikinci"
         komut: "/kontrolalani oyuncu"
       - ad: "&f2. Yetkilinin yerini belirle"
         simge: ARMOR_STAND
@@ -246,6 +246,13 @@ konular:
           - "&7kontrol.yml > &fitiraf.yasak &7süresi kadar"
           - "&7kendiliğinden yasaklanır. Daha önce de"
           - "&7itiraf etmişse &ftekrar-yasak &7geçerlidir."
+      - ad: "&fDiscord'dan"
+        simge: WRITABLE_BOOK
+        metin:
+          - "&7Bot bağlıysa oyunda olmadan da yapılır:"
+          - "&f/kontrol baslat&7, &fmesaj&7, &ftemiz&7, &fban&7..."
+          - "&7Rapor kartındaki &fKontrole al &7düğmesi de"
+          - "&7başlatır. Raporlar için: &f/rapor liste"
       - ad: "&fOyuncu çıkarsa"
         simge: BARRIER
         metin:

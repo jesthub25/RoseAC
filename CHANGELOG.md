@@ -1,5 +1,31 @@
 # Değişiklikler
 
+## 1.6.0
+
+### Yeni: rapor ve hile kontrolü Discord'dan
+
+- `/kontrol` (Discord): baslat, liste, mesaj, kod, sure, izin, temiz, ban, iptal, istatistik, alan. Oyunda olman gerekmez
+- `/rapor` (Discord): liste, goster, ekle, ustlen, hakli, asilsiz. Rapor kartına **Kontrole al** düğmesi geldi
+- Her hile kontrolü için canlı kart: durum, kalan süre, önceki kontroller ve düğmeler. Temiz ve İptal önce sorar
+- Discord'dan yürütülen kontrolde oyuncunun yazdıkları kanala düşer, kod gelince etiketlenirsin. Kod kanala yazılmaz, yalnızca kontrolü yapana gizli gösterilir
+- Oyundaki yetkili Discord'daki kontrolü `/kontrol <oyuncu>` ile devralabilir, tersi de olur
+
+### Düzeltilenler
+
+- Çok satırlı mesajlar (atılma ve ban ekranı, uyarı, bakım, kontrol bilgisi) tek satırda ve köşeli parantezle çıkıyordu, artık satır satır
+- Üstünde yolcu ya da evcil hayvan taşıyan oyuncu kontrol alanına ışınlanamıyordu
+- İzni olmayan biri `/ban` yazınca kontroldeki oyuncu yasaklanmış sayılabiliyordu
+- Discord konsolundan ban eklentisiyle yasaklanan oyuncu kontrolden kaçmış sayılabiliyordu
+- Kontrolü yapmayan biri `/temiz` yazınca sonucu görmüyordu
+
+### Kaldırılan
+
+- `/kontrolalani oda`. Alanı kendi yerine `/kontrolalani oyuncu` ve `yetkili` ile kurarsın
+
+### Yükseltme
+
+Jar'ı değiştir, yeter. `/yonet kontroller` yerine artık `/kontrol liste` var.
+
 ## 1.5.1
 
 ### Yeni

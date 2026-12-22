@@ -78,13 +78,13 @@ public final class ServerListener implements Listener {
     public void onCommand(PlayerCommandPreprocessEvent e) {
         Player p = e.getPlayer();
         plugin.opWatch().command(p.getName(), e.getMessage());
-        plugin.controls().command(p.getName(), e.getMessage());
+        plugin.controls().command(p, p.getName(), e.getMessage());
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onConsole(ServerCommandEvent e) {
         String console = plugin.messages().plain("izleme.konsol");
         plugin.opWatch().command(console, e.getCommand());
-        plugin.controls().command(console, e.getCommand());
+        plugin.controls().command(e.getSender(), console, e.getCommand());
     }
 }

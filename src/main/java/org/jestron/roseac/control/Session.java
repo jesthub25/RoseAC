@@ -1,5 +1,6 @@
 package org.jestron.roseac.control;
 
+import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.boss.BossBar;
 
@@ -26,7 +27,18 @@ public final class Session {
     public final String name;
     public final long started = System.currentTimeMillis();
     final Areas.Area area;
+    /** Oyundaki yetkili; kontrol Discord'dan yurutuluyorsa null. */
     volatile UUID staff;
+    /** Kontrolu Discord'dan yurutenin kullanici numarasi; oyundan yurutuluyorsa null. */
+    volatile String remote;
+    /** Discord'dakinin son islemi (ms). */
+    volatile long touched = System.currentTimeMillis();
+    /** Bittiyse sonucu; suruyorsa null. */
+    volatile String result;
+    volatile boolean cleared;
+    volatile boolean cancelled;
+    /** Onceki kontroller, tek satir; yoksa bos. */
+    volatile String past = "";
     public volatile String staffName;
     volatile Stage stage = Stage.CAGRI;
     /** Asamanin kalan ve toplam suresi (sn). */
@@ -60,10 +72,11 @@ public final class Session {
     final BossBar bar;
     private final List<String> lines = new ArrayList<>();
 
-    Session(UUID player, String name, UUID staff, String staffName, Areas.Area area, BossBar bar, int call, Rules.Ban confession) {
+    Session(UUID player, String name, UUID staff, String remote, String staffName, Areas.Area area, BossBar bar, int call, Rules.Ban confession) {
         this.player = player;
         this.name = name;
         this.staff = staff;
+        this.remote = remote;
         this.staffName = staffName;
         this.area = area;
         this.bar = bar;
@@ -89,6 +102,51 @@ public final class Session {
     /** Kod geldiyse kendisi; yoksa null. */
     public String code() {
         return code;
+    }
+
+    /** AnyDesk kodu ya da itiraf bekleniyor degil, ilk cagri mi. */
+    public boolean calling() {
+        return stage == Stage.CAGRI;
+    }
+
+    /** Asamanin kalan suresi (sn). */
+    public int left() {
+        return left;
+    }
+
+    public String remote() {
+        return remote;
+    }
+
+    public String area() {
+        return area.name;
+    }
+
+    public String past() {
+        return past;
+    }
+
+    /** Bittiyse sonucu; suruyorsa null. */
+    public String result() {
+        return result;
+    }
+
+    public boolean cleared() {
+        return cleared;
+    }
+
+    public boolean cancelled() {
+        return cancelled;
+    }
+
+    /** Kendisi cikmadi, atildi. */
+    public boolean kicked() {
+        return kicked;
+    }
+
+    /** Yetkilisi yerinde mi; Discord'dan yurutulen kontrolde hep dogrudur. */
+    public boolean attended() {
+        return remote != null || staff != null && Bukkit.getPlayer(staff) != null;
     }
 
     /** Renksiz kisa durum. */

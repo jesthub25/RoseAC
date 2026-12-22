@@ -46,7 +46,6 @@ public final class Compat {
     private static final Method COLLISION_SHAPE = method(Block.class, "getCollisionShape");
     private static final Method BRAND = method(Player.class, "getClientBrandName");
     private static final Method PING = method(Player.class, "getPing");
-    private static final Method MIN_HEIGHT = method(org.bukkit.World.class, "getMinHeight");
     private static final Method TELEPORT_ASYNC = method(org.bukkit.entity.Entity.class, "teleportAsync", org.bukkit.Location.class);
 
     private static Object via;
@@ -168,18 +167,6 @@ public final class Compat {
             }
         }
         return -1;
-    }
-
-    /** Dunyanin en alt blogu; 1.17'den once hep 0. */
-    public static int minHeight(org.bukkit.World w) {
-        if (MIN_HEIGHT != null) {
-            try {
-                return (Integer) MIN_HEIGHT.invoke(w);
-            } catch (ReflectiveOperationException e) {
-                return 0;
-            }
-        }
-        return 0;
     }
 
     /** Herkese ve konsola ileti. Bukkit'in kendi duyurusu Folia'da oyunculara ulasmiyor. */
