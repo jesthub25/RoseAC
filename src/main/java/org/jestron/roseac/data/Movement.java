@@ -480,8 +480,10 @@ public final class Movement {
         in.tallHeight = tall;
         in.lowHeight = low;
         if (d.legacy) {
-            in.extraH += 0.03;
-            in.extraV += 0.03;
+            // 1.8 kucuk hizlari 0.005'te keser (sonrakiler 0.003); su, ag ve merdivende hesabi da yer yer farkli
+            boolean plain = last.mode == Mode.NORMAL && !last.waterNear && !last.webNear && !last.honeyNear && !last.nearDynamic;
+            in.extraH += plain ? 0.006 : 0.03;
+            in.extraV += plain ? 0.006 : 0.03;
         }
         if (softTicks > 0) {
             softTicks--;
