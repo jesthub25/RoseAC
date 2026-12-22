@@ -12,6 +12,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -115,8 +116,11 @@ public final class Settings {
         botAlertChannel = id(y, "discord.bot.kanal", log);
         String second = id(y, "discord.bot.ceza-kanal", log);
         botPunishChannel = second.isEmpty() ? botAlertChannel : second;
-        botAdmins = new HashSet<>(y.getStringList("discord.bot.yetkili-roller"));
-        botViewers = new HashSet<>(y.getStringList("discord.bot.izleyici-roller"));
+        if (y.getBoolean("discord.bot.aktif") && token.isEmpty()) {
+            log.warning("config.yml: discord.bot.aktif açık ama token boş, bot çalışmayacak.");
+        }
+        botAdmins = ids(y, "discord.bot.yetkili-roller", log);
+        botViewers = ids(y, "discord.bot.izleyici-roller", log);
         botButtons = y.getBoolean("discord.bot.dugmeler");
         botStatus = String.valueOf(y.getString("discord.bot.durum-yazisi"));
         botPower = y.getBoolean("discord.bot.acilis-kapanis");
@@ -128,9 +132,25 @@ public final class Settings {
         bannedChannels = lower(y.getStringList("istemci.yasakli-kanallar"));
     }
 
-    /** Discord kimligi: yalniz rakam. */
     private static String id(YamlConfiguration y, String key, Logger log) {
-        String s = String.valueOf(y.getString(key)).trim();
+        return id(String.valueOf(y.getString(key)), key, log);
+    }
+
+    /** Liste, tek deger ya da virgullu yazim. */
+    static Set<String> ids(YamlConfiguration y, String key, Logger log) {
+        Set<String> out = new HashSet<>();
+        for (String s : y.isList(key) ? y.getStringList(key) : Arrays.asList(String.valueOf(y.getString(key)).split("[,\\s]+"))) {
+            String id = id(s, key, log);
+            if (!id.isEmpty()) {
+                out.add(id);
+            }
+        }
+        return out;
+    }
+
+    /** Discord kimligi: yalniz rakam; etiket olarak yapistirilani (<#..>, <@&..>) da anlar. */
+    private static String id(String raw, String key, Logger log) {
+        String s = raw.trim().replaceAll("^<[#@&!]*(\\d+)>$", "$1");
         if (s.isEmpty() || s.equals("null") || s.equals("0")) {
             return "";
         }

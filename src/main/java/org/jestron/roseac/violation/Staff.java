@@ -52,7 +52,8 @@ public final class Staff {
         }
 
         public Actor(String discordName, boolean top) {
-            this.name = discordName;
+            String n = discordName.replaceAll("[\\p{Cntrl}\u00a7]+", "").trim();
+            this.name = n.isEmpty() ? "?" : n.length() > 32 ? n.substring(0, 32) : n;
             this.sender = null;
             this.top = top;
         }

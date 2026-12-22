@@ -51,6 +51,25 @@ public class CheatMovementTest {
         assertTrue(r.groundPossible);
     }
 
+    /** 1.16 istemcisi 0'in altindaki zemini gormez, onun hareketi yargilanmaz; yeni istemci icin degisen bir sey yok. */
+    @Test
+    public void oldClientBelowZeroIsNotJudged() {
+        world.blocks.put(Replay.MapWorld.key(0, -20, 0), new BlockInfo(Traits.STONE, BlockInfo.CUBE, 0, false));
+        for (int protocol : new int[]{754, 774}) {
+            s.teleport(0.5, -19, 0.5);
+            in.reset();
+            in.protocol = protocol;
+            in.walkMaybe = true;
+            MoveResult r = engine.move(s, in, world, 0.5, -19, 0.5, knocks);
+            assertEquals(protocol == 754, r.skipped);
+        }
+        // 0'in ustunde eski istemci de denetlenir
+        s.teleport(0.5, 64, 0.5);
+        in.reset();
+        in.protocol = 754;
+        assertFalse(engine.move(s, in, world, 0.5, 64, 0.5, knocks).skipped);
+    }
+
     @Test
     public void sprintJumpIsClean() {
         // yaw 0: ileri = +z

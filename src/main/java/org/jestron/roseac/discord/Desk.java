@@ -56,19 +56,24 @@ final class Desk {
     private final Bot bot;
     private final RoseAC plugin;
     /** Cevaplar oyunu ve baglantiyi bekletmesin; ayni anda birkac yetkili calisabilir. */
-    private final ScheduledExecutorService pool = Executors.newScheduledThreadPool(3, r -> {
-        Thread t = new Thread(r, "RoseAC-bot-cevap");
-        t.setDaemon(true);
-        return t;
-    });
+    private final ScheduledExecutorService pool = Executors.newScheduledThreadPool(3, Desk::thread);
+    /** Sure uzatma ayri: butun cevaplar sunucuyu beklerken de zamaninda gitmeli. */
+    private final ScheduledExecutorService late = Executors.newScheduledThreadPool(1, Desk::thread);
 
     Desk(Bot bot) {
         this.bot = bot;
         this.plugin = bot.plugin;
     }
 
+    private static Thread thread(Runnable r) {
+        Thread t = new Thread(r, "RoseAC-bot-cevap");
+        t.setDaemon(true);
+        return t;
+    }
+
     void close() {
         pool.shutdownNow();
+        late.shutdownNow();
     }
 
     // ------------------------------------------------------------------ komut tanimlari
@@ -160,11 +165,9 @@ final class Desk {
         boolean hidden = !(type == 2 && changes(action) || action.equals("af"));
         Answer answer = new Answer(bot.rest.api, bot.app, i, hidden, turning);
         try {
-            if (type == 2 || type == 5) {
-                pool.schedule(answer::defer, 1500, TimeUnit.MILLISECONDS);
-            } else if (type == 3 && !action.equals("at") && !action.equals("ban")) {
-                // Pencere acan dugmeler ertelenemez
-                pool.schedule(answer::defer, 1500, TimeUnit.MILLISECONDS);
+            // Pencere acan dugmeler ve ad tamamlama ertelenemez
+            if (type == 2 || type == 5 || type == 3 && !action.equals("at") && !action.equals("ban")) {
+                late.schedule(answer::defer, 1500, TimeUnit.MILLISECONDS);
             }
             if (bot.guild.isEmpty() || !Json.text(i, "guild_id").equals(bot.guild)) {
                 if (type != 4) {

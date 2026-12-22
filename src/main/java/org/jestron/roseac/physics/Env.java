@@ -123,6 +123,10 @@ final class Env {
                         continue;
                     }
                     Traits t = b.traits;
+                    if (in.protocol < 755 && (by > 255 || by < 0 && Math.min(y0, y1) < by + 1.6)) {
+                        // 1.16 ve alti istemci 0-255 disindaki bloklari hic gormez
+                        alien = true;
+                    }
                     if (in.protocol < t.since || flat) {
                         if (in.protocol < t.since && t.is(Traits.PHYSICS) || flat && (b.fluid > 0 && !t.is(Traits.WATER | Traits.LAVA) || t.is(Traits.BUBBLE))) {
                             alien = true;

@@ -277,12 +277,18 @@ public class ConfigTest {
     }
 
     @Test
-    public void clockSetting() {
+    public void botSettings() throws Exception {
         java.util.logging.Logger log = java.util.logging.Logger.getAnonymousLogger();
         log.setUseParentHandlers(false);
         for (Object[] x : new Object[][]{{"21:00", 1260}, {"1260", 1260}, {"9:05", 545}, {"21", 1260}, {"0", 0}, {"00:00", 0}, {"", -1}, {"25:00", -1}, {"abc", -1}}) {
             assertEquals(String.valueOf(x[0]), x[1], Settings.clock((String) x[0], log));
         }
+        YamlConfiguration y = new YamlConfiguration();
+        y.loadFromString("a: [123456789012345678, '<@&223456789012345678>', yanlis]\nb: 123456789012345678\nc: ''\nd: '123456789012345678, 223456789012345678'");
+        assertEquals(new HashSet<>(Arrays.asList("123456789012345678", "223456789012345678")), Settings.ids(y, "a", log));
+        assertEquals(1, Settings.ids(y, "b", log).size());
+        assertEquals(0, Settings.ids(y, "c", log).size());
+        assertEquals(2, Settings.ids(y, "d", log).size());
         assertEquals("7d", Punishments.brief(7 * 86_400_000L));
         assertEquals("1d12h", Punishments.brief(36 * 3_600_000L));
         assertEquals("", Punishments.brief(0));

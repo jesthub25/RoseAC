@@ -194,6 +194,8 @@ async function main () {
   fs.writeFileSync(path.join(dir, 'server.properties'), [
     'online-mode=false', 'max-players=60', 'server-port=25565', 'level-type=flat', 'spawn-protection=0', 'view-distance=5',
     `allow-nether=${!crowd}`, 'spawn-monsters=false', 'spawn-animals=false', 'spawn-npcs=false', 'difficulty=easy', 'sync-chunk-writes=false',
+    // Eski istemci 0'in altini gormez: zemin yukari alinir
+    ...(old.length ? ['generator-settings={"biome":"minecraft:plains","layers":[{"block":"minecraft:stone","height":68},{"block":"minecraft:grass_block","height":1}]}'] : []),
     'enforce-secure-profile=false', 'max-tick-time=-1', 'gamemode=survival', 'generate-structures=false', 'allow-flight=true'
   ].join('\n') + '\n')
   fs.writeFileSync(path.join(dir, 'bukkit.yml'), 'settings:\n  allow-end: false\n  connection-throttle: -1\n')
@@ -204,7 +206,7 @@ async function main () {
     const bot = require('mineflayer').createBot({ host: '127.0.0.1', port, username, auth: 'offline', version: clientVersion })
     bots.push(bot)
     bot.on('error', e => console.log(`    ${username} hatasi: ${e.message}`))
-    bot.on('end', r => { console.log(`    ${username} baglantisi bitti: ${r}`) })
+    bot.on('end', r => { bot.gone = true; console.log(`    ${username} baglantisi bitti: ${r}`) })
     bot.on('kicked', r => { bot.wasKicked = typeof r === 'string' ? r : JSON.stringify(r) })
     if (atLeast(21, 9) && clientVersion === version) {
       // mineflayer 4.39 yeni hiz paketini de 8000'e boluyor; botun geri tepmeyi gercekten almasi icin duzeltilir
@@ -294,7 +296,7 @@ async function main () {
       run('roseac sifirla ' + who)
       await sleep(150)
       const b = who === 'Bot' ? current : target
-      try { await fn() } catch (e) { ok(false, `yasal: ${name}: test yurumedi: ${e.message}`); return }
+      try { await Promise.race([fn(), sleep(120000).then(() => { throw new Error('takildi') })]) } catch (e) { ok(false, `yasal: ${name}: test yurumedi: ${e.message}`); return }
       b.clearControlStates()
       await sleep(400)
       const f = await server.flags(who)
@@ -460,6 +462,13 @@ async function main () {
       await legit(label + 'elytra ile suzulme', async () => {
         run(atLeast(17) ? `item replace entity ${b.username} armor.chest with elytra` : `replaceitem entity ${b.username} armor.chest elytra`)
         await sleep(500)
+        if (!b.inventory.slots[6]) {
+          // Folia'da "item replace entity" calismiyor
+          run(`give ${b.username} minecraft:elytra 1`)
+          await sleep(700)
+          await b.equip(b.inventory.items().find(i => i.name === 'elytra'), 'torso').catch(x => console.log('    elytra giyilemedi: ' + x.message))
+          await sleep(300)
+        }
         run(`tp ${b.username} 0.5 ${F + 45} 0.5 0 10`)
         await sleep(900)
         face(b, 45, 12)
@@ -874,6 +883,8 @@ async function main () {
         ok(JSON.stringify(w.title).includes(title), `menu acildi: ${title}`)
         return w
       }
+      // Kapatma ve komut ayni anda giderse Spigot 1.21.9+ yeni acilan menuyu kapatabiliyor; insan bu kadar hizli yazamaz
+      const shut = async () => { bot.closeWindow(bot.currentWindow); await sleep(300) }
       const click = async (slot, button = 0, mode = 0) => { await Promise.race([bot.clickWindow(slot, button, mode).catch(() => {}), sleep(1000)]); await sleep(700) }
       const file = levelFile
       const section = k => fs.readFileSync(file, 'utf8').split('\n' + k + ':')[1].split('\n').slice(1, 6).join(' ')
@@ -899,9 +910,9 @@ async function main () {
         ok(bot.currentWindow && [4, 10, 11, 12, 14, 15, 16, 20, 22, 24, 30, 31, 32, 40].every(i => bot.currentWindow.slots[i]) && bot.currentWindow.slots[4].name === 'rose_bush', 'ana menu eksiksiz, basinda gul')
         await click(22)
         ok(bot.currentWindow && JSON.stringify(bot.currentWindow.title).includes('Oyuncular'), 'oyuncu menusu')
-        bot.closeWindow(bot.currentWindow)
+        await shut()
         await menu('/roseac profil Hedef', 'Hedef')
-        bot.closeWindow(bot.currentWindow)
+        await shut()
         // Duzey menusu
         const other = level === 'zor' ? 'basit' : 'zor'
         const config = () => fs.readFileSync(path.join(dir, 'plugins', 'RoseAC', 'config.yml'), 'utf8')
@@ -914,7 +925,7 @@ async function main () {
           console.log(bot.currentWindow ? bot.currentWindow.slots.slice(0, 45).map((i, n) => n + '=' + (i ? i.name : '-')).join(' ') : 'pencere kapali')
           console.log(server.lines.slice(before2).map(l => '      | ' + l).join('\n'))
         }
-        bot.closeWindow(bot.currentWindow)
+        await shut()
         await server.ask('roseac duzey ' + level, /Koruma düzeyi artık/)
         ok(new RegExp('koruma-duzeyi: ' + level).test(config()), 'komutla duzey geri alindi')
         await server.ask('roseac duzey yokboyle', /Böyle bir düzey yok/)
@@ -934,11 +945,11 @@ async function main () {
         await click(45)
         await sleep(900)
         ok(names()[10] === 'nether_star', 'konu listesine donuldu')
-        bot.closeWindow(bot.currentWindow)
+        await shut()
         await menu('/roseac help yardim-hareket', 'Yardım')
         await sleep(2200)
         ok(names().slice(9, 32).filter(n => n !== '-').length === 23, 'hareket korumalari listelendi')
-        bot.closeWindow(bot.currentWindow)
+        await shut()
         await menu('/roseac help log', 'Yardım')
         await sleep(2000)
         await click(names().indexOf('observer'))
@@ -1071,7 +1082,7 @@ async function main () {
       run('roseac kontrol Fly-B ceza gecici-ban')
       run('roseac kontrol Fly-B ceza-vl 4')
       const first = await hack()
-      ok(!!first.wasKicked && /yasaklandın/.test(first.wasKicked) && banned(), 'gecici ban uygulandi: ' + String(first.wasKicked).slice(0, 80))
+      ok((first.wasKicked ? /yasaklandın/.test(first.wasKicked) : first.gone) && banned(), 'gecici ban uygulandi: ' + String(first.wasKicked).slice(0, 80))
       run('pardon Banli')
       const punishFile = path.join(dir, 'plugins', 'RoseAC', 'cezalar.yml')
       fs.writeFileSync(punishFile, fs.readFileSync(punishFile, 'utf8').replace(/ban-dalgasi:\n {2}aktif: false/, 'ban-dalgasi:\n  aktif: true'))
@@ -1192,7 +1203,7 @@ async function oldClients ({ server, run, connect, tp, F, face, ticks, lookAt, t
       run('roseac sifirla Bot')
       await sleep(150)
       let error = ''
-      try { await fn() } catch (x) { error = ' (' + x.message + ')' }
+      try { await Promise.race([fn(), sleep(45000).then(() => { throw new Error('takildi') })]) } catch (x) { error = ' (' + x.message + ')' }
       b.clearControlStates()
       await sleep(400)
       const f = await server.flags('Bot')

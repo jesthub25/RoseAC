@@ -139,6 +139,10 @@ final class Cards {
                 throw e;
             }
             if (r != null && !r.ok()) {
+                synchronized (cards) {
+                    // Izin duzelince gitsin
+                    c.dirty = true;
+                }
                 return r.error();
             }
         }
