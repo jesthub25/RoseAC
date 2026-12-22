@@ -136,6 +136,7 @@ public final class PlayerListener implements Listener {
             plugin.alerts().staff(plugin.messages().text("dondurma.cikti", "oyuncu", d.name));
             plugin.discord().note(d.name, plugin.messages().plain("dondurma.cikti", "oyuncu", d.name));
         }
+        plugin.reports().left(e.getPlayer(), d);
         plugin.remove(e.getPlayer());
         plugin.alerts().quit(e.getPlayer());
         plugin.watch().quit(e.getPlayer());

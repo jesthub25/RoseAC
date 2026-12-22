@@ -50,6 +50,18 @@ jobs:
           name: RoseAC
           path: target/RoseAC-*.jar
           if-no-files-found: error
+      # Kontrol sonrası dönüş yeri gerçek HubThat ile denenir; yalnız testte kullanılır, dağıtılmaz
+      - name: HubThat derle
+        run: |
+          git clone -q https://github.com/mind-overflow/HubThat hubthat-kaynak
+          cd hubthat-kaynak && git checkout -q ffeac5c
+          mvn -B -ntp -q package -DskipTests -Dproject.build.sourceEncoding=UTF-8
+          mkdir ../hubthat && cp target/HubThat-*.jar ../hubthat/HubThat.jar
+      - uses: actions/upload-artifact@v7
+        with:
+          name: HubThat
+          path: hubthat/HubThat.jar
+          if-no-files-found: error
       - name: Denenecek sunucuları seç
         id: liste
         env:
@@ -93,6 +105,10 @@ jobs:
         with:
           name: RoseAC
           path: jar
+      - uses: actions/download-artifact@v8
+        with:
+          name: HubThat
+          path: hubthat
       - name: MySQL aç
         if: matrix.db == 'mysql'
         run: |

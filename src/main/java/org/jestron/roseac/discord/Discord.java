@@ -7,6 +7,7 @@ import org.bukkit.entity.Player;
 import org.jestron.roseac.RoseAC;
 import org.jestron.roseac.config.Settings;
 import org.jestron.roseac.server.Reports;
+import org.jestron.roseac.violation.ReportTable.Suspect;
 import org.jestron.roseac.violation.Violations;
 
 import java.io.File;
@@ -119,17 +120,39 @@ public final class Discord {
         }
     }
 
-    /** Rapor acildi ya da durumu degisti. */
-    public void report(Reports.Report r) {
+    /** @param fresh yeni rapor: kart en alta yeniden gonderilir; degilse yerinde guncellenir */
+    public void report(Suspect p, Reports.Card c, boolean fresh) {
         Settings s = plugin.settings();
         Bot b = bot;
         if (b != null && b.usable(s.reportChannel)) {
-            b.run(() -> b.report(r));
-        } else if (r.stage == Reports.Stage.ACIK) {
-            JsonObject e = Look.embed("Rapor #" + r.id + ": " + Look.plain(r.target), "**" + Look.plain(r.reason) + "**", Look.AMBER);
-            Look.field(e, "Raporlayan", Look.plain(r.reporter));
-            Look.field(e, "Konum", Look.plain(r.place));
-            Look.field(e, "O andaki ölçüm", Look.plain(r.facts));
+            b.run(() -> b.report(p, c, fresh));
+        } else if (fresh) {
+            webhook.text(false, Desk.report(s, p, "").getAsJsonArray("embeds").get(0).getAsJsonObject());
+        }
+    }
+
+    /** Oyuncunun raporlari kapandi. @param c karti yoksa null */
+    public void closed(Suspect p, Reports.Card c, Reports.End end, String by) {
+        Bot b = bot;
+        if (b != null && c != null && !c.message.isEmpty() && b.usable(plugin.settings().reportChannel)) {
+            b.run(() -> b.closed(c, Desk.closed(plugin.settings(), p, end, by)));
+        }
+    }
+
+    /** Hile kontrolu basladi ya da bitti: rapor kanalina yazilir. */
+    public void control(String player, String uuid, String title, int color, String... lines) {
+        Settings s = plugin.settings();
+        List<String> text = new ArrayList<>();
+        for (String l : lines) {
+            text.add(Look.plain(l));
+        }
+        JsonObject e = Look.embed(title + ": " + Look.plain(player), String.join("\n", text), color);
+        Look.head(e, s, player, uuid);
+        Look.time(e, System.currentTimeMillis());
+        Bot b = bot;
+        if (b != null && b.usable(s.reportChannel)) {
+            b.run(() -> b.send(s.reportChannel, Look.message(e)));
+        } else {
             webhook.text(false, e);
         }
     }

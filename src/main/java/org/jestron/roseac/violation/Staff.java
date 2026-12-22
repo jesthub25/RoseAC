@@ -48,11 +48,20 @@ public final class Staff {
         final CommandSender sender;
         /** Sunucu yetkililerine de islem yapabilir. */
         final boolean top;
+        /** Eklentinin kendi islemi: duyurusunu kendisi yapar. */
+        private boolean quiet;
 
         public Actor(CommandSender sender) {
             this.name = sender.getName();
             this.sender = sender;
             this.top = true;
+        }
+
+        /** Hile kontrolunun sonucu: yetkilinin adiyla, ama Discord'dan gelmis gibi duyurulmadan. */
+        public static Actor control(String name) {
+            Actor a = new Actor(name, true);
+            a.quiet = true;
+            return a;
         }
 
         public String name() {
@@ -86,7 +95,9 @@ public final class Staff {
 
     private Result done(Actor by, String key, Object... args) {
         String text = plugin.messages().text(key, args);
-        if (by.sender == null) {
+        if (by.quiet) {
+            plugin.getLogger().info(by.name + ": " + plugin.messages().plain(key, args));
+        } else if (by.sender == null) {
             // Discord'dan yapilan her islem oyundaki yetkililere ve konsola duyurulur
             plugin.alerts().staff(plugin.messages().text("discord.islem", "yetkili", by.name, "islem", plugin.messages().bare(key, args)));
         } else if (by.sender instanceof Player) {
@@ -154,6 +165,7 @@ public final class Staff {
         String name = p == null ? wanted : p.getName(), reason = reason(why), duration = Punishments.format(ms);
         String uuid = p == null ? "-" : p.getUniqueId().toString();
         List<String> commands = plugin.punishments().banCommands;
+        plugin.controls().banned(name, by.name);
         if (commands.isEmpty()) {
             BanEntry e = Bukkit.getBanList(BanList.Type.NAME).addBan(name, reason, ms > 0 ? new Date(System.currentTimeMillis() + ms) : null, by.name);
             if (e == null) {

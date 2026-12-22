@@ -20,16 +20,16 @@ import java.util.regex.Pattern;
 import java.util.zip.CRC32;
 
 /** UTF-8 ayar dosyalari: yoksa jar icinden cikarilir, eksik anahtarlar jar icindekinden tamamlanir. */
-final class ConfigFile {
+public final class ConfigFile {
 
     /** Onceki surumlerle gelen dosyalarin ozetleri (CRC32). */
     private static final Map<String, List<Long>> SHIPPED = new HashMap<>();
 
     static {
-        SHIPPED.put("config.yml", Arrays.asList(3924764169L, 4001322284L, 2212436067L, 3721986526L));
-        SHIPPED.put("messages.yml", Arrays.asList(1350701959L, 2892821311L, 3952830542L, 3783340648L));
+        SHIPPED.put("config.yml", Arrays.asList(3924764169L, 4001322284L, 2212436067L, 3721986526L, 0x5f8dfc5bL));
+        SHIPPED.put("messages.yml", Arrays.asList(1350701959L, 2892821311L, 3952830542L, 3783340648L, 0x810e4309L));
         SHIPPED.put("cezalar.yml", Arrays.asList(1066168258L, 2942075626L, 1298473694L));
-        SHIPPED.put("yardim.yml", Arrays.asList(3173601689L, 1610671581L, 866514177L));
+        SHIPPED.put("yardim.yml", Arrays.asList(3173601689L, 1610671581L, 866514177L, 0x101987L));
     }
 
     private static long crc(File f) throws IOException {
@@ -65,7 +65,7 @@ final class ConfigFile {
                 .replace(": \"RoseAC - ", ": \"{baslik} &8\u2022 &0");
     }
 
-    static YamlConfiguration load(JavaPlugin plugin, String name) throws IOException, InvalidConfigurationException {
+    public static YamlConfiguration load(JavaPlugin plugin, String name) throws IOException, InvalidConfigurationException {
         File f = new File(plugin.getDataFolder(), name);
         if (f.exists() && SHIPPED.getOrDefault(name, Collections.emptyList()).contains(crc(f))) {
             // Sahibi hic degistirmemis: yeni surumun ayar ve metinleri gelsin

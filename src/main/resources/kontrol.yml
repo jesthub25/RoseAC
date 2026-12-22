@@ -1,0 +1,59 @@
+# Hile kontrolü (SS) ayarları. Değiştirince: /roseac yenile
+#
+# Kurulum, oyunda sırayla:
+#  1. Oyuncunun duracağı yere geç:   /kontrolalani oyuncu
+#  2. Yetkilinin duracağı yere geç:  /kontrolalani yetkili
+#  Hazır oda istersen boş bir yerde: /kontrolalani oda
+#  Aynı anda birkaç kontrol yapılacaksa sona alan adı ekle: /kontrolalani oyuncu ikinci
+#
+# Kontrol: /rapormenu içindeki spawner ya da /kontrol <oyuncu>. Bitirmek: /temiz <oyuncu> ya da /kontrol menüsünden yasakla.
+# Süreler: 90s, 2m, 12h, 30d. Yasaklarda 0 = süresiz.
+
+# Ekranda "/kontrol & /itiraf" yazısının kaldığı süre. Oyuncu hiçbir şey yazmazsa kod süresi kendiliğinden başlar
+cagri-suresi: 60s
+# AnyDesk kodunu göndermek için verilen süre
+kod-suresi: 2m
+
+# Kodu göndermeyen
+gelmeme:
+  yasak: 30d
+  sebep: "Hile kontrolüne gelmeme"
+
+# /itiraf yazan (onay için iki kez yazması istenir)
+itiraf:
+  # false: kendiliğinden yasaklanmaz, kararı yetkili verir
+  otomatik: true
+  yasak: 7d
+  sebep: "Hile itirafı"
+
+# Kontroldeyken kendisi çıkıp toplam bu kadar süre dönmeyen. Yetkilinin attığı ya da çıkış izni verdiği oyuncu yasaklanmaz
+kacma:
+  bekleme: 3m
+  yasak: 30d
+  sebep: "Hile kontrolünden kaçma"
+
+# Yetkilinin /kontrol menüsündeki yasak seçenekleri (en fazla 7). "/kontrol ban" ilkini kullanır
+hile:
+  yasaklar: [30d, 7d, 90d, 0]
+  sebep: "Hile (kontrolde bulundu)"
+
+# Yetkili çıkarsa oyuncunun süresi durur. Bu kadar dönmezse kontrol cezasız biter, raporlar silinmez
+yetkili-bekleme: 5m
+
+# Oyuncu kendi noktasından en fazla bu kadar blok uzaklaşabilir
+yaricap: 8
+
+# Kontrol bitince oyuncunun ve yetkilinin gideceği yer.
+# Sıra: /kontrolalani cikis ile belirlediğin yer > HubThat > dünyanın doğma noktası
+# spawn: HubThat'in /setspawn yeri (oyuncunun geldiği dünyanınki; o dünyada yoksa hub)
+# hub:   HubThat'in /sethub yeri
+hubthat: spawn
+
+# Kontroldeki oyuncunun /kontrol ve /itiraf dışında kullanabileceği komutlar
+izinli-komutlar: [login, register, l, reg, giris, kayit]
+
+# Yetkilinin mesajları kontrol sohbetine gider; bu işaretle başlayan mesaj genel sohbete yazılır
+genel-sohbet: "!"
+
+# Kontrol konuşmaları kontrol-kayitlari klasörüne yazılır ve bu kadar saklanır (0 = yazılmaz). AnyDesk kodu gizlenir
+kayit: 30d

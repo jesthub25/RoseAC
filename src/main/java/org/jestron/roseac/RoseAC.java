@@ -2,11 +2,14 @@ package org.jestron.roseac;
 
 import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.command.TabExecutor;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.entity.Player;
 import org.bukkit.event.HandlerList;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jestron.roseac.check.CheckType;
+import org.jestron.roseac.command.AreaCommand;
+import org.jestron.roseac.command.ControlCommand;
 import org.jestron.roseac.command.ReportCommand;
 import org.jestron.roseac.command.RoseCommand;
 import org.jestron.roseac.compat.ClientName;
@@ -18,6 +21,9 @@ import org.jestron.roseac.config.Guide;
 import org.jestron.roseac.config.Messages;
 import org.jestron.roseac.config.Punishments;
 import org.jestron.roseac.config.Settings;
+import org.jestron.roseac.control.ControlListener;
+import org.jestron.roseac.control.Controls;
+import org.jestron.roseac.control.Rules;
 import org.jestron.roseac.data.PlayerData;
 import org.jestron.roseac.data.Sessions;
 import org.jestron.roseac.discord.Discord;
@@ -66,6 +72,7 @@ public final class RoseAC extends JavaPlugin {
     private volatile Sessions sessions;
     private volatile Punishments punishments;
     private volatile Messages messages;
+    private volatile Rules rules;
     private volatile Log log;
     private Discord discord;
     private volatile Health health;
@@ -80,6 +87,7 @@ public final class RoseAC extends JavaPlugin {
     private Countdown countdown;
     private OpWatch opWatch;
     private Reports reports;
+    private Controls controls;
     private ChatListener chat;
 
     private final List<Connection> pinged = new ArrayList<>();
@@ -122,23 +130,17 @@ public final class RoseAC extends JavaPlugin {
         reports = new Reports(this);
         discord = new Discord(this);
         listenChat();
+        controls = new Controls(this);
 
+        getServer().getPluginManager().registerEvents(new ControlListener(this), this);
         getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
         getServer().getPluginManager().registerEvents(new WorldListener(this), this);
         getServer().getPluginManager().registerEvents(new MenuListener(this), this);
         getServer().getPluginManager().registerEvents(new ServerListener(this), this);
-        PluginCommand c = getCommand("roseac");
-        if (c != null) {
-            RoseCommand r = new RoseCommand(this);
-            c.setExecutor(r);
-            c.setTabCompleter(r);
-        }
-        PluginCommand report = getCommand("rapor");
-        if (report != null) {
-            ReportCommand r = new ReportCommand(this);
-            report.setExecutor(r);
-            report.setTabCompleter(r);
-        }
+        command(new RoseCommand(this), "roseac");
+        command(new ReportCommand(this), "rapor", "rapormenu");
+        command(new ControlCommand(this), "kontrol", "itiraf", "temiz");
+        command(new AreaCommand(this), "kontrolalani");
         if (!Connection.canPing()) {
             getLogger().warning("Gecikme paketi bu sunucu yazılımında bulunamadı: gecikme telafisi olmadan çalışılacak.");
         }
@@ -160,6 +162,9 @@ public final class RoseAC extends JavaPlugin {
             punisher.close();
         }
         MenuListener.closeAll();
+        if (controls != null) {
+            controls.close();
+        }
         if (watch != null) {
             watch.close();
         }
@@ -183,6 +188,16 @@ public final class RoseAC extends JavaPlugin {
         }
     }
 
+    private void command(TabExecutor to, String... names) {
+        for (String n : names) {
+            PluginCommand c = getCommand(n);
+            if (c != null) {
+                c.setExecutor(to);
+                c.setTabCompleter(to);
+            }
+        }
+    }
+
     /** Sohbet dinleyicisi yalniz gerektiginde. */
     private void listenChat() {
         if (settings.chatOut && chat == null) {
@@ -200,6 +215,7 @@ public final class RoseAC extends JavaPlugin {
         Messages m = Messages.load(this);
         Punishments p = Punishments.load(this);
         Guide g = Guide.load(this);
+        Rules r = Rules.load(this);
         Map<String, Checks> all = Checks.loadAll(getDataFolder(), this::getResource);
         Checks k = all.get(s.level);
         if (k == null) {
@@ -215,6 +231,7 @@ public final class RoseAC extends JavaPlugin {
         settings = s;
         levels = all;
         guide = g;
+        rules = r;
         messages = m;
         punishments = p;
         checks = k;
@@ -481,6 +498,16 @@ public final class RoseAC extends JavaPlugin {
 
     public Reports reports() {
         return reports;
+    }
+
+    /** kontrol.yml */
+    public Rules rules() {
+        return rules;
+    }
+
+    /** Hile kontrolleri (SS). */
+    public Controls controls() {
+        return controls;
     }
 
     public WorldEvents world() {

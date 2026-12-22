@@ -98,6 +98,13 @@ public final class Log {
     private long nextFiles;
     private volatile ScheduledFuture<?> purge;
     private volatile boolean closing;
+    /** Raporlar kayit veritabani kapaliyken de kalici olsun: o zaman kendi dosyasinda durur. */
+    private Store own;
+
+    /** Rapor tablosunda bir is. */
+    public interface Query<T> {
+        T run(ReportTable t) throws SQLException;
+    }
 
     public Log(RoseAC plugin, Settings settings) {
         this.plugin = plugin;
@@ -128,6 +135,44 @@ public final class Log {
         purge();
     }
 
+    // ------------------------------------------------------------------ raporlar
+
+    private Store reportStore() {
+        if (usable) {
+            return store;
+        }
+        if (own == null) {
+            own = Store.sqlite(new File(plugin.getDataFolder(), "raporlar.db"), 0, 0);
+        }
+        return own;
+    }
+
+    /** Is ve sonucu kayit is parcaciginda calisir; veritabanina ulasilamazsa sonuc null olur. */
+    public <T> void reports(Query<T> q, Consumer<T> result) {
+        submit(() -> {
+            T out = null;
+            try {
+                out = q.run(new ReportTable(reportStore().connect()));
+            } catch (SQLException | ClassNotFoundException | IOException e) {
+                error(e);
+            }
+            result.accept(out);
+        });
+    }
+
+    /** Oyuncunun raporlari silindikten sonra dosyadaki yeri de bosaltilir. */
+    public void compactReports(int deleted) {
+        submit(() -> {
+            try {
+                Store s = reportStore();
+                s.connect();
+                s.compact(deleted, System.currentTimeMillis());
+            } catch (SQLException | ClassNotFoundException | IOException e) {
+                error(e);
+            }
+        });
+    }
+
     // ------------------------------------------------------------------ omur
 
     /**
@@ -137,6 +182,13 @@ public final class Log {
     private void purge() {
         long now = System.currentTimeMillis(), keep = settings.keepViolations;
         long wait = HOUR;
+        if (settings.keepReports > 0) {
+            reports(t -> t.purge(now - settings.keepReports), n -> {
+                if (n != null && n > 0) {
+                    compactReports(n);
+                }
+            });
+        }
         if (usable && (keep > 0 || settings.keepPunishments > 0)) {
             try {
                 store.purge(now);
@@ -336,6 +388,11 @@ public final class Log {
         }
     }
 
+    /** Sicile ceza olmayan bir satir ekler. */
+    public void mark(String player, String uuid, String by, String kind, String reason) {
+        punishment(new Violations.Record(player, uuid, by, ""), kind, reason);
+    }
+
     void punishment(Violations.Record r, String kind, String reason) {
         submit(() -> {
             flush();
@@ -460,6 +517,9 @@ public final class Log {
         worker.execute(() -> {
             flush();
             store.close();
+            if (own != null) {
+                own.close();
+            }
         });
         worker.shutdown();
         try {

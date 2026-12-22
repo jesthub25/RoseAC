@@ -19,6 +19,8 @@ import org.jestron.roseac.gui.LevelMenu;
 import org.jestron.roseac.server.Reports;
 import org.jestron.roseac.violation.Alerts;
 import org.jestron.roseac.violation.Log;
+import org.jestron.roseac.violation.ReportTable.Report;
+import org.jestron.roseac.violation.ReportTable.Suspect;
 import org.jestron.roseac.violation.Staff;
 
 import java.io.IOException;
@@ -135,7 +137,7 @@ final class Desk {
                         sub("koruma", "Korumaları listele ya da birini değiştir", option(3, "ad", "Koruma, örnek: Fly-A", false, true),
                                 pick("ayar", "Değiştirilecek ayar", false, "aktif", "aktif", "engelle", "engelle", "seviye", "seviye", "ceza", "ceza", "ceza-vl", "ceza-vl", "bildirim-vl", "bildirim-vl"),
                                 option(3, "deger", "Yeni değer: true, orta, kick, 20...", false, false)),
-                        sub("raporlar", "Oyuncuların açık raporları"),
+                        sub("raporlar", "Raporlanan oyuncular, en çok raporlanan en üstte"),
                         sub("grafik", "Oyuncu sayısı ve TPS grafiği", pick("saat", "Ne kadar geriye", false, "Son 1 saat", "1", "Son 6 saat", "6", "Son 24 saat", "24")),
                         sub("duyuru", "Sunucuya duyuru yap", option(3, "metin", "Duyuru; &a gibi renkler olur", true, false), option(5, "ekranda", "Ekranın ortasında da göster", false, false)),
                         sub("mesaj", "Oyuncuya özel mesaj gönder", player, option(3, "metin", "Mesaj", true, false)),
@@ -152,6 +154,7 @@ final class Desk {
                         sub("kapatma-iptal", "Geri sayımı iptal et"),
                         sub("beyazliste", "Beyaz liste", pick("islem", "Ne yapılsın", true, "Listele", "liste", "Ekle", "ekle", "Çıkar", "cikar", "Aç", "ac", "Kapat", "kapat"),
                                 option(3, "oyuncu", "Ekle ve çıkar için oyuncu adı", false, false)),
+                        sub("kontroller", "Süren hile kontrolleri"),
                         sub("banlar", "Yasaklı oyuncular", option(4, "sayfa", "Sayfa numarası", false, false)),
                         sub("yenihesap", "Hiç oynamamış hesapların girişini durdur", option(3, "sure", "Örnek: 10m, 1h. 0 = serbest bırak", false, false)))),
                 Json.object("type", 1, "name", "sunucu", "description", "Sunucu açık mı, kimler oyunda"),
@@ -675,30 +678,44 @@ final class Desk {
         return e;
     }
 
-    static JsonObject report(Settings s, Reports.Report r) {
-        boolean open = r.open();
-        String state = r.stage == Reports.Stage.ACIK ? "\uD83D\uDD34 Açık" : r.stage == Reports.Stage.INCELENIYOR ? "\uD83D\uDC40 İnceleyen: " + Look.plain(r.by)
-                : (r.stage == Reports.Stage.HAKLI ? "\u2705 Haklı bulundu: " : "\u274C Asılsız bulundu: ") + Look.plain(r.by);
-        JsonObject e = Look.embed("Rapor #" + r.id + ": " + Look.plain(r.target), "**" + Look.plain(r.reason) + "**\n\n" + state,
-                r.stage == Reports.Stage.ACIK ? Look.RED : r.stage == Reports.Stage.INCELENIYOR ? Look.AMBER : r.stage == Reports.Stage.HAKLI ? Look.GREEN : Look.GRAY);
-        Look.head(e, s, r.target, "");
-        Look.field(e, "Raporlayan", Look.plain(r.reporter));
-        Look.field(e, "Konum", Look.plain(r.place));
-        Look.field(e, "O andaki ölçüm", Look.plain(r.facts));
-        Look.time(e, r.time);
-        if (!open) {
-            return Look.message(e);
-        }
-        String id = "rapor|" + r.id + "|";
+    /** Raporlanan oyuncunun karti. @param by inceleyen; yoksa bos */
+    static JsonObject report(Settings s, Suspect p, String by) {
+        JsonObject e = card(s, p, by.isEmpty() ? "\uD83D\uDD34 Açık" : "\uD83D\uDC40 İnceleyen: " + Look.plain(by), by.isEmpty() ? Look.RED : Look.AMBER);
+        // Dugme kimligi en fazla 32 harf tasir: tireler atilir
+        String id = "rapor|" + p.id.replace("-", "") + "|";
         return Look.message(e, Look.row(Look.button(Look.BLUE_BUTTON, "Üstlen", "\uD83D\uDC40", id + "ustlen"), Look.button(Look.GREEN_BUTTON, "Haklı", "\u2705", id + "hakli"),
-                Look.button(Look.GRAY_BUTTON, "Asılsız", "\u274C", id + "asilsiz")), Look.suspectButtons(r.target));
+                Look.button(Look.GRAY_BUTTON, "Asılsız", "\u274C", id + "asilsiz")), Look.suspectButtons(p.name));
+    }
+
+    static JsonObject closed(Settings s, Suspect p, Reports.End end, String by) {
+        String how = end == Reports.End.HAKLI ? "\u2705 Haklı bulundu: " : end == Reports.End.ASILSIZ ? "\u274C Asılsız bulundu: "
+                : end == Reports.End.TEMIZ ? "\u2705 Kontrol edildi, temiz: " : "\uD83D\uDD28 Kontrol edildi, yasaklandı: ";
+        return Look.message(card(s, p, how + Look.plain(by) + "\nRaporları silindi.", end.right() ? Look.GREEN : Look.GRAY));
+    }
+
+    private static JsonObject card(Settings s, Suspect p, String state, int color) {
+        StringBuilder b = new StringBuilder(state).append("\n\n");
+        List<Report> shown = Reports.latest(p, 10);
+        for (Report r : shown) {
+            b.append("\u2022 **").append(Look.plain(r.reason)).append("** (").append(Look.plain(r.reporter)).append(", <t:").append(r.time / 1000).append(":R>)\n");
+        }
+        if (p.count > shown.size()) {
+            b.append("ve ").append(p.count - shown.size()).append(" rapor daha\n");
+        }
+        JsonObject e = Look.embed("Rapor: " + Look.plain(p.name), b.toString(), color);
+        Look.head(e, s, p.name, p.id);
+        Look.field(e, "Toplam", p.count + " rapor (" + p.people + " kişi)");
+        Look.field(e, "Son konum", Look.plain(p.reports.get(0).place));
+        Look.field(e, "O andaki ölçüm", Look.plain(p.reports.get(0).facts));
+        Look.time(e, p.last);
+        return e;
     }
 
     private static JsonObject help() {
         return Look.embed("Yardım", "**Bakma** (izleyici ve yetkili)\n"
                 + "`/roseac durum` TPS, yük, koruma düzeyi\n`/roseac oyuncular` en şüpheli en üstte\n`/roseac profil` oyuncunun şu anki durumu\n"
                 + "`/roseac gecmis` kayıtlı ihlaller\n`/roseac sicil` cezaları, uyarıları, notları\n`/roseac envanter` üstündekiler\n`/roseac ozet` son 24 saat\n"
-                + "`/roseac grafik` oyuncu ve TPS grafiği\n`/roseac raporlar` açık raporlar\n`/yonet bilgi` bellek, dünyalar, eklentiler\n`/yonet banlar` yasaklılar\n\n**Yönetim** (yetkili)\n"
+                + "`/roseac grafik` oyuncu ve TPS grafiği\n`/roseac raporlar` raporlanan oyuncular\n`/yonet kontroller` süren hile kontrolleri\n`/yonet bilgi` bellek, dünyalar, eklentiler\n`/yonet banlar` yasaklılar\n\n**Yönetim** (yetkili)\n"
                 + "`/roseac dondur` dondur ya da çöz\n`/roseac at` sunucudan at\n`/roseac ban` yasakla\n`/roseac af` yasağı kaldır\n"
                 + "`/roseac sifirla` ihlal puanlarını sıfırla\n`/roseac muaf` geçici muafiyet\n`/roseac duzey` basit, orta, zor\n\n"
                 + "`/roseac uyar`, `not`, `temiz`, `mesaj`, `duyuru`, `koruma`, `yenile`\n`/yonet bakim`, `kapat`, `beyazliste`, `yenihesap`\n\n"

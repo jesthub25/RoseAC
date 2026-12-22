@@ -160,13 +160,17 @@ discord:
     # /sunucu komutunu herkes kullanabilsin
     herkese-acik: true
 
-  # Oyuncu raporları: oyunda /rapor <oyuncu> <sebep>
+  # Oyuncu raporları: oyunda /rapor <oyuncu> <sebep>, yetkili menüsü /rapormenu. Hile kontrolü ayarları: kontrol.yml
   rapor:
     aktif: true
     # Raporların gideceği kanal (boş = uyarı kanalı)
     kanal: ""
     # Aynı oyuncunun iki raporu arasında geçecek saniye
     bekleme: 60
+    # Bir kişi aynı oyuncuyu bu süre içinde ikinci kez raporlayamaz: tek kişi sıralamayı şişiremesin (0 = sınır yok)
+    ayni-oyuncu: 6h
+    # Raporlar veritabanında ne kadar kalsın (0 = kapatılana ya da oyuncu kontrol edilene kadar)
+    saklama: 0
 
   # Sunucu uyarıları (uyarı kanalına düşer)
   izleme:

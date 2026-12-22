@@ -7,6 +7,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -116,6 +117,16 @@ public final class Punishments {
             digits = false;
         }
         return total;
+    }
+
+    /** Yasak suresi: 7d gibi, yalniz sayi gun, 0/suresiz = suresiz (0). @return anlasilmazsa -1 */
+    public static long length(String text) {
+        String s = text == null ? "" : text.trim().toLowerCase(Locale.ROOT);
+        if (Arrays.asList("0", "süresiz", "suresiz", "kalici", "kalıcı", "perm", "sinirsiz").contains(s)) {
+            return 0;
+        }
+        long ms = duration(s.matches("\\d{1,5}") ? s + "d" : s);
+        return ms > 0 ? ms : -1;
     }
 
     /** Ban eklentilerinin anladigi yazim: 7d, 1d12h, 45m; suresizse bos. */

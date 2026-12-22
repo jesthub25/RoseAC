@@ -158,11 +158,40 @@ public class ConfigTest {
                 assertTrue(t.id + " " + s.icon, Material.getMaterial(s.icon) != null || s.icon.equals("SPYGLASS"));
                 assertFalse(t.id + " " + s.title, s.title.isEmpty() || s.text.isEmpty());
                 assertTrue(s.open, s.open.isEmpty() || places.contains(s.open) || g.topic(s.open) != null);
-                if (!s.command.isEmpty()) {
-                    String sub = s.command.split(" ")[1];
-                    assertTrue(s.command, s.command.startsWith("/roseac ") && command.contains("case \"" + sub + "\""));
+                if (s.command.startsWith("/roseac ")) {
+                    assertTrue(s.command, command.contains("case \"" + s.command.split(" ")[1] + "\""));
+                } else if (!s.command.isEmpty()) {
+                    assertTrue(s.command, resource("plugin.yml").isConfigurationSection("commands." + s.command.substring(1).split(" ")[0]));
                 }
             }
+        }
+    }
+
+    /** Kontrol sisteminin iletileri: kodda gecen her anahtar dosyada, dosyadaki her anahtar kodda var. */
+    @Test
+    public void controlMessagesMatch() throws Exception {
+        YamlConfiguration m = resource("messages.yml");
+        StringBuilder code = new StringBuilder();
+        for (String f : new String[]{"control/Controls", "control/ControlListener", "command/ControlCommand", "command/AreaCommand", "gui/ControlMenu"}) {
+            code.append(new String(Files.readAllBytes(new File("src/main/java/org/jestron/roseac/" + f + ".java").toPath()), StandardCharsets.UTF_8));
+        }
+        String all = code.toString();
+        for (String section : new String[]{"kontrol", "kontrol.alan", "kontrol.menu"}) {
+            for (String k : m.getConfigurationSection(section).getKeys(false)) {
+                String base = k.startsWith("sonuc-") ? k.substring(6) : k.replaceAll("^(.*)-aciklama$", "$1");
+                assertTrue(section + "." + k, all.contains("\"" + k + "\"") || all.contains("\"" + base + "\"") || all.contains("\"" + section + "." + k + "\"") || m.isConfigurationSection(section + "." + k));
+            }
+        }
+        java.util.regex.Matcher x = java.util.regex.Pattern.compile("\"([a-z]+(?:-[a-z]+)+)\"").matcher(all);
+        Set<String> files = new HashSet<>(Arrays.asList("kontrol-icerde", "kontrol-kayitlari"));
+        while (x.find()) {
+            String k = x.group(1);
+            assertTrue(k, files.contains(k) || m.isSet("kontrol." + k) || m.isSet("kontrol.alan." + k) || m.isSet("kontrol.menu." + k));
+        }
+        java.util.regex.Matcher y = java.util.regex.Pattern.compile("(?:text\\(|say\\([^\";\\n]*, )\"([a-z]+)\"").matcher(new String(Files.readAllBytes(
+                new File("src/main/java/org/jestron/roseac/control/Controls.java").toPath()), StandardCharsets.UTF_8));
+        while (y.find()) {
+            assertTrue(y.group(1), m.isSet("kontrol." + y.group(1)));
         }
     }
 
@@ -197,7 +226,7 @@ public class ConfigTest {
     public void everyUsedMessageExists() throws Exception {
         YamlConfiguration m = resource("messages.yml");
         Set<String> used = new HashSet<>();
-        java.util.regex.Pattern p = java.util.regex.Pattern.compile("\"((?:bildirim|kick|ban|komut|dondurma|menu|duzey|yardim|discord|sohbet|rapor|uyari|sicil|duyuru|bakim|kapatma|beyazliste|izleme)\\.[a-z-]*[a-z])\"");
+        java.util.regex.Pattern p = java.util.regex.Pattern.compile("\"((?:bildirim|kick|ban|komut|dondurma|menu|duzey|yardim|discord|sohbet|rapor|uyari|sicil|duyuru|bakim|kapatma|beyazliste|izleme|rapormenu|kontrol)\\.[a-z-]*[a-z])\"");
         try (java.util.stream.Stream<java.nio.file.Path> s = Files.walk(new File("src/main/java").toPath())) {
             for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) s.filter(x -> x.toString().endsWith(".java"))::iterator) {
                 if (f.endsWith("Settings.java") || f.endsWith("Checks.java") || f.endsWith("Guide.java") || f.endsWith("ConfigFile.java") || f.endsWith("Punishments.java")) {
@@ -205,7 +234,9 @@ public class ConfigTest {
                 }
                 java.util.regex.Matcher x = p.matcher(new String(Files.readAllBytes(f), StandardCharsets.UTF_8));
                 while (x.find()) {
-                    used.add(x.group(1));
+                    if (!x.group(1).endsWith(".yml")) {
+                        used.add(x.group(1));
+                    }
                 }
             }
         }

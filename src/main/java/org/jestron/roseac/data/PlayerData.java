@@ -140,6 +140,8 @@ public final class PlayerData {
     public boolean channelSeen;
     public boolean frozen;
     public Location frozenAt;
+    /** Hile kontrolunde: isaretlenmez, kendiliginden ceza almaz. */
+    public volatile boolean controlled;
     public Sched.Task task;
     private volatile boolean calm;
 
@@ -666,7 +668,7 @@ public final class PlayerData {
             bypass = player.hasPermission("roseac.muaf") || bedrock && plugin.settings().skipBedrock
                     || plugin.settings().disabledWorlds.contains(player.getWorld().getName());
         }
-        return bypass || bypassUntil > System.currentTimeMillis();
+        return bypass || controlled || bypassUntil > System.currentTimeMillis();
     }
 
     public boolean flag(CheckType t, double weight, String detail) {

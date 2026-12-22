@@ -95,10 +95,13 @@ final class Store {
                     + "vl DOUBLE, detay VARCHAR(255), ping INT, tps DOUBLE, dunya VARCHAR(64), x INT, y INT, z INT" + end);
             s.execute("CREATE TABLE IF NOT EXISTS " + PUNISHMENTS + " (id " + id + ", zaman BIGINT, uuid VARCHAR(36), oyuncu VARCHAR(32), kontrol VARCHAR(32), "
                     + "tur VARCHAR(32), sebep VARCHAR(255), detay VARCHAR(255)" + end);
+            s.execute("CREATE TABLE IF NOT EXISTS " + ReportTable.NAME + " (id " + id + ", zaman BIGINT, hedef_uuid VARCHAR(36), hedef VARCHAR(32), uuid VARCHAR(36), "
+                    + "oyuncu VARCHAR(32), sebep VARCHAR(255), yer VARCHAR(128), olcum VARCHAR(128)" + end);
             index(s, "roseac_ihlal_oyuncu", VIOLATIONS + "(oyuncu, zaman)");
             index(s, "roseac_ceza_uuid", PUNISHMENTS + "(uuid, zaman)");
             index(s, "roseac_ihlal_zaman", VIOLATIONS + "(zaman)");
             index(s, "roseac_ceza_zaman", PUNISHMENTS + "(zaman)");
+            index(s, "roseac_rapor_hedef", ReportTable.NAME + "(hedef_uuid, zaman)");
         }
         return connection;
     }
@@ -163,7 +166,8 @@ final class Store {
         }
     }
 
-    private void compact(int n, long now) throws SQLException {
+    /** Silinen satirlarin yerini bosaltir. */
+    void compact(int n, long now) throws SQLException {
         try (Statement s = connection.createStatement()) {
             if (!mysql) {
                 s.executeUpdate("PRAGMA incremental_vacuum");
@@ -177,7 +181,7 @@ final class Store {
             if (removed > 5000 && now - lastOptimize > 86_400_000L) {
                 removed = 0;
                 lastOptimize = now;
-                for (String t : new String[]{VIOLATIONS, PUNISHMENTS}) {
+                for (String t : new String[]{VIOLATIONS, PUNISHMENTS, ReportTable.NAME}) {
                     try (ResultSet r = s.executeQuery("OPTIMIZE TABLE " + t)) {
                         r.next();
                     }
@@ -210,7 +214,7 @@ final class Store {
             o.punishments = (int) number(s, "SELECT COUNT(*) FROM " + PUNISHMENTS);
             if (mysql) {
                 o.size = number(s, "SELECT SUM(data_length + index_length) FROM information_schema.tables WHERE table_schema = DATABASE() "
-                        + "AND table_name IN ('" + VIOLATIONS + "', '" + PUNISHMENTS + "')");
+                        + "AND table_name IN ('" + VIOLATIONS + "', '" + PUNISHMENTS + "', '" + ReportTable.NAME + "')");
             } else {
                 o.size = file.length() + new File(file.getPath() + "-wal").length();
             }
@@ -227,10 +231,10 @@ final class Store {
         try (Statement s = connection.createStatement()) {
             o.violations = (int) number(s, "SELECT COUNT(*) FROM " + VIOLATIONS + " WHERE zaman>" + from);
             o.players = (int) number(s, "SELECT COUNT(DISTINCT uuid) FROM " + VIOLATIONS + " WHERE zaman>" + from);
-            o.punishments = (int) number(s, "SELECT COUNT(*) FROM " + PUNISHMENTS + " WHERE tur<>'not' AND zaman>" + since);
+            o.punishments = (int) number(s, "SELECT COUNT(*) FROM " + PUNISHMENTS + " WHERE tur NOT IN ('not', 'kontrol') AND zaman>" + since);
             top(s, o.topPlayers, "oyuncu", VIOLATIONS + " WHERE zaman>" + from);
             top(s, o.topChecks, "kontrol", VIOLATIONS + " WHERE zaman>" + from);
-            top(s, o.kinds, "tur", PUNISHMENTS + " WHERE tur<>'not' AND zaman>" + since);
+            top(s, o.kinds, "tur", PUNISHMENTS + " WHERE tur NOT IN ('not', 'kontrol') AND zaman>" + since);
         }
         return o;
     }

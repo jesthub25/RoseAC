@@ -223,6 +223,12 @@ class FakeDiscord {
     }
     if ((m = path.match(/^\/channels\/(\d+)\/messages(?:\/(\d+))?$/))) {
       if (!this.limited) { this.limited = true; return send(429, { message: 'You are being rate limited.', retry_after: 0.4, global: false }, { 'Retry-After': '1' }) }
+      if (req.method === 'DELETE') {
+        const i = this.messages.findIndex(y => y.id === m[2])
+        if (i < 0) return send(404, { message: 'Unknown Message', code: 10008 })
+        this.messages.splice(i, 1)
+        return send(204)
+      }
       this.message(body)
       if (req.method === 'POST') {
         const x = { id: this.id(), channel: m[1], body, edits: 0, file }

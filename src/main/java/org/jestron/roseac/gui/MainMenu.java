@@ -49,9 +49,13 @@ public final class MainMenu extends Menu {
         set(24, item(Material.CLOCK, text("menu.durum-ad"), lines("menu.durum", "duzey", level, "tps", String.format(Locale.ROOT, "%.1f", plugin.health().tps()),
                 "yuk", String.format(Locale.ROOT, "%.2f", plugin.health().load()), "oyuncu", plugin.all().size(),
                 "isaret", plugin.violations().total.get(), "ceza", plugin.punisher().total.get())), k -> redraw(viewer));
-        set(29, item(Material.PAPER, text("menu.raporlar-ad", "adet", plugin.reports().open().size()), lines("menu.raporlar")), k -> {
-            viewer.closeInventory();
-            viewer.performCommand("roseac raporlar");
+        set(29, item(Material.PAPER, text("menu.raporlar-ad", "adet", plugin.reports().open()), lines("menu.raporlar")), k -> {
+            if (viewer.hasPermission("roseac.rapormenu")) {
+                ReportsMenu.show(plugin, viewer);
+            } else {
+                viewer.closeInventory();
+                viewer.performCommand("roseac raporlar");
+            }
         });
         if (viewer.hasPermission("roseac.admin")) {
             boolean closed = plugin.gate().closed();

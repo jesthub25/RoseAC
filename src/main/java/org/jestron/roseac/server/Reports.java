@@ -2,176 +2,303 @@ package org.jestron.roseac.server;
 
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.jestron.roseac.RoseAC;
 import org.jestron.roseac.data.PlayerData;
+import org.jestron.roseac.violation.ReportTable;
+import org.jestron.roseac.violation.ReportTable.Report;
+import org.jestron.roseac.violation.ReportTable.Suspect;
 
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.LinkedHashMap;
+import java.util.Collection;
+import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
 
-/** Oyuncu raporlari: /rapor, yetkili listesi ve Discord kartlari ayni kaydi kullanir. */
+/**
+ * Oyuncu raporlari. Raporlar veritabanindadir ve kapatilana ya da oyuncu kontrol edilene kadar silinmez; /rapormenu, komutlar ve
+ * Discord ayni kaydi kullanir. Sonuclar kayit is parcaciginda gelir.
+ */
 public final class Reports {
 
-    /** Raporun durumu. */
-    public enum Stage { ACIK, INCELENIYOR, HAKLI, ASILSIZ }
+    /** Raporlar neden kapandi. */
+    public enum End {
+        HAKLI("rapor.sonuc-hakli"), ASILSIZ("rapor.sonuc-asilsiz"), TEMIZ("rapor.sonuc-temiz"), YASAK("rapor.sonuc-yasak");
 
-    /** Tek rapor. */
-    public static final class Report {
-        public int id;
-        public long time;
-        public String reporter;
-        public String reporterId;
-        public String target;
-        public String reason;
-        /** Rapor anindaki yer ve ihlal ozeti. */
-        public String place;
-        public String facts;
-        public volatile Stage stage = Stage.ACIK;
-        public volatile String by = "";
-        /** Discord iletisi: kanal/ileti. */
-        public volatile String message = "";
+        /** Raporlayana giden ileti. */
+        final String key;
 
-        public boolean open() {
-            return stage == Stage.ACIK || stage == Stage.INCELENIYOR;
+        End(String key) {
+            this.key = key;
+        }
+
+        /** Raporlar dogru mu cikti. */
+        public boolean right() {
+            return this == HAKLI || this == YASAK;
         }
     }
 
-    private static final int KEEP = 60;
+    /** Raporlanabilecek oyuncu: cevrimici ya da az once cikmis. */
+    public static final class Target {
+        final String id;
+        public final String name;
+        final String place;
+        final String facts;
+        final long left;
+
+        Target(Player p, PlayerData d, long left) {
+            Location l = p.getLocation();
+            this.id = p.getUniqueId().toString();
+            this.name = p.getName();
+            this.place = (l.getWorld() == null ? "?" : l.getWorld().getName()) + " " + l.getBlockX() + " " + l.getBlockY() + " " + l.getBlockZ();
+            this.facts = d == null ? "" : String.format(Locale.ROOT, "VL %.1f, ping %d ms, CPS %d", d.totalVl(), d.ping(), d.combat.cps());
+            this.left = left;
+        }
+    }
+
+    /** Raporlanan oyuncunun Discord'daki karti. */
+    public static final class Card {
+        /** Inceleyen yetkili; yoksa bos. */
+        public volatile String by = "";
+        /** Kanal/ileti; yoksa bos. */
+        public volatile String message = "";
+    }
+
+    /** /rapor'un sonucu. */
+    public static final class Added {
+        /** Ayni oyuncuyu yeniden raporlayabilmesi icin kalan sure (ms); 0 ise rapor alindi. */
+        public long wait;
+        public Report report;
+        /** Oyuncunun ustundeki toplam rapor. */
+        public int total;
+    }
+
+    private static final long REMEMBER = 1_800_000L;
 
     private final RoseAC plugin;
-    private final Map<Integer, Report> all = new LinkedHashMap<>();
-    private final Map<UUID, Long> last = new HashMap<>();
-    private int next = 1;
+    /** Raporlayan -> son rapor ani. */
+    private final Map<UUID, Long> last = new ConcurrentHashMap<>();
+    private final Map<String, Target> gone = new ConcurrentHashMap<>();
+    private final Map<String, Card> cards = new ConcurrentHashMap<>();
+    /** Raporu olan oyuncular: kimlik -> ad. */
+    private volatile Map<String, String> names = Collections.emptyMap();
 
     public Reports(RoseAC plugin) {
         this.plugin = plugin;
-        for (String line : plugin.state().list("raporlar")) {
+        for (String line : plugin.state().list("rapor-kartlari")) {
             String[] p = line.split("\\|", -1);
-            if (p.length != 11) {
-                continue;
+            if (p.length == 3) {
+                Card c = new Card();
+                c.message = p[1];
+                c.by = p[2];
+                cards.put(p[0], c);
             }
-            try {
+        }
+        carryOver();
+        refresh();
+    }
+
+    /** 1.4.0'da raporlar durum.yml icindeydi; acik olanlar veritabanina tasinir. */
+    private void carryOver() {
+        List<String> old = plugin.state().list("raporlar");
+        if (old.isEmpty()) {
+            return;
+        }
+        plugin.log().reports(t -> {
+            for (String line : old) {
+                String[] p = line.split("\\|", -1);
+                if (p.length != 11 || !p[2].equals("ACIK") && !p[2].equals("INCELENIYOR") || !p[1].matches("\\d{1,15}")) {
+                    continue;
+                }
+                @SuppressWarnings("deprecation")
+                OfflinePlayer target = Bukkit.getOfflinePlayer(p[5]);
                 Report r = new Report();
-                r.id = Integer.parseInt(p[0]);
                 r.time = Long.parseLong(p[1]);
-                r.stage = Stage.valueOf(p[2]);
                 r.reporter = p[3];
                 r.reporterId = p[4];
                 r.target = p[5];
-                r.by = p[6];
-                r.message = p[7];
+                r.targetId = target.getUniqueId().toString();
                 r.place = p[8];
                 r.facts = p[9];
                 r.reason = p[10];
-                all.put(r.id, r);
-                next = Math.max(next, r.id + 1);
-            } catch (IllegalArgumentException ignored) {
-                // Elle bozulmus satir
+                t.add(r);
             }
-        }
+            return true;
+        }, ok -> {
+            if (ok != null) {
+                plugin.state().set("raporlar", null);
+            }
+        });
+    }
+
+    private void refresh() {
+        plugin.log().reports(ReportTable::names, n -> {
+            if (n != null) {
+                names = n;
+            }
+        });
+    }
+
+    private void storeCards() {
+        List<String> out = new ArrayList<>();
+        cards.forEach((id, c) -> out.add(id + "|" + c.message + "|" + c.by.replace('|', '/')));
+        plugin.state().set("rapor-kartlari", out.isEmpty() ? null : out);
     }
 
     private static String flat(String s) {
-        return s.replace('|', '/').replaceAll("[\\p{Cntrl}\u00a7]+", " ").trim();
+        return s.replaceAll("[\\p{Cntrl}\u00a7]+", " ").trim();
     }
 
-    private void store() {
-        List<String> out = new ArrayList<>();
-        for (Report r : all.values()) {
-            out.add(String.join("|", String.valueOf(r.id), String.valueOf(r.time), r.stage.name(), r.reporter, r.reporterId, r.target, flat(r.by), r.message,
-                    flat(r.place), flat(r.facts), flat(r.reason)));
-        }
-        plugin.state().set("raporlar", out);
-    }
+    // ------------------------------------------------------------------ raporlama
 
     /** @return kac saniye daha beklemeli; 0 ise raporlayabilir */
     public int wait(Player p) {
-        synchronized (all) {
-            Long t = last.get(p.getUniqueId());
-            long rest = t == null ? 0 : t + plugin.settings().reportWait * 1000L - System.currentTimeMillis();
-            return rest <= 0 ? 0 : (int) Math.ceil(rest / 1000.0);
-        }
+        Long t = last.get(p.getUniqueId());
+        long rest = t == null ? 0 : t + plugin.settings().reportWait * 1000L - System.currentTimeMillis();
+        return rest <= 0 ? 0 : (int) Math.ceil(rest / 1000.0);
     }
 
-    public Report add(Player by, Player target, String reason) {
+    /** Oyuncu cikiyor: yarim saat daha adiyla raporlanabilir. */
+    public void left(Player p, PlayerData d) {
+        long now = System.currentTimeMillis();
+        gone.values().removeIf(t -> now - t.left > REMEMBER);
+        gone.put(p.getName().toLowerCase(Locale.ROOT), new Target(p, d, now));
+    }
+
+    public Target online(Player p) {
+        return new Target(p, plugin.data(p), 0);
+    }
+
+    /** Az once cikan oyuncu; bilinmiyorsa null. */
+    public Target gone(String name) {
+        Target t = gone.get(name.toLowerCase(Locale.ROOT));
+        return t == null || System.currentTimeMillis() - t.left > REMEMBER ? null : t;
+    }
+
+    /** @param result yazilamadiysa null gelir */
+    public void add(Player by, Target target, String reason, Consumer<Added> result) {
+        long now = System.currentTimeMillis();
+        last.values().removeIf(t -> now - t > 3_600_000L);
+        last.put(by.getUniqueId(), now);
         Report r = new Report();
-        PlayerData d = plugin.data(target);
-        Location l = target.getLocation();
-        r.time = System.currentTimeMillis();
+        r.time = now;
         r.reporter = by.getName();
         r.reporterId = by.getUniqueId().toString();
-        r.target = target.getName();
+        r.target = target.name;
+        r.targetId = target.id;
         r.reason = flat(reason.length() > 200 ? reason.substring(0, 200) : reason);
-        r.place = (l.getWorld() == null ? "?" : l.getWorld().getName()) + " " + l.getBlockX() + " " + l.getBlockY() + " " + l.getBlockZ();
-        r.facts = d == null ? "" : String.format(Locale.ROOT, "VL %.1f, ping %d ms, CPS %d", d.totalVl(), d.ping(), d.combat.cps());
-        synchronized (all) {
-            r.id = next++;
-            all.put(r.id, r);
-            last.put(by.getUniqueId(), r.time);
-            last.values().removeIf(t -> r.time - t > 3_600_000L);
-            // Kapanan eskiler gider, acik rapor hic silinmez
-            for (Integer id : new ArrayList<>(all.keySet())) {
-                if (all.size() <= KEEP) {
-                    break;
-                }
-                if (!all.get(id).open()) {
-                    all.remove(id);
-                }
+        r.place = target.place;
+        r.facts = target.facts;
+        long repeat = plugin.settings().reportRepeat;
+        Suspect[] all = {null};
+        plugin.log().reports(t -> {
+            Added a = new Added();
+            long before = repeat > 0 ? t.last(r.targetId, r.reporterId) : 0;
+            a.wait = before > 0 ? Math.max(0, before + repeat - now) : 0;
+            if (a.wait == 0) {
+                t.add(r);
+                a.report = r;
+                all[0] = t.suspect(r.targetId);
+                a.total = all[0].count;
+                names = t.names();
             }
-            store();
-        }
-        plugin.discord().report(r);
-        return r;
+            return a;
+        }, a -> {
+            result.accept(a);
+            if (all[0] != null) {
+                plugin.discord().report(all[0], card(r.targetId), true);
+            }
+        });
     }
 
-    public Report get(int id) {
-        synchronized (all) {
-            return all.get(id);
-        }
+    // ------------------------------------------------------------------ okuma
+
+    /** Raporu olan oyuncu sayisi. */
+    public int open() {
+        return names.size();
     }
 
-    public List<Report> open() {
-        List<Report> out = new ArrayList<>();
-        synchronized (all) {
-            for (Report r : all.values()) {
-                if (r.open()) {
-                    out.add(r);
-                }
-            }
-        }
-        return out;
+    public Collection<String> names() {
+        return names.values();
     }
+
+    /** @param newest true: en yeni rapor onde; false: en cok raporlanan onde, esitse en yeni */
+    public void page(int page, int size, boolean newest, Consumer<ReportTable.Page> result) {
+        plugin.log().reports(t -> t.page(page, size, newest), result);
+    }
+
+    /** @param who kimlik ya da ad; raporu yoksa sonuc null */
+    public void suspect(String who, Consumer<Suspect> result) {
+        plugin.log().reports(t -> t.suspect(who), result);
+    }
+
+    public Card card(String id) {
+        return cards.computeIfAbsent(id, k -> new Card());
+    }
+
+    /** Listede gosterilecek inceleyen; yoksa bos. */
+    public String by(String id) {
+        Card c = cards.get(id);
+        return c == null ? "" : c.by;
+    }
+
+    // ------------------------------------------------------------------ sonuc
 
     /** Discord iletisinin yeri degisti. */
-    public void placed(Report r, String message) {
-        synchronized (all) {
-            r.message = message;
-            store();
-        }
+    public void placed(Card c, String message) {
+        c.message = message;
+        storeCards();
     }
 
-    /** @return degisti mi; kapanmis rapor yeniden acilmaz */
-    public boolean move(Report r, Stage stage, String by) {
-        synchronized (all) {
-            if (!r.open()) {
-                return false;
+    /** Yetkili raporlari ustlendi. */
+    public void claim(String who, String by, Consumer<Suspect> result) {
+        suspect(who, s -> {
+            if (s != null) {
+                Card c = card(s.id);
+                c.by = flat(by);
+                storeCards();
+                plugin.discord().report(s, c, false);
             }
-            r.stage = stage;
-            r.by = by;
-            store();
-        }
-        plugin.discord().report(r);
-        if (!r.open()) {
-            Player p = Bukkit.getPlayer(UUID.fromString(r.reporterId));
-            if (p != null) {
-                plugin.messages().send(p, stage == Stage.HAKLI ? "rapor.sonuc-hakli" : "rapor.sonuc-asilsiz", "oyuncu", r.target);
+            result.accept(s);
+        });
+    }
+
+    /** Oyuncunun butun raporlarini siler, raporlayanlara haber verir. @param result raporu yoksa null gelir */
+    public void close(String who, End end, String by, Consumer<Suspect> result) {
+        plugin.log().reports(t -> {
+            Suspect s = t.suspect(who);
+            if (s != null) {
+                t.delete(s.id);
+                names = t.names();
             }
-        }
-        return true;
+            return s;
+        }, s -> {
+            if (s != null) {
+                plugin.log().compactReports(s.count);
+                Card c = cards.remove(s.id);
+                storeCards();
+                plugin.discord().closed(s, c, end, flat(by));
+                Set<String> told = new HashSet<>();
+                for (Report r : s.reports) {
+                    Player p = told.add(r.reporterId) ? Bukkit.getPlayer(UUID.fromString(r.reporterId)) : null;
+                    if (p != null) {
+                        plugin.messages().send(p, end.key, "oyuncu", s.name);
+                    }
+                }
+            }
+            result.accept(s);
+        });
+    }
+
+    /** Son raporlardan kisa ozet: menu ve liste satirlari. */
+    public static List<Report> latest(Suspect s, int max) {
+        return s.reports.subList(0, Math.min(max, s.reports.size()));
     }
 }

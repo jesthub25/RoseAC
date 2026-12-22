@@ -8,6 +8,7 @@ import org.jestron.roseac.config.Settings;
 import org.jestron.roseac.server.Reports;
 import org.jestron.roseac.violation.Alerts;
 import org.jestron.roseac.violation.Log;
+import org.jestron.roseac.violation.ReportTable.Suspect;
 import org.jestron.roseac.violation.Violations;
 
 import java.io.ByteArrayOutputStream;
@@ -512,24 +513,47 @@ final class Bot implements Gateway.Watcher {
         return "";
     }
 
-    /** Rapor karti: ilk seferde yollanir, durum degistikce ayni ileti guncellenir. Arka planda cagrilir. */
-    void report(Reports.Report r) {
+    /** Oyuncunun rapor karti; arka planda cagrilir. Yeni raporda eskisi silinip alta yenisi gelir ki gorulsun. */
+    void report(Suspect p, Reports.Card c, boolean fresh) {
         Settings s = plugin.settings();
-        JsonObject m = Desk.report(s, r);
-        String[] at = r.message.split("/");
+        JsonObject m = Desk.report(s, p, c.by);
+        if (!fresh && edit(c.message, m)) {
+            return;
+        }
+        String old = c.message, id = post(s.reportChannel, m, null);
+        if (id.isEmpty()) {
+            return;
+        }
+        plugin.reports().placed(c, s.reportChannel + "/" + id);
+        String[] at = old.split("/");
+        if (at.length == 2) {
+            try {
+                rest.call("DELETE", "/channels/" + at[0] + "/messages/" + at[1], null);
+            } catch (IOException e) {
+                problem = "Silinemedi: " + e.getMessage();
+            }
+        }
+    }
+
+    void closed(Reports.Card c, JsonObject m) {
+        edit(c.message, m);
+    }
+
+    void send(String channel, JsonObject m) {
+        post(channel, m, null);
+    }
+
+    /** @return ileti yerinde mi */
+    private boolean edit(String message, JsonObject m) {
+        String[] at = message.split("/");
+        if (at.length != 2) {
+            return false;
+        }
         try {
-            if (at.length == 2) {
-                Http.Reply x = rest.call("PATCH", "/channels/" + at[0] + "/messages/" + at[1], m);
-                if (x.code != 404) {
-                    return;
-                }
-            }
-            String id = post(s.reportChannel, m, null);
-            if (!id.isEmpty()) {
-                plugin.reports().placed(r, s.reportChannel + "/" + id);
-            }
+            return rest.call("PATCH", "/channels/" + at[0] + "/messages/" + at[1], m).code != 404;
         } catch (IOException e) {
             problem = "Gönderilemedi: " + e.getMessage();
+            return true;
         }
     }
 

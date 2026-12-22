@@ -107,6 +107,10 @@ public final class Settings {
     public final boolean reports;
     public final String reportChannel;
     public final int reportWait;
+    /** Bir kisi ayni oyuncuyu bu sure icinde yeniden raporlayamaz (ms); 0 = sinir yok. */
+    public final long reportRepeat;
+    /** Raporlarin omru (ms); 0 = silinmez. */
+    public final long keepReports;
 
     public final double lowTps;
     public final boolean opWatch;
@@ -192,6 +196,8 @@ public final class Settings {
         String third = id(y, "discord.rapor.kanal", log);
         reportChannel = third.isEmpty() ? botAlertChannel : third;
         reportWait = Math.max(0, y.getInt("discord.rapor.bekleme"));
+        reportRepeat = keep(y, "discord.rapor.ayni-oyuncu", 6 * 3_600_000L, log);
+        keepReports = keep(y, "discord.rapor.saklama", 0, log);
         lowTps = y.getDouble("discord.izleme.dusuk-tps");
         opWatch = y.getBoolean("discord.izleme.op-bekcisi");
         joinFlood = y.getInt("discord.izleme.giris-saldirisi");

@@ -5,7 +5,7 @@ api-version: '1.16'
 author: Jestron
 description: Simülasyon tabanlı anticheat ve Discord botu (1.16 - 1.21.x)
 folia-supported: true
-softdepend: [ViaVersion, ViaBackwards, ViaRewind, floodgate, Geyser-Spigot, ProtocolLib]
+softdepend: [ViaVersion, ViaBackwards, ViaRewind, floodgate, Geyser-Spigot, ProtocolLib, HubThat]
 commands:
   roseac:
     description: RoseAC yönetimi
@@ -16,6 +16,27 @@ commands:
     usage: /rapor <oyuncu> <sebep>
     aliases: [report, sikayet]
     permission: roseac.rapor
+  rapormenu:
+    description: Raporlanan oyuncular
+    usage: /rapormenu [oyuncu]
+    aliases: [raporlar, reports]
+    permission: roseac.rapormenu
+  kontrol:
+    description: Hile kontrolü (SS)
+    usage: /kontrol <oyuncu>
+    aliases: [ss]
+  itiraf:
+    description: Kontroldeyken hileyi itiraf et
+    usage: /itiraf
+  temiz:
+    description: Kontroldeki oyuncuyu temiz olarak bırak
+    usage: /temiz <oyuncu>
+    permission: roseac.kontrol
+  kontrolalani:
+    description: Kontrol alanını kur
+    usage: /kontrolalani
+    aliases: [kontrolalan]
+    permission: roseac.admin
 permissions:
   roseac.admin:
     description: Bütün komutlar ve menü
@@ -24,6 +45,8 @@ permissions:
       roseac.bildirim: true
       roseac.izle: true
       roseac.bakim: true
+      roseac.rapormenu: true
+      roseac.kontrol: true
   roseac.izle:
     description: Profil, geçmiş, ışınlanma ve durum
     default: op
@@ -33,6 +56,12 @@ permissions:
   roseac.rapor:
     description: Oyuncu raporlayabilir
     default: true
+  roseac.rapormenu:
+    description: Oyuncu raporlarını görür ve kapatır
+    default: op
+  roseac.kontrol:
+    description: Hile kontrolü yapar, kendisi kontrole çekilemez
+    default: op
   roseac.bakim:
     description: Bakım modunda girebilir
     default: op

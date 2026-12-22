@@ -179,6 +179,73 @@ konular:
           - "&7Şüphe korumaları (XRay, TriggerBot...)"
           - "&7tek başına ban sebebi değildir."
 
+  - kimlik: kontrol
+    ad: "&#ff2e63&lRaporlar ve hile kontrolü"
+    simge: SPAWNER
+    renk: RED
+    ozet:
+      - "&7Raporlanan oyuncuyu kontrole (SS) al,"
+      - "&7sonra yasakla ya da /temiz ile bırak."
+    adimlar:
+      - ad: "&f1. Oyuncunun yerini belirle"
+        simge: IRON_BARS
+        metin:
+          - "&7Kontrol odanda oyuncunun duracağı yere geç,"
+          - "&7komutu yaz. Odan yoksa boş bir yerde"
+          - "&f/kontrolalani oda &7hazır oda kurar."
+        komut: "/kontrolalani oyuncu"
+      - ad: "&f2. Yetkilinin yerini belirle"
+        simge: ARMOR_STAND
+        metin:
+          - "&7Kontrol eden yetkili buraya ışınlanır."
+        komut: "/kontrolalani yetkili"
+      - ad: "&f3. Çıkış yeri"
+        simge: OAK_DOOR
+        metin:
+          - "&7Kontrol bitince ikiniz de HubThat'in"
+          - "&7spawn'ına gidersiniz. Başka yer istersen"
+          - "&7oraya geç, komutu yaz."
+        komut: "/kontrolalani cikis"
+      - ad: "&f4. Raporlara bak"
+        simge: PAPER
+        metin:
+          - "&7Oyuncular &f/rapor <oyuncu> <sebep> &7yazar."
+          - "&7Menüde en çok raporlanan en önde durur,"
+          - "&7kafaya tıkla: kağıtta bütün sebepler yazar."
+        komut: "/rapormenu"
+      - ad: "&f5. Kontrole çek"
+        simge: SPAWNER
+        metin:
+          - "&7Rapor sayfasında spawner'a tıkla ya da"
+          - "&7komutu yaz. Oyuncu çevrimiçi olmalı."
+        komut: "/kontrol "
+      - ad: "&f6. Oyuncu ne görür?"
+        simge: CLOCK
+        metin:
+          - "&71 dakika ekranında &f/kontrol & /itiraf &7yazar,"
+          - "&7sonra 2 dakika içinde AnyDesk kodunu yazar."
+          - "&7Kod 9-10 haneli olduğu için tanınır, süre durur."
+          - "&7Kod gelmezse kendiliğinden yasaklanır."
+      - ad: "&f7. Kontrol sohbeti"
+        simge: BELL
+        metin:
+          - "&7Yazdıklarınızı yalnızca ikiniz görürsünüz."
+          - "&7Oyuncu başka sohbete yazamaz. Sen genel"
+          - "&7sohbete yazmak için başına &f! &7koy."
+      - ad: "&f8. Karar ver"
+        simge: LIME_DYE
+        metin:
+          - "&f/kontrol &7menüsünden yasakla ya da"
+          - "&f/temiz <oyuncu> &7yaz. İkisinde de"
+          - "&7oyuncunun bütün raporları silinir."
+        komut: "/temiz "
+      - ad: "&fOyuncu çıkarsa"
+        simge: BARRIER
+        metin:
+          - "&73 dakikada dönmezse yasaklanır. Çıkmasını"
+          - "&7sen istediysen menüden &fÇıkış izni &7ver."
+          - "&7Süreler ve cezalar: &fkontrol.yml"
+
   - kimlik: korumalar
     ad: "&#c77dff&lBütün korumalar"
     simge: DIAMOND_SWORD
@@ -453,7 +520,7 @@ konular:
       - { ad: "&f/roseac af <oyuncu>", simge: WHITE_DYE, metin: ["&7Yasağını kaldır"], komut: "/roseac af " }
       - { ad: "&f/roseac uyar <oyuncu> [sebep]", simge: BLAZE_POWDER, metin: ["&7Ekranında uyar, siciline işle"], komut: "/roseac uyar " }
       - { ad: "&f/roseac sicil <oyuncu>", simge: WRITTEN_BOOK, metin: ["&7Cezaları, uyarıları, notları", "&7Not ekle: /roseac not <oyuncu> <metin>"], komut: "/roseac sicil " }
-      - { ad: "&f/roseac raporlar", simge: PAPER, metin: ["&7Oyuncuların /rapor ile bildirdikleri", "&7Kapat: /roseac raporlar hakli <no>"], komut: "/roseac raporlar" }
+      - { ad: "&f/rapormenu", simge: PAPER, metin: ["&7En çok raporlanan oyuncular", "&7ve bütün sebepleri"], ac: kontrol }
       - { ad: "&f/roseac muaf <oyuncu> <süre>", simge: MILK_BUCKET, metin: ["&7Geçici muafiyet: 10m, 1h, kapat"], komut: "/roseac muaf " }
       - { ad: "&f/roseac sifirla <oyuncu>", simge: SPONGE, metin: ["&7Puanlarını sil"], komut: "/roseac sifirla " }
       - { ad: "&f/roseac kontrol", simge: COMPARATOR, metin: ["&7Tek korumanın ayarı"], ac: ayarlama }
@@ -483,6 +550,15 @@ konular:
         metin:
           - "&7Menüye bakma, profil, geçmiş, ışınlanma."
           - "&7Ayar değiştiremez. Yeni rehberler için uygun."
+      - ad: "&froseac.rapormenu"
+        simge: PAPER
+        metin:
+          - "&7Raporları görür ve kapatır."
+      - ad: "&froseac.kontrol"
+        simge: SPAWNER
+        metin:
+          - "&7Oyuncuyu hile kontrolüne alır."
+          - "&7Bu izni olan kontrole çekilemez."
       - ad: "&froseac.bildirim"
         simge: BELL
         metin:

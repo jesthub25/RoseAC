@@ -19,9 +19,12 @@ import org.jestron.roseac.check.CheckType;
 import org.jestron.roseac.config.Checks;
 import org.jestron.roseac.config.Punishments;
 import org.jestron.roseac.config.Settings;
+import org.jestron.roseac.control.Session;
 import org.jestron.roseac.data.PlayerData;
 import org.jestron.roseac.server.Reports;
 import org.jestron.roseac.violation.Log;
+import org.jestron.roseac.violation.ReportTable;
+import org.jestron.roseac.violation.ReportTable.Suspect;
 import org.jestron.roseac.violation.Staff;
 
 import java.io.File;
@@ -155,10 +158,10 @@ final class ServerDesk {
                 reports(a);
                 return true;
             case "raporgoster":
-                show(a, plugin.reports().get(Desk.page(player)));
+                show(a, player);
                 return true;
             case "rapor":
-                handle(a, who, plugin.reports().get(Desk.page(player)), extra);
+                handle(a, who, player, extra);
                 return true;
             case "grafik":
                 chart(a, Json.text(options, "saat"));
@@ -169,6 +172,9 @@ final class ServerDesk {
                         ok ? Look.GREEN : Look.GRAY);
                 return true;
             }
+            case "kontroller":
+                controls(a);
+                return true;
             case "bilgi":
                 info(a);
                 return true;
@@ -287,7 +293,7 @@ final class ServerDesk {
         StringBuilder b = new StringBuilder();
         int warns = 0, punished = 0;
         for (Log.Mark m : all) {
-            boolean note = m.kind.equals("not"), warn = m.kind.equals("uyari");
+            boolean note = m.kind.equals("not") || m.kind.equals("kontrol"), warn = m.kind.equals("uyari");
             warns += warn ? 1 : 0;
             punished += note || warn ? 0 : 1;
             String line = (note ? "\uD83D\uDCDD" : warn ? "\u26A0\uFE0F" : m.kind.contains("ban") ? "\uD83D\uDD28" : "\uD83D\uDC62") + " <t:" + m.time / 1000 + ":d> **"
@@ -429,43 +435,69 @@ final class ServerDesk {
 
     // ------------------------------------------------------------------ raporlar
 
-    private void reports(Answer a) throws IOException {
-        List<Reports.Report> all = plugin.reports().open();
-        if (all.isEmpty()) {
-            a.text("Açık rapor yok", "", Look.GREEN);
+    private void reports(Answer a) throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        CompletableFuture<ReportTable.Page> f = new CompletableFuture<>();
+        plugin.reports().page(0, 25, false, f::complete);
+        ReportTable.Page all = f.get(12, TimeUnit.SECONDS);
+        if (all == null || all.rows.isEmpty()) {
+            a.text(all == null ? "Raporlar okunamadı" : "Rapor yok", "", all == null ? Look.GRAY : Look.GREEN);
             return;
         }
         StringBuilder b = new StringBuilder();
         List<Object> row = new ArrayList<>();
-        for (int i = all.size() - 1; i >= 0; i--) {
-            Reports.Report r = all.get(i);
+        for (Suspect p : all.rows) {
+            String by = plugin.reports().by(p.id);
             if (b.length() < 3500) {
-                b.append("**#").append(r.id).append("** ").append(Look.plain(r.target)).append(": ").append(Look.plain(Look.cut(r.reason, 100))).append(" (")
-                        .append(Look.plain(r.reporter)).append(", <t:").append(r.time / 1000).append(":R>)").append(r.by.isEmpty() ? "" : " \uD83D\uDC40 " + Look.plain(r.by)).append('\n');
+                b.append("**").append(Look.plain(p.name)).append("** ").append(p.count).append(" rapor (").append(p.people).append(" kişi), <t:").append(p.last / 1000).append(":R>: ")
+                        .append(Look.plain(Look.cut(p.reports.get(0).reason, 80))).append(by.isEmpty() ? "" : " \uD83D\uDC40 " + Look.plain(by)).append('\n');
             }
             if (row.size() < 5) {
-                row.add(Look.button(Look.GRAY_BUTTON, "#" + r.id, "\uD83D\uDCE3", "raporgoster|" + r.id));
+                row.add(Look.button(Look.GRAY_BUTTON, p.name, "\uD83D\uDCE3", "raporgoster|" + p.id.replace("-", "")));
             }
         }
-        a.message(Look.message(Look.embed("Açık raporlar: " + all.size(), b.toString(), Look.AMBER), Look.row(row.toArray())));
+        a.message(Look.message(Look.embed("Raporlanan oyuncular: " + all.total, b.toString(), Look.AMBER), Look.row(row.toArray())));
     }
 
-    private void show(Answer a, Reports.Report r) throws IOException {
-        if (r == null) {
-            a.text("Bu rapor artık yok", "", Look.GRAY);
+    /** Dugmedeki tiresiz kimlik. */
+    private static String dashed(String id) {
+        return id.replaceFirst("^(.{8})(.{4})(.{4})(.{4})(.{12})$", "$1-$2-$3-$4-$5");
+    }
+
+    private void show(Answer a, String id) throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        CompletableFuture<Suspect> f = new CompletableFuture<>();
+        plugin.reports().suspect(dashed(id), f::complete);
+        Suspect p = f.get(12, TimeUnit.SECONDS);
+        if (p == null) {
+            a.text("Bu oyuncunun raporu kalmamış", "", Look.GRAY);
         } else {
-            a.message(Desk.report(plugin.settings(), r));
+            a.message(Desk.report(plugin.settings(), p, plugin.reports().by(p.id)));
         }
     }
 
-    private void handle(Answer a, Desk.Who who, Reports.Report r, String what) throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        Reports.Stage to = what.equals("hakli") ? Reports.Stage.HAKLI : what.equals("asilsiz") ? Reports.Stage.ASILSIZ : Reports.Stage.INCELENIYOR;
+    private void handle(Answer a, Desk.Who who, String id, String what) throws IOException, InterruptedException, ExecutionException, TimeoutException {
         String name = new Staff.Actor(who.name, who.top).name();
-        if (r == null || !desk.game(() -> plugin.reports().move(r, to, name))) {
-            a.text("Bu rapor zaten kapanmış", "", Look.GRAY);
+        CompletableFuture<Suspect> f = new CompletableFuture<>();
+        boolean take = what.equals("ustlen");
+        if (take) {
+            plugin.reports().claim(dashed(id), name, f::complete);
+        } else {
+            plugin.reports().close(dashed(id), what.equals("hakli") ? Reports.End.HAKLI : Reports.End.ASILSIZ, name, f::complete);
+        }
+        Suspect p = f.get(12, TimeUnit.SECONDS);
+        if (p == null) {
+            a.text("Bu raporlar zaten kapanmış", "", Look.GRAY);
             return;
         }
-        a.text("Rapor #" + r.id, to == Reports.Stage.INCELENIYOR ? "Üstlendin. İşin bitince **Haklı** ya da **Asılsız** ile kapat." : "Kapatıldı, raporlayan oyuncuya haber verildi.", Look.GREEN);
+        a.text("Rapor: " + Look.plain(p.name), take ? "Üstlendin. İşin bitince **Haklı** ya da **Asılsız** ile kapat." : p.count + " rapor kapatıldı, raporlayanlara haber verildi.", Look.GREEN);
+    }
+
+    private void controls(Answer a) throws IOException {
+        StringBuilder b = new StringBuilder();
+        for (Session s : plugin.controls().active()) {
+            b.append("**").append(Look.plain(s.name)).append("** ").append(Look.plain(s.state())).append(" (yetkili: ").append(Look.plain(s.staffName)).append(", <t:")
+                    .append(s.started / 1000).append(":R>)\n");
+        }
+        a.text(b.length() == 0 ? "Süren kontrol yok" : "Süren kontroller", b.toString(), b.length() == 0 ? Look.GREEN : Look.AMBER);
     }
 
     // ------------------------------------------------------------------ sunucu
