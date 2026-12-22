@@ -868,9 +868,10 @@ public final class Controls {
         if (how == End.TEMIZ && !why.isEmpty()) {
             result += " (" + why + ")";
         }
-        s.result = result;
         s.cleared = how == End.TEMIZ;
         s.cancelled = how == End.IPTAL;
+        // En son: Discord karti baska is parcaciginda buna bakar
+        s.result = result;
         if (p != null) {
             p.resetTitle();
         }
@@ -991,8 +992,8 @@ public final class Controls {
     public void close() {
         for (Session s : active()) {
             players.remove(s.player, s);
-            s.result = "Sunucu kapandı, kontrol yarıda kaldı";
             s.cancelled = true;
+            s.result = "Sunucu kapandı, kontrol yarıda kaldı";
             plugin.discord().control(s, true);
             s.line("Sunucu kapandı, kontrol yarıda kaldı");
             try {

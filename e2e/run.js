@@ -1900,7 +1900,7 @@ async function botTests ({ server, run, connect, target, tp, F, configFile, hook
   discord.guilds = [{ id: D.GUILD, name: 'Gül Bahçesi' }]
   await set({ kanal: `"${D.ALERTS}"`, 'ceza-kanal': `"${D.PUNISH}"`, 'yetkili-roller': `["${D.ADMIN_ROLE}"]`, 'izleyici-roller': `["${D.VIEW_ROLE}"]`, 'eslesen-rol': `"${D.LINK_ROLE}"` })
   const up = await status(/bağlı.*Gül Bahçesi[\s\S]*#uyarilar[\s\S]*#cezalar/)
-  ok(up.length > 0 && discord.commands && discord.commands.length === 5, 'bot baglandi, komutlar yuklendi, kanallar bulundu')
+  ok(up.length > 0 && discord.commands && discord.commands.length === 7, 'bot baglandi, komutlar yuklendi, kanallar bulundu')
   await until('selam', () => discord.messages.some(m => m.channel === D.ALERTS && /Bot bağlandı/.test(text(m))))
   await until('gul resmi', () => discord.avatar === 'gul')
   ok(true, 'baglanti haberi ve gul resmi')

@@ -61,7 +61,11 @@ final class ControlCards {
         m.addProperty("content", "<@" + s.remote() + ">");
         m.add("allowed_mentions", Json.object("users", Json.array(s.remote())));
         synchronized (cards) {
-            cards.computeIfAbsent(s, k -> new Card()).pings.add(m);
+            List<JsonObject> all = cards.computeIfAbsent(s, k -> new Card()).pings;
+            // Surekli girip cikan oyuncu etiket yagdirmasin
+            if (all.size() < 3) {
+                all.add(m);
+            }
         }
     }
 
