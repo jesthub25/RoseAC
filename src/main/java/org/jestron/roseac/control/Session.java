@@ -52,13 +52,15 @@ public final class Session {
     /** Baska bir yoldan yasaklandi: kim, ne zaman. */
     volatile String bannedBy = "";
     volatile long bannedAt;
+    /** Itiraf ederse alacagi yasak; daha once de itiraf ettiyse uzundur. */
+    final Rules.Ban confession;
     /** Ilk /itiraf ani; onay icin ikincisi beklenir. */
     long confessedAt;
 
     final BossBar bar;
     private final List<String> lines = new ArrayList<>();
 
-    Session(UUID player, String name, UUID staff, String staffName, Areas.Area area, BossBar bar, int call) {
+    Session(UUID player, String name, UUID staff, String staffName, Areas.Area area, BossBar bar, int call, Rules.Ban confession) {
         this.player = player;
         this.name = name;
         this.staff = staff;
@@ -67,6 +69,7 @@ public final class Session {
         this.bar = bar;
         this.left = call;
         this.total = call;
+        this.confession = confession;
     }
 
     void stage(Stage s, int seconds) {

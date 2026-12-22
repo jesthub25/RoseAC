@@ -13,6 +13,7 @@ import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.event.HandlerList;
 import org.bukkit.plugin.Plugin;
 import org.jestron.roseac.RoseAC;
 import org.jestron.roseac.compat.Compat;
@@ -21,6 +22,7 @@ import org.jestron.roseac.config.Punishments;
 import org.jestron.roseac.control.Session.Stage;
 import org.jestron.roseac.data.PlayerData;
 import org.jestron.roseac.server.Reports;
+import org.jestron.roseac.violation.Log;
 import org.jestron.roseac.violation.Staff;
 
 import java.io.File;
@@ -71,6 +73,7 @@ public final class Controls {
     private final Map<UUID, Session> staff = new ConcurrentHashMap<>();
     /** Alana girmis, henuz cikarilmamis oyuncular: sunucu cokerse girince cikarilirlar. */
     private final Set<UUID> inside = ConcurrentHashMap.newKeySet();
+    private ControlListener listener;
 
     public Controls(RoseAC plugin) {
         this.plugin = plugin;
@@ -118,6 +121,25 @@ public final class Controls {
 
     private boolean live(Session s) {
         return players.get(s.player) == s;
+    }
+
+    /** Olaylar yalnizca kontrol varken dinlenir: kontrol yokken sunucuya hicbir yuku olmaz. */
+    private void listen(boolean on) {
+        if (on && listener == null) {
+            listener = new ControlListener(plugin, this);
+            Bukkit.getPluginManager().registerEvents(listener, plugin);
+        } else if (!on && listener != null) {
+            HandlerList.unregisterAll(listener);
+            listener = null;
+        }
+    }
+
+    /** Yetkililerin son 30 gunde yaptigi kontroller. */
+    public void statistics(CommandSender to) {
+        plugin.log().controllers(System.currentTimeMillis() - 30 * 86_400_000L, all -> {
+            say(to, all.isEmpty() ? "istatistik-bos" : "istatistik");
+            all.forEach((name, n) -> say(to, "istatistik-satir", "yetkili", name, "adet", n[0], "temiz", n[1], "yasak", n[0] - n[1]));
+        });
     }
 
     // ------------------------------------------------------------------ alanlar
@@ -173,10 +195,6 @@ public final class Controls {
         return new ArrayList<>(players.values());
     }
 
-    boolean idle() {
-        return players.isEmpty();
-    }
-
     /** Kontrol edilen oyuncunun kontrolu; yoksa null. */
     public Session of(UUID player) {
         return players.isEmpty() ? null : players.get(player);
@@ -187,7 +205,7 @@ public final class Controls {
         return staff.get(p.getUniqueId());
     }
 
-    private Session find(String name) {
+    Session find(String name) {
         for (Session s : players.values()) {
             if (s.name.equalsIgnoreCase(name)) {
                 return s;
@@ -204,9 +222,22 @@ public final class Controls {
 
     /** Oyuncuyu bos bir kontrol alanina ceker; olmazsa nedenini yetkiliye yazar. */
     public void pull(Player by, String wanted) {
+        Player seen = Bukkit.getPlayerExact(wanted);
+        if (seen == null) {
+            pull(by, wanted, new Log.Past());
+        } else {
+            // Onceki kontrolleri hem yetkiliye soylenir hem itirafin cezasini belirler
+            plugin.log().past(seen.getUniqueId().toString(), past -> pull(by, wanted, past));
+        }
+    }
+
+    private void pull(Player by, String wanted, Log.Past past) {
         game(() -> {
             Player p = Bukkit.getPlayerExact(wanted);
             Session s = find(wanted);
+            if (!by.isOnline()) {
+                return;
+            }
             if (s != null) {
                 takeOver(by, s);
             } else if (p == null) {
@@ -228,24 +259,30 @@ public final class Controls {
                 if (a == null) {
                     say(by, "alan-dolu");
                 } else {
-                    start(by, p, a);
+                    start(by, p, a, past);
                 }
             }
         });
     }
 
-    private void start(Player by, Player p, Areas.Area a) {
-        Session s = new Session(p.getUniqueId(), p.getName(), by.getUniqueId(), by.getName(), a, Bukkit.createBossBar("", BarColor.YELLOW, BarStyle.SOLID), rules().call);
+    private void start(Player by, Player p, Areas.Area a, Log.Past past) {
+        Rules r = rules();
+        Session s = new Session(p.getUniqueId(), p.getName(), by.getUniqueId(), by.getName(), a, Bukkit.createBossBar("", BarColor.YELLOW, BarStyle.SOLID),
+                r.call, past.confessions > 0 ? r.confessedAgain : r.confessed);
         players.put(s.player, s);
         staff.put(s.staff, s);
+        listen(true);
         inside.add(s.player);
         storeInside();
         s.line("Kontrol başladı. Yetkili: " + s.staffName + ", oyuncu: " + s.name);
         Sched.player(plugin, p, () -> enter(s, p, true));
         Sched.player(plugin, by, () -> arrive(s, by, true));
-        say(p, "oyuncuya", "yetkili", s.staffName, "cagri", Session.clock(rules().call), "sure", Session.clock(rules().code),
-                "itiraf", Punishments.format(rules().confessed.time), "kacma", Session.clock(rules().escapeWait));
-        say(by, "yetkiliye", "oyuncu", s.name, "isaret", rules().publicMark);
+        say(p, "oyuncuya", "yetkili", s.staffName, "cagri", Session.clock(r.call), "sure", Session.clock(r.code),
+                "itiraf", Punishments.format(s.confession.time), "kacma", Session.clock(r.escapeWait));
+        say(by, "yetkiliye", "oyuncu", s.name, "isaret", r.publicMark);
+        if (past.controls > 0) {
+            say(by, "onceki", "oyuncu", s.name, "adet", past.controls, "tarih", new SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.ROOT).format(new Date(past.time)), "sonuc", past.result);
+        }
         plugin.alerts().staff(text("basladi", "yetkili", s.staffName, "oyuncu", s.name));
         plugin.discord().control(s.name, s.player.toString(), "\uD83D\uDD0E Kontrole alındı", AMBER, "Yetkili: " + s.staffName);
         show(s);
@@ -367,12 +404,12 @@ public final class Controls {
             long now = System.currentTimeMillis();
             if (now - s.confessedAt > 20_000L) {
                 s.confessedAt = now;
-                say(p, r.confessAuto ? "itiraf-onay" : "itiraf-onay-yetkili", "sure", Punishments.format(r.confessed.time));
+                say(p, r.confessAuto ? "itiraf-onay" : "itiraf-onay-yetkili", "sure", Punishments.format(s.confession.time));
                 return;
             }
             s.line(s.name + " itiraf etti");
             if (r.confessAuto) {
-                finish(s, End.ITIRAF, s.staffName, r.confessed.time, r.confessed.reason);
+                finish(s, End.ITIRAF, s.staffName, s.confession.time, s.confession.reason);
                 return;
             }
             s.stage(Stage.INCELEME, 0);
@@ -452,8 +489,9 @@ public final class Controls {
 
     // ------------------------------------------------------------------ yetkilinin yapabildikleri
 
-    public void clean(CommandSender by, String name) {
-        end(by, name, End.TEMIZ, 0, "");
+    /** @param note sicile eklenecek not; bos olabilir */
+    public void clean(CommandSender by, String name, String note) {
+        end(by, name, End.TEMIZ, 0, note.trim());
     }
 
     public void cancel(CommandSender by, String name) {
@@ -541,6 +579,9 @@ public final class Controls {
     // ------------------------------------------------------------------ saniyede bir
 
     private void tick() {
+        if (players.isEmpty()) {
+            return;
+        }
         for (Session s : active()) {
             try {
                 tick(s);
@@ -677,7 +718,7 @@ public final class Controls {
         }
     }
 
-    void join(Player p) {
+    public void join(Player p) {
         UUID id = p.getUniqueId();
         Session s = of(id);
         if (s != null) {
@@ -714,10 +755,14 @@ public final class Controls {
             return;
         }
         staff.remove(s.staff, s);
+        listen(!players.isEmpty());
         s.bar.removeAll();
         Player p = Bukkit.getPlayer(s.player), me = Bukkit.getPlayer(s.staff);
         boolean ban = how != End.TEMIZ && how != End.IPTAL && how != End.BASKA;
         String result = plugin.messages().plain("kontrol.sonuc-" + how.key, "sure", Punishments.format(ms), "sebep", why);
+        if (how == End.TEMIZ && !why.isEmpty()) {
+            result += " (" + why + ")";
+        }
         if (p != null) {
             p.resetTitle();
         }
@@ -759,8 +804,11 @@ public final class Controls {
                 }
             });
         }
-        if (!ban && how != End.IPTAL) {
-            plugin.log().mark(s.name, s.player.toString(), by, "kontrol", result);
+        if (how != End.IPTAL) {
+            plugin.log().control(s.name, s.player.toString(), by, how.key, result);
+        }
+        if (ban && rules().announce) {
+            Compat.broadcast(text("duyuru", "oyuncu", s.name, "sebep", why, "sure", Punishments.format(ms)));
         }
         plugin.alerts().staff(text("bitti", "yetkili", by, "oyuncu", s.name, "sonuc", result));
         if (me != null && !plugin.alerts().enabled(me)) {

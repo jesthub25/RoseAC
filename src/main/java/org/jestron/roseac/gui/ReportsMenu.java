@@ -27,21 +27,26 @@ public final class ReportsMenu extends Menu {
     private final ReportTable.Page page;
     private final List<ItemStack> heads;
     private final boolean newest;
+    private final boolean online;
 
-    private ReportsMenu(RoseAC plugin, ReportTable.Page page, List<ItemStack> heads, boolean newest) {
+    private ReportsMenu(RoseAC plugin, ReportTable.Page page, List<ItemStack> heads, boolean newest, boolean online) {
         super(plugin, 54, plugin.messages().text("rapormenu.baslik", "adet", page.total));
         this.page = page;
         this.heads = heads;
         this.newest = newest;
+        this.online = online;
     }
 
     public static void show(RoseAC plugin, Player viewer) {
-        show(plugin, viewer, 0, false);
+        show(plugin, viewer, 0, false, false);
     }
 
-    /** @param newest true: en yeni rapor onde; false: en cok rapor onde, esitse en yeni */
-    static void show(RoseAC plugin, Player viewer, int page, boolean newest) {
-        plugin.reports().page(page, SIZE, newest, p -> {
+    /**
+     * @param newest true: en yeni rapor onde; false: en cok rapor onde, esitse en yeni
+     * @param online yalniz kontrole cekilebilecekler
+     */
+    static void show(RoseAC plugin, Player viewer, int page, boolean newest, boolean online) {
+        plugin.reports().page(page, SIZE, newest, online, p -> {
             if (p == null) {
                 plugin.messages().send(viewer, "rapor.hata");
                 return;
@@ -53,7 +58,7 @@ public final class ReportsMenu extends Menu {
             }
             Sched.player(plugin, viewer, () -> {
                 if (viewer.isOnline()) {
-                    new ReportsMenu(plugin, p, heads, newest).open(viewer);
+                    new ReportsMenu(plugin, p, heads, newest, online).open(viewer);
                 }
             });
         });
@@ -93,15 +98,16 @@ public final class ReportsMenu extends Menu {
             set(10 + i / 7 * 9 + i % 7, heads.get(i), k -> ReportMenu.show(plugin, viewer, s.id));
         }
         if (page.rows.isEmpty()) {
-            set(22, item(Material.LIME_DYE, text("rapormenu.bos"), lines("rapormenu.bos-aciklama")), null);
+            set(22, item(Material.LIME_DYE, text(online ? "rapormenu.bos-cevrimici" : "rapormenu.bos"), lines("rapormenu.bos-aciklama")), null);
         }
-        set(4, item(Material.HOPPER, text(newest ? "rapormenu.sira-yeni" : "rapormenu.sira-cok"), lines("rapormenu.sira")), k -> show(plugin, viewer, 0, !newest));
+        set(4, item(Material.HOPPER, text(newest ? "rapormenu.sira-yeni" : "rapormenu.sira-cok"), lines("rapormenu.sira", "suzgec", text(online ? "rapormenu.yalniz-cevrimici" : "rapormenu.herkes"))),
+                k -> show(plugin, viewer, 0, k.isRightClick() ? newest : !newest, k.isRightClick() ? !online : online));
         if (page.page > 0) {
-            set(48, item(Material.ARROW, text("menu.onceki"), null), k -> show(plugin, viewer, page.page - 1, newest));
+            set(48, item(Material.ARROW, text("menu.onceki"), null), k -> show(plugin, viewer, page.page - 1, newest, online));
         }
         set(49, item(Material.BARRIER, text("menu.kapat"), null), k -> viewer.closeInventory());
         if (page.page < page.pages - 1) {
-            set(50, item(Material.ARROW, text("menu.sonraki"), null), k -> show(plugin, viewer, page.page + 1, newest));
+            set(50, item(Material.ARROW, text("menu.sonraki"), null), k -> show(plugin, viewer, page.page + 1, newest, online));
         }
     }
 }

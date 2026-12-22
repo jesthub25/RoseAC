@@ -60,7 +60,7 @@ public final class ControlMenu extends Menu {
                 "sure", Punishments.format(System.currentTimeMillis() - s.started), "kod", code == null ? "-" : code)), k -> redraw(viewer));
         set(11, glow(item(Material.LIME_DYE, text(key("temiz")), lines(key("temiz-aciklama")))), k -> act(viewer, k.isShiftClick(), () -> {
             viewer.closeInventory();
-            plugin.controls().clean(viewer, s.name);
+            plugin.controls().clean(viewer, s.name, "");
         }));
         boolean waiting = s.waiting();
         set(13, item(Material.PAPER, text(key(waiting ? "kod-geldi" : "kod-iste")), lines(key(waiting ? "kod-geldi-aciklama" : "kod-iste-aciklama"))),

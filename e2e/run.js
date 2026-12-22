@@ -1448,7 +1448,7 @@ async function controlTests ({ server, run, connect, target, tp, F, discord }) {
   console.log('== Rapor menusu ve hile kontrolu' + (hubThat ? ', HubThat ile' : ''))
   const home = path.join(dir, 'plugins', 'RoseAC')
   const file = path.join(home, 'kontrol.yml')
-  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('cagri-suresi: 60s', 'cagri-suresi: 7s').replace('kod-suresi: 2m', 'kod-suresi: 12s').replace('bekleme: 3m', 'bekleme: 9s').replace('yetkili-bekleme: 5m', 'yetkili-bekleme: 25s'))
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace('cagri-suresi: 60s', 'cagri-suresi: 7s').replace('kod-suresi: 2m', 'kod-suresi: 12s').replace('bekleme: 3m', 'bekleme: 9s').replace('yetkili-bekleme: 5m', 'yetkili-bekleme: 25s').replace('duyuru: false', 'duyuru: true').replace('raporlu-giris: 3', 'raporlu-giris: 1'))
   await server.ask('roseac yenile', /Ayarlar yenilendi/)
   run('op Hedef')
   const heard = new Map()
@@ -1465,7 +1465,7 @@ async function controlTests ({ server, run, connect, target, tp, F, discord }) {
     await sleep(500)
     ok(title.test(JSON.stringify(w[0].title)), 'menu: ' + c)
   }
-  const click = async (b, slot, mode = 0) => { await Promise.race([b.clickWindow(slot, 0, mode).catch(() => {}), sleep(1000)]); await sleep(900) }
+  const click = async (b, slot, mode = 0, button = 0) => { await Promise.race([b.clickWindow(slot, button, mode).catch(() => {}), sleep(1000)]); await sleep(900) }
   const slot = (b, i) => look(b.currentWindow && b.currentWindow.slots[i])
   const banned = () => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'banned-players.json'), 'utf8')).find(x => x.name === 'Supheli') } catch (x) { return null } }
   const inReports = r => discord.messages.find(m => m.channel === D.REPORT && r.test(JSON.stringify(m.body)))
@@ -1521,11 +1521,25 @@ async function controlTests ({ server, run, connect, target, tp, F, discord }) {
   witness.chat('/rapor Kacak hile acip cikti')
   await said(witness, /Yetkililer Kacak için/)
   ok(true, 'az once cikan oyuncu da raporlaniyor')
+  for (let i = 0, n = 0; i < 2; i++) {
+    n = mark(target)
+    target.chat('/roseac bildirim')
+    await sleep(800)
+    if (!silent(target, /Bildirimler açıldı/, n)) break
+  }
+  const returned = await connect('Kacak', 25565)
+  await said(target, /Kacak oyuna girdi, 1 raporu var/)
+  ok(true, 'raporlu oyuncu girince yetkiliye haber gidiyor')
+  returned.end()
+  await sleep(1000)
   await open(target, '/rapormenu', /Raporlar \(3\)/)
   ok(/player_head/.test(slot(target, 10)) && /Supheli/.test(slot(target, 10)), 'en cok raporlanan basta')
   ok(/Kacak/.test(slot(target, 11)) && /Sahit/.test(slot(target, 12)), 'esit olanlarda en yeni onde')
   await click(target, 4)
   ok(/Kacak/.test(slot(target, 10)) && /Sahit/.test(slot(target, 11)) && /Supheli/.test(slot(target, 12)), 'sira en yeniye cevrildi')
+  await click(target, 4, 0, 1)
+  ok(/Sahit/.test(slot(target, 10)) && /Supheli/.test(slot(target, 11)) && !/Kacak/.test(slot(target, 12)), 'sag tik: yalnizca cevrimiciler')
+  await click(target, 4, 0, 1)
   await click(target, 10)
   ok(/spawner/.test(slot(target, 20)) && /çevrimdışı/.test(slot(target, 20)), 'cevrimdisi oyuncuda kontrol dugmesi kapali')
   await click(target, 20)
@@ -1560,10 +1574,12 @@ async function controlTests ({ server, run, connect, target, tp, F, discord }) {
   await said(target, /naber millet/)
   suspect.chat('/tell Sahit beni kurtar')
   await said(suspect, /yalnızca \/kontrol ve \/itiraf/)
+  witness.chat('/tell Supheli hileni sil')
+  await said(witness, /şu an hile kontrolünde, ona mesaj gönderemezsin/)
   suspect.chat('0532 123 45 67')
   await said(suspect, /yazdığın sayı 11 haneli/)
   ok(silent(witness, /merhaba yetkilim|kodunu bekliyorum|kurtar|0532/, from.get(witness)), 'kontrol sohbetini baskasi gormuyor')
-  ok(silent(suspect, /herkese selam|naber millet/, from.get(suspect)), 'kontroldeki oyuncu genel sohbeti gormuyor')
+  ok(silent(suspect, /herkese selam|naber millet|hileni sil/, from.get(suspect)), 'kontroldeki oyuncu genel sohbeti gormuyor')
 
   // Kod
   suspect.chat('kodum 512 345 678 abi')
@@ -1588,7 +1604,7 @@ async function controlTests ({ server, run, connect, target, tp, F, discord }) {
   await sleep(300)
 
   // Temiz: ikisi de spawna, raporlar silinir
-  target.chat('/temiz Supheli')
+  target.chat('/temiz Supheli iyi cocuk')
   await said(suspect, /temizsin/)
   await until('oyuncu spawnda', () => near(suspect, 45.5, 25.5, 2))
   await until('yetkili spawnda', () => near(target, 45.5, 25.5, 2))
@@ -1605,7 +1621,7 @@ async function controlTests ({ server, run, connect, target, tp, F, discord }) {
   const records = path.join(home, 'kontrol-kayitlari')
   const record = await until('konusma kaydi', () => { const f = fs.existsSync(records) && fs.readdirSync(records)[0]; return f && fs.readFileSync(path.join(records, f), 'utf8') })
   ok(/merhaba yetkilim/.test(record) && /\[AnyDesk kodu\]/.test(record) && !/512/.test(record), 'konusma kaydi yazildi, kod gizli')
-  await server.ask('roseac sicil Supheli', /kontrol Temiz/).then(() => ok(true, 'kontrol sicile islendi'), x => ok(false, x.message))
+  await server.ask('roseac sicil Supheli', /kontrol Temiz \(iyi cocuk\)/).then(() => ok(true, 'kontrol sicile islendi'), x => ok(false, x.message))
 
   // Hic cevap yok: yasak
   const again = async () => {
@@ -1621,11 +1637,14 @@ async function controlTests ({ server, run, connect, target, tp, F, discord }) {
     await sleep(600)
   }
   await pull()
+  await said(target, /Daha önce 1 kez kontrol edilmiş/)
   let began = Date.now()
   await until('gelmeme yasagi', () => suspect.gone, 40000)
   let took = Date.now() - began
   ok(/gelmeme/.test(suspect.wasKicked || '') && /gelmeme/.test((banned() || {}).reason || '') && took > 15000 && took < 27000, `kod gelmeyince yasaklandi (${Math.round(took / 1000)} sn)`)
   await until('yetkili geri dondu', () => near(target, 45.5, 25.5, 2))
+
+  await said(witness, /Supheli hile kontrolünde yasaklandı/)
 
   // Yasagi kalkinca alanda dogmasin; itiraf
   await again()
@@ -1649,6 +1668,7 @@ async function controlTests ({ server, run, connect, target, tp, F, discord }) {
     await sleep(800)
   }
   await pull()
+  await said(suspect, /cezan 30 gün olur/)
   at = mark(target)
   suspect.end()
   await said(target, /oyundan çıktı/, at)
@@ -1692,6 +1712,12 @@ async function controlTests ({ server, run, connect, target, tp, F, discord }) {
   await said(suspect, /iptal edildi, ceza almadın/)
   await until('eski yerine dondu', () => near(suspect, 5.5, 25.5, 2))
   ok(!banned(), 'devralindi, iptalde oyuncu eski yerine dondu')
+  const officer = listen(await connect('Yetkili2', 25565))
+  await said(officer, /2 raporlanan oyuncu var, en çok: Kacak/)
+  target.chat('/kontrol istatistik')
+  await said(target, /Hedef: \d+ kontrol, \d+ yasak, 1 temiz/)
+  ok(true, 'yetkili girince bekleyen raporlar soyleniyor, istatistik tutuluyor')
+  officer.end()
   run('deop Yetkili2')
   run('deop Hedef')
   suspect.end()

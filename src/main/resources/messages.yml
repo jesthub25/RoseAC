@@ -186,6 +186,11 @@ rapor:
   hazir-sebepler: ["killaura", "uçma", "hız", "reach", "autoclicker", "xray", "küfür"]
   bekle: "{onek}&cYeni rapor için {sure} saniye bekle."
   zaten: "{onek}&c{oyuncu} için raporun zaten kayıtlı. &7{sure} sonra yeniden raporlayabilirsin."
+  # En az kontrol.yml > raporlu-giris kadar raporu olan oyuncu girince
+  girdi: "{onek}&#ffd166{oyuncu} &7oyuna girdi, &c{adet} raporu &7var. &8[&etıkla&8]"
+  # Yetkili oyuna girince
+  bekleyen: "{onek}&#ffd166{adet} &7raporlanan oyuncu var, en çok: &f{oyuncu} &8({rapor}) &8[&etıkla&8]"
+  tikla: "&eTıkla: raporları aç"
   alindi: "{onek}&aRaporun alındı, teşekkürler. &7Yetkililer {oyuncu} için bilgilendirildi."
   hata: "{onek}&cRaporlara şu an ulaşılamıyor, birazdan yeniden dene."
   yetkili: "{onek}&#ffd166Rapor: &f{oyuncu} &8- &7{sebep} &8({raporlayan}) &8• &#ffd166{adet} rapor"
@@ -225,9 +230,13 @@ rapormenu:
   sira-cok: "&#8ecae6&lSıra: en çok raporlanan"
   sira-yeni: "&#8ecae6&lSıra: en yeni rapor"
   sira:
-    - "&7Eşit olanlarda ötekine bakılır"
+    - "&7Gösterilen: {suzgec}"
     - ""
-    - "&eTıkla: sırayı değiştir"
+    - "&eSol tık: sırayı değiştir"
+    - "&eSağ tık: herkes / yalnızca çevrimiçi"
+  herkes: "&fherkes"
+  yalniz-cevrimici: "&ayalnızca çevrimiçi"
+  bos-cevrimici: "&aRaporlananlardan oyunda olan yok"
   detay-baslik: "{baslik} &8• &0{oyuncu} raporları"
   ozet:
     - "&7Toplam: &c{adet} rapor &8({kisi} farklı kişi)"
@@ -235,6 +244,9 @@ rapormenu:
     - "&7Durum: {durum}"
   canli:
     - "&7Şu anki VL: &c{vl} &8| &7Ping: &f{ping} ms"
+  onceki-kontrol:
+    - "&7Önceki kontrol: &f{adet} &8(son {tarih})"
+    - "&8   {sonuc}"
   kagit: "&#ffd166&lRapor sebepleri &8(&f{adet}&8)"
   rapor: "&8{no}. &f{sebep}"
   rapor-devam: "&8   &f{sebep}"
@@ -290,6 +302,12 @@ kontrol:
   yetkiliye:
     - "{onek}&f{oyuncu} &7kontrole alındı. Yazdıkların yalnızca ona gider."
     - "&8 - &7Genel sohbet: başına &f{isaret} &7koy &8| &7Menü: &f/kontrol &8| &7Bitir: &f/temiz {oyuncu}"
+  onceki: "{onek}&7Daha önce &f{adet} &7kez kontrol edilmiş. Son: &f{tarih}&7, {sonuc}"
+  duyuru: "{onek}&f{oyuncu} &7hile kontrolünde yasaklandı. &8({sebep}, {sure})"
+  fisilti-yok: "{onek}&c{oyuncu} şu an hile kontrolünde, ona mesaj gönderemezsin."
+  istatistik: "{onek}&7Son 30 günün hile kontrolleri"
+  istatistik-bos: "{onek}&7Son 30 günde hile kontrolü yapılmamış."
+  istatistik-satir: "&8 - &f{yetkili}&7: {adet} kontrol, &c{yasak} yasak&7, &a{temiz} temiz"
   cagri-baslik: "&#ff2e63&l/kontrol &8& &#ffd166&l/itiraf"
   cagri-alt: "&fBirini yaz &8• &7{sure}"
   kod-baslik: "&#ffd166&lAnyDesk kodunu yaz"
@@ -370,7 +388,8 @@ kontrol:
     - "&f/kontrol <oyuncu> &8- &7Kontrole al"
     - "&f/kontrol &8- &7Süren kontrolünün menüsü"
     - "&f/kontrol ban [süre] [sebep] &8- &7Yasakla ve bitir"
-    - "&f/temiz <oyuncu> &8- &7Temiz: bırak, raporlarını sil"
+    - "&f/temiz <oyuncu> [not] &8- &7Temiz: bırak, raporlarını sil"
+    - "&f/kontrol liste | istatistik &8- &7Süren kontroller, kim kaç kontrol yaptı"
     - "&f/kontrol sure | kod | izin &8- &7+1 dakika, kod geldi say ya da yeniden iste, çıkış izni"
     - "&f/kontrol iptal &8- &7Cezasız bitir, raporlar kalsın"
     - "&f/kontrolalani &8- &7Alanları kur"

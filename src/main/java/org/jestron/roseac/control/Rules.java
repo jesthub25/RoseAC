@@ -34,6 +34,8 @@ public final class Rules {
     final int code;
     final Ban absent;
     final Ban confessed;
+    /** Daha once de itiraf etmis olana. */
+    final Ban confessedAgain;
     final boolean confessAuto;
     final Ban escaped;
     final int escapeWait;
@@ -47,12 +49,17 @@ public final class Rules {
     final String publicMark;
     /** Konusma kayitlarinin omru (ms); 0 = yazilmaz. */
     final long keep;
+    /** Kontrolde yasaklanan butun sunucuya duyurulsun. */
+    final boolean announce;
+    /** Bu kadar raporu olan oyuncu girince yetkililere haber verilir; 0 = kapali. */
+    public final int notifyReports;
 
     Rules(YamlConfiguration y, Logger log) {
         call = Math.max(5, seconds(y, "cagri-suresi", 60, log));
         code = Math.max(10, seconds(y, "kod-suresi", 120, log));
         absent = ban(y, "gelmeme", 30, "Hile kontrolüne gelmeme", log);
         confessed = ban(y, "itiraf", 7, "Hile itirafı", log);
+        confessedAgain = new Ban(length(y, "itiraf.tekrar-yasak", 30, log), confessed.reason);
         confessAuto = y.getBoolean("itiraf.otomatik");
         escaped = ban(y, "kacma", 30, "Hile kontrolünden kaçma", log);
         escapeWait = seconds(y, "kacma.bekleme", 180, log);
@@ -74,6 +81,8 @@ public final class Rules {
         for (String s : y.getStringList("izinli-komutlar")) {
             commands.add(s.trim().replaceFirst("^/", "").toLowerCase(Locale.ROOT));
         }
+        announce = y.getBoolean("duyuru");
+        notifyReports = Math.max(0, y.getInt("raporlu-giris"));
         publicMark = y.getString("genel-sohbet", "!").trim();
         String k = y.getString("kayit", "30d");
         long life = k.equals("kapali") || k.equals("false") ? 0 : Punishments.length(k);
@@ -94,14 +103,18 @@ public final class Rules {
         return (int) Math.min(86_400, ms / 1000);
     }
 
-    /** Anlasilmayan sure sonsuz yasaga donusmesin. */
     private static Ban ban(YamlConfiguration y, String key, int days, String reason, Logger log) {
-        String s = y.getString(key + ".yasak", days + "d");
+        return new Ban(length(y, key + ".yasak", days, log), y.getString(key + ".sebep", reason));
+    }
+
+    /** Anlasilmayan sure sonsuz yasaga donusmesin. */
+    private static long length(YamlConfiguration y, String key, int days, Logger log) {
+        String s = y.getString(key, days + "d");
         long t = Punishments.length(s);
-        if (t < 0) {
-            log.warning("kontrol.yml: " + key + ".yasak anlaşılamadı: \"" + s + "\". Örnek: 7d, 12h ya da 0 (süresiz). Şimdilik " + days + " gün kullanılıyor.");
-            t = days * 86_400_000L;
+        if (t >= 0) {
+            return t;
         }
-        return new Ban(t, y.getString(key + ".sebep", reason));
+        log.warning("kontrol.yml: " + key + " anlaşılamadı: \"" + s + "\". Örnek: 7d, 12h ya da 0 (süresiz). Şimdilik " + days + " gün kullanılıyor.");
+        return days * 86_400_000L;
     }
 }

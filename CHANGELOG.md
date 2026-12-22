@@ -1,5 +1,27 @@
 # Değişiklikler
 
+## 1.5.1
+
+### Yeni
+
+- **Kontrol geçmişi:** oyuncuyu çekince daha önce kaç kez kontrol edildiği ve son sonucu yazar; rapor sayfasında da görünür
+- **Tekrar itiraf:** daha önce itiraf etmiş olanın itiraf cezası ayrı ayarlanır (`itiraf.tekrar-yasak`, varsayılan 30 gün)
+- **Yalnızca çevrimiçi:** `/rapormenu` içindeki huniye sağ tıkla, şu an çekebileceklerin kalsın
+- **Raporlu oyuncu girince haber:** en az 3 raporu olan girince yetkililere tıklanabilir satır düşer (`raporlu-giris`). Yetkili girince bekleyen raporlar söylenir
+- Kontroldeki oyuncuya dışarıdan `/msg` atılamaz
+- `/temiz <oyuncu> [not]`: not sicile yazılır
+- `/kontrol istatistik`: son 30 günde hangi yetkili kaç kontrol yaptı
+- `duyuru: true` ile kontrolde yasaklananlar sunucuya duyurulur (varsayılan kapalı)
+
+### Optimizasyon
+
+- Kontrol sisteminin olayları yalnızca bir kontrol sürerken dinlenir; kontrol yokken sunucuya yükü yoktur
+- Rapor listesi oyuncu başına yalnızca son birkaç raporu okur, menü sayacı veritabanına gitmez
+
+### Yükseltme
+
+Jar'ı değiştir, yeter. Değiştirmediğin `kontrol.yml` ve `messages.yml` kendiliğinden yenilenir.
+
 ## 1.5.0
 
 ### Yeni: rapor menüsü

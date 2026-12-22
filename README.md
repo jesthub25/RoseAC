@@ -90,8 +90,8 @@ Her düzeyin 60 koruması ayrı ayrı `duzeyler/basit.yml`, `orta.yml`, `zor.yml
 | `/rapor <oyuncu> <sebep>` | Herkes: oyuncuyu bildir |
 | `/rapormenu [oyuncu]` | Raporlanan oyuncular, en çok raporlanan en önde |
 | `/kontrol <oyuncu>` | Oyuncuyu hile kontrolüne (SS) al |
-| `/kontrol` | Süren kontrolünün menüsü. `ban [süre] [sebep]`, `iptal`, `sure`, `kod`, `izin`, `liste` |
-| `/temiz <oyuncu>` | Oyuncu temiz: bırak, raporlarını sil |
+| `/kontrol` | Süren kontrolünün menüsü. `ban [süre] [sebep]`, `iptal`, `sure`, `kod`, `izin`, `liste`, `istatistik` |
+| `/temiz <oyuncu> [not]` | Oyuncu temiz: bırak, raporlarını sil |
 | `/kontrolalani` | Alanı kur: `oyuncu`, `yetkili`, `oda`, `cikis`, `git`, `sil`, `liste` |
 
 ## İzinler
@@ -160,17 +160,17 @@ MySQL'de boşalan yer yeni kayıtlara kullanılır; çok kayıt silindiğinde g�
 
 Odan yoksa boş bir yerde `/kontrolalani oda` hazır oda kurar. Aynı anda birkaç kontrol için sona ad ekle: `/kontrolalani oyuncu ikinci`.
 
-**Raporlar:** `/rapor` ile gelenler veritabanında durur. `/rapormenu` oyuncuları kafalarıyla, en çok raporlanandan aza (eşitse en yeni önde) sıralar. Kafaya tıklayınca ortadaki kağıtta bütün sebepler, onun iki solundaki spawner'da **Kontrol çek** vardır; yalnızca oyuncu çevrimiçiyken çalışır. Bir kişi aynı oyuncuyu 6 saatte bir raporlayabilir, sıralamayı tek başına şişiremez.
+**Raporlar:** `/rapor` ile gelenler veritabanında durur. `/rapormenu` oyuncuları kafalarıyla, en çok raporlanandan aza (eşitse en yeni önde) sıralar. Kafaya tıklayınca ortadaki kağıtta bütün sebepler, onun iki solundaki spawner'da **Kontrol çek** vardır; yalnızca oyuncu çevrimiçiyken çalışır. Bir kişi aynı oyuncuyu 6 saatte bir raporlayabilir, sıralamayı tek başına şişiremez. Üstteki huni sırayı değiştirir, sağ tık yalnızca çevrimiçi olanları gösterir. En az 3 raporu olan oyuncu girince yetkililere haber düşer.
 
 **Kontrol nasıl ilerler**
 
 1. Oyuncu ve yetkili alana ışınlanır. Oyuncunun ekranında 1 dakika `/kontrol & /itiraf` yazar.
 2. `/kontrol` yazınca (ya da 1 dakika dolunca) AnyDesk kodunu göndermek için 2 dakikası başlar.
 3. Kodu sohbete yazar. 9 ya da 10 haneli olduğu için kendiliğinden tanınır, süre durur, yetkiliye tıklayınca kopyalanan satır gelir.
-4. Kod gelmezse "Hile kontrolüne gelmeme" sebebiyle yasaklanır. `/itiraf` yazıp onaylarsa cezası daha kısadır.
+4. Kod gelmezse "Hile kontrolüne gelmeme" sebebiyle yasaklanır. `/itiraf` yazıp onaylarsa `itiraf.yasak` süresi kadar yasaklanır (varsayılan 7 gün, daha önce de itiraf etmişse 30 gün).
 5. Yetkili `/kontrol` menüsünden yasaklar ya da `/temiz <oyuncu>` yazar. İkisi de HubThat'te ayarlı spawn'a gider (`/kontrolalani cikis` ile başka yer seçebilirsin) ve oyuncunun bütün raporları silinir.
 
-**Kontrol sohbeti:** oyuncu ile yetkilinin yazdıklarını yalnızca ikisi görür. Oyuncu kontrol bitene kadar başka yere yazamaz, genel sohbeti görmez, `/kontrol` ve `/itiraf` dışında komut kullanamaz. Yetkili her mesajı görür; genel sohbete yazmak için mesajın başına `!` koyar.
+**Kontrol sohbeti:** oyuncu ile yetkilinin yazdıklarını yalnızca ikisi görür. Oyuncu kontrol bitene kadar başka yere yazamaz, genel sohbeti görmez, `/kontrol` ve `/itiraf` dışında komut kullanamaz, ona `/msg` da atılamaz. Yetkili her mesajı görür; genel sohbete yazmak için mesajın başına `!` koyar.
 
 | Ne olursa | Ne olur |
 |---|---|

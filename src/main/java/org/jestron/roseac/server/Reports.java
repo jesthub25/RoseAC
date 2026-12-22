@@ -1,18 +1,22 @@
 package org.jestron.roseac.server;
 
+import net.md_5.bungee.api.chat.ClickEvent;
+import net.md_5.bungee.api.chat.HoverEvent;
+import net.md_5.bungee.api.chat.TextComponent;
+import net.md_5.bungee.api.chat.hover.content.Text;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.jestron.roseac.RoseAC;
+import org.jestron.roseac.compat.Sched;
 import org.jestron.roseac.data.PlayerData;
 import org.jestron.roseac.violation.ReportTable;
 import org.jestron.roseac.violation.ReportTable.Report;
 import org.jestron.roseac.violation.ReportTable.Suspect;
 
 import java.util.ArrayList;
-import java.util.Collection;
-import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -87,8 +91,8 @@ public final class Reports {
     private final Map<UUID, Long> last = new ConcurrentHashMap<>();
     private final Map<String, Target> gone = new ConcurrentHashMap<>();
     private final Map<String, Card> cards = new ConcurrentHashMap<>();
-    /** Raporu olan oyuncular: kimlik -> ad. */
-    private volatile Map<String, String> names = Collections.emptyMap();
+    /** Raporu olan oyuncular: menu sayaci ve giris haberi veritabanina gitmeden buradan bakar. */
+    private volatile Map<String, Suspect> known = new ConcurrentHashMap<>();
 
     public Reports(RoseAC plugin) {
         this.plugin = plugin;
@@ -139,9 +143,11 @@ public final class Reports {
     }
 
     private void refresh() {
-        plugin.log().reports(ReportTable::names, n -> {
+        plugin.log().reports(ReportTable::counts, n -> {
             if (n != null) {
-                names = n;
+                known = new ConcurrentHashMap<>(n);
+                // Suresi dolan raporlarin kartlari
+                cards.keySet().retainAll(n.keySet());
             }
         });
     }
@@ -207,7 +213,7 @@ public final class Reports {
                 a.report = r;
                 all[0] = t.suspect(r.targetId);
                 a.total = all[0].count;
-                names = t.names();
+                known.put(r.targetId, all[0].brief());
             }
             return a;
         }, a -> {
@@ -222,16 +228,61 @@ public final class Reports {
 
     /** Raporu olan oyuncu sayisi. */
     public int open() {
-        return names.size();
+        return known.size();
     }
 
-    public Collection<String> names() {
-        return names.values();
+    public List<String> names() {
+        List<String> out = new ArrayList<>();
+        known.values().forEach(s -> out.add(s.name));
+        return out;
     }
 
-    /** @param newest true: en yeni rapor onde; false: en cok raporlanan onde, esitse en yeni */
-    public void page(int page, int size, boolean newest, Consumer<ReportTable.Page> result) {
-        plugin.log().reports(t -> t.page(page, size, newest), result);
+    /** Oyuncu girdi: cok raporluysa yetkililere, kendisi yetkiliyse bekleyen raporlar ona soylenir. */
+    public void joined(Player p) {
+        if (known.isEmpty()) {
+            return;
+        }
+        Suspect s = known.get(p.getUniqueId().toString());
+        int from = plugin.rules().notifyReports;
+        if (s != null && from > 0 && s.count >= from) {
+            TextComponent c = link(plugin.messages().text("rapor.girdi", "oyuncu", p.getName(), "adet", s.count), "/rapormenu " + p.getName());
+            for (Player x : Bukkit.getOnlinePlayers()) {
+                if (x != p && x.hasPermission("roseac.rapormenu") && plugin.alerts().enabled(x)) {
+                    x.spigot().sendMessage(c);
+                }
+            }
+        }
+        if (p.hasPermission("roseac.rapormenu")) {
+            Sched.later(plugin, () -> {
+                Suspect top = known.values().stream().max(Comparator.comparingInt((Suspect x) -> x.count).thenComparingLong(x -> x.last)).orElse(null);
+                if (top != null && p.isOnline()) {
+                    p.spigot().sendMessage(link(plugin.messages().text("rapor.bekleyen", "adet", known.size(), "oyuncu", top.name, "rapor", top.count), "/rapormenu"));
+                }
+            }, 60);
+        }
+    }
+
+    private TextComponent link(String text, String command) {
+        TextComponent c = new TextComponent(TextComponent.fromLegacyText(text));
+        c.setClickEvent(new ClickEvent(ClickEvent.Action.RUN_COMMAND, command));
+        c.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new Text(TextComponent.fromLegacyText(plugin.messages().text("rapor.tikla")))));
+        return c;
+    }
+
+    /**
+     * @param newest true: en yeni rapor onde; false: en cok raporlanan onde, esitse en yeni
+     * @param online yalniz su an oyunda olanlar
+     */
+    public void page(int page, int size, boolean newest, boolean online, Consumer<ReportTable.Page> result) {
+        List<UUID> among = online ? new ArrayList<>() : null;
+        if (online) {
+            Bukkit.getOnlinePlayers().forEach(p -> among.add(p.getUniqueId()));
+        }
+        plugin.log().reports(t -> t.page(page, size, newest, among), result);
+        if (page == 0) {
+            // Ortak MySQL kullanan baska sunucunun raporlari da sayaca girsin
+            refresh();
+        }
     }
 
     /** @param who kimlik ya da ad; raporu yoksa sonuc null */
@@ -276,7 +327,7 @@ public final class Reports {
             Suspect s = t.suspect(who);
             if (s != null) {
                 t.delete(s.id);
-                names = t.names();
+                known.remove(s.id);
             }
             return s;
         }, s -> {

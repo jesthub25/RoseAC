@@ -45,6 +45,8 @@ public final class ServerListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent e) {
         plugin.gate().joined(e.getPlayer());
+        plugin.controls().join(e.getPlayer());
+        plugin.reports().joined(e.getPlayer());
         if (shown(e.getJoinMessage())) {
             plugin.discord().system(e.getPlayer(), plugin.messages().plain(e.getPlayer().hasPlayedBefore() ? "sohbet.girdi" : "sohbet.ilk-giris", "oyuncu", e.getPlayer().getName()));
         }

@@ -12,6 +12,7 @@ import org.jestron.roseac.compat.Sched;
 import org.jestron.roseac.data.PlayerData;
 import org.jestron.roseac.server.Reports;
 import org.jestron.roseac.violation.Alerts;
+import org.jestron.roseac.violation.Log;
 import org.jestron.roseac.violation.ReportTable.Report;
 import org.jestron.roseac.violation.ReportTable.Suspect;
 
@@ -27,12 +28,14 @@ public final class ReportMenu extends Menu {
 
     private final Suspect s;
     private final ItemStack skull;
+    private final Log.Past past;
     private int page;
 
-    private ReportMenu(RoseAC plugin, Suspect s, ItemStack skull) {
+    private ReportMenu(RoseAC plugin, Suspect s, ItemStack skull, Log.Past past) {
         super(plugin, 45, plugin.messages().text("rapormenu.detay-baslik", "oyuncu", s.name));
         this.s = s;
         this.skull = skull;
+        this.past = past;
     }
 
     /** @param who oyuncunun kimligi ya da adi; raporu yoksa liste acilir */
@@ -44,11 +47,11 @@ public final class ReportMenu extends Menu {
                 return;
             }
             ItemStack skull = head(Bukkit.getOfflinePlayer(UUID.fromString(s.id)), plugin.messages().text("rapormenu.ad", "oyuncu", s.name), null);
-            Sched.player(plugin, viewer, () -> {
+            plugin.log().past(s.id, past -> Sched.player(plugin, viewer, () -> {
                 if (viewer.isOnline()) {
-                    new ReportMenu(plugin, s, skull).open(viewer);
+                    new ReportMenu(plugin, s, skull, past).open(viewer);
                 }
-            });
+            }));
         });
     }
 
@@ -126,6 +129,9 @@ public final class ReportMenu extends Menu {
                     "durum", text(p == null ? "rapormenu.cevrimdisi" : "rapormenu.cevrimici")));
             if (d != null) {
                 lore.addAll(lines("rapormenu.canli", "vl", Alerts.number(d.totalVl()), "ping", d.ping()));
+            }
+            if (past.controls > 0) {
+                lore.addAll(lines("rapormenu.onceki-kontrol", "adet", past.controls, "tarih", ReportsMenu.date(past.time), "sonuc", past.result));
             }
             String by = plugin.reports().by(s.id);
             if (!by.isEmpty()) {

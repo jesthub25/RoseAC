@@ -388,9 +388,63 @@ public final class Log {
         }
     }
 
-    /** Sicile ceza olmayan bir satir ekler. */
-    public void mark(String player, String uuid, String by, String kind, String reason) {
-        punishment(new Violations.Record(player, uuid, by, ""), kind, reason);
+    /** Hile kontrolunun sonucunu sicile isler. @param how temiz, hile, gelmeme, itiraf, kacma ya da baska */
+    public void control(String player, String uuid, String by, String how, String result) {
+        punishment(new Violations.Record(player, uuid, by, how), "kontrol", result);
+    }
+
+    /** Oyuncunun onceki hile kontrolleri. */
+    public static final class Past {
+        public int controls;
+        public int confessions;
+        /** Son kontrol; hic yoksa 0 ve bos. */
+        public long time;
+        public String result = "";
+    }
+
+    /** Veritabani kapaliysa ya da okunamazsa bos kayit gelir. */
+    public void past(String uuid, Consumer<Past> result) {
+        submit(() -> {
+            Past out = new Past();
+            if (usable) {
+                try (PreparedStatement s = store.connect().prepareStatement("SELECT zaman, sebep, detay FROM roseac_ceza WHERE uuid=? AND tur='kontrol' ORDER BY zaman DESC, id DESC")) {
+                    s.setString(1, uuid);
+                    try (ResultSet rs = s.executeQuery()) {
+                        while (rs.next()) {
+                            if (out.controls++ == 0) {
+                                out.time = rs.getLong(1);
+                                out.result = rs.getString(2);
+                            }
+                            out.confessions += "itiraf".equals(rs.getString(3)) ? 1 : 0;
+                        }
+                    }
+                } catch (SQLException | ClassNotFoundException | IOException e) {
+                    error(e);
+                }
+            }
+            result.accept(out);
+        });
+    }
+
+    /** Yetkili -> {kontrol, temiz cikan}; cok kontrol yapandan aza. */
+    public void controllers(long since, Consumer<Map<String, int[]>> result) {
+        submit(() -> {
+            Map<String, int[]> out = new LinkedHashMap<>();
+            if (usable) {
+                try (PreparedStatement s = store.connect().prepareStatement("SELECT kontrol, COUNT(*) AS adet, SUM(CASE WHEN detay IN ('temiz', '') THEN 1 ELSE 0 END) "
+                        + "FROM roseac_ceza WHERE tur='kontrol' AND zaman>? GROUP BY kontrol ORDER BY adet DESC LIMIT 20")) {
+                    s.setLong(1, since);
+                    try (ResultSet rs = s.executeQuery()) {
+                        while (rs.next()) {
+                            out.put(rs.getString(1), new int[]{rs.getInt(2), rs.getInt(3)});
+                        }
+                    }
+                } catch (SQLException | ClassNotFoundException | IOException e) {
+                    error(e);
+                }
+            }
+            result.accept(out);
+        });
     }
 
     void punishment(Violations.Record r, String kind, String reason) {

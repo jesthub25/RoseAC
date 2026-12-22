@@ -6,17 +6,22 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 /** Oyuncu raporlarinin tablosu. Yalnizca kayit is parcaciginda kullanilir; bkz. {@link Log#reports}. */
 public final class ReportTable {
 
     static final String NAME = "roseac_rapor";
     private static final String COLUMNS = "zaman, hedef_uuid, hedef, uuid, oyuncu, sebep, yer, olcum";
+
+    /** Listede oyuncu basina okunan rapor. */
+    private static final int SHOWN = 3;
 
     /** Tek rapor. */
     public static final class Report {
@@ -40,11 +45,21 @@ public final class ReportTable {
         /** Kac farkli kisi raporlamis. */
         public int people;
         public long last;
-        /** Yeniden eskiye. */
+        /** Yeniden eskiye; {@link #page} yalniz son birkacini doldurur. */
         public final List<Report> reports = new ArrayList<>();
 
         Suspect(String id) {
             this.id = id;
+        }
+
+        /** Raporlarin kendisi olmadan. */
+        public Suspect brief() {
+            Suspect s = new Suspect(id);
+            s.name = name;
+            s.count = count;
+            s.people = people;
+            s.last = last;
+            return s;
         }
     }
 
@@ -93,16 +108,21 @@ public final class ReportTable {
         }
     }
 
-    /** @param newest true: son raporu en yeni olan en onde; false: once en cok, esitse en yeni rapor edilen */
-    public Page page(int page, int size, boolean newest) throws SQLException {
+    /**
+     * @param newest true: son raporu en yeni olan en onde; false: once en cok, esitse en yeni rapor edilen
+     * @param among  yalniz bu oyuncular (kimlik); null ise herkes
+     */
+    public Page page(int page, int size, boolean newest, Collection<UUID> among) throws SQLException {
         Page out = new Page();
-        try (Statement s = c.createStatement(); ResultSet r = s.executeQuery("SELECT COUNT(DISTINCT hedef_uuid) FROM " + NAME)) {
+        // Kimlikler UUID turunden geldigi icin dogrudan yazilabilir; soru isareti siniri buyuk sunucuda asilirdi
+        String only = among == null ? "" : " WHERE hedef_uuid IN (" + (among.isEmpty() ? "''" : among.stream().map(u -> "'" + u + "'").collect(Collectors.joining(","))) + ")";
+        try (Statement s = c.createStatement(); ResultSet r = s.executeQuery("SELECT COUNT(DISTINCT hedef_uuid) FROM " + NAME + only)) {
             out.total = r.next() ? r.getInt(1) : 0;
         }
         out.pages = Math.max(1, (out.total + size - 1) / size);
         out.page = Math.max(0, Math.min(page, out.pages - 1));
         Map<String, Suspect> found = new LinkedHashMap<>();
-        try (PreparedStatement s = c.prepareStatement("SELECT hedef_uuid, COUNT(*) AS adet, COUNT(DISTINCT uuid) AS kisi, MAX(zaman) AS son FROM " + NAME
+        try (PreparedStatement s = c.prepareStatement("SELECT hedef_uuid, COUNT(*) AS adet, COUNT(DISTINCT uuid) AS kisi, MAX(zaman) AS son FROM " + NAME + only
                 + " GROUP BY hedef_uuid ORDER BY " + (newest ? "son DESC, adet DESC" : "adet DESC, son DESC") + ", hedef_uuid LIMIT ? OFFSET ?")) {
             s.setInt(1, size);
             s.setInt(2, out.page * size);
@@ -117,17 +137,19 @@ public final class ReportTable {
             }
         }
         if (!found.isEmpty()) {
-            read("WHERE hedef_uuid IN (" + String.join(",", Collections.nCopies(found.size(), "?")) + ")", found, found.keySet().toArray(new String[0]));
+            // Bin raporu olan oyuncunun hepsini okumadan: listede yalniz son birkaci gorunur
+            for (String id : found.keySet()) {
+                read(SHOWN, found, id);
+            }
             out.rows.addAll(found.values());
         }
         return out;
     }
 
-    private void read(String where, Map<String, Suspect> to, String... args) throws SQLException {
-        try (PreparedStatement s = c.prepareStatement("SELECT " + COLUMNS + " FROM " + NAME + " " + where + " ORDER BY zaman DESC, id DESC")) {
-            for (int i = 0; i < args.length; i++) {
-                s.setString(i + 1, args[i]);
-            }
+    private void read(int limit, Map<String, Suspect> to, String target) throws SQLException {
+        try (PreparedStatement s = c.prepareStatement("SELECT " + COLUMNS + " FROM " + NAME + " WHERE hedef_uuid=? ORDER BY zaman DESC, id DESC LIMIT ?")) {
+            s.setString(1, target);
+            s.setInt(2, limit);
             try (ResultSet r = s.executeQuery()) {
                 while (r.next()) {
                     Report x = new Report();
@@ -164,7 +186,7 @@ public final class ReportTable {
             }
         }
         Map<String, Suspect> found = new LinkedHashMap<>();
-        read("WHERE hedef_uuid=?", found, id);
+        read(Integer.MAX_VALUE, found, id);
         Suspect o = found.get(id);
         if (o != null) {
             o.count = o.reports.size();
@@ -189,13 +211,16 @@ public final class ReportTable {
         }
     }
 
-    /** Kimlik -> ad, en son raporlanan en onde. */
-    public Map<String, String> names() throws SQLException {
-        Map<String, String> out = new LinkedHashMap<>();
-        try (Statement s = c.createStatement(); ResultSet r = s.executeQuery("SELECT hedef_uuid, MAX(hedef), MAX(zaman) AS son FROM " + NAME
-                + " GROUP BY hedef_uuid ORDER BY son DESC")) {
+    /** Raporu olan herkes: yalniz adi, adedi ve son rapor ani; raporlarin kendisi okunmaz. */
+    public Map<String, Suspect> counts() throws SQLException {
+        Map<String, Suspect> out = new LinkedHashMap<>();
+        try (Statement s = c.createStatement(); ResultSet r = s.executeQuery("SELECT hedef_uuid, MAX(hedef), COUNT(*), MAX(zaman) FROM " + NAME + " GROUP BY hedef_uuid")) {
             while (r.next()) {
-                out.put(r.getString(1), r.getString(2));
+                Suspect x = new Suspect(r.getString(1));
+                x.name = r.getString(2);
+                x.count = r.getInt(3);
+                x.last = r.getLong(4);
+                out.put(x.id, x);
             }
         }
         return out;

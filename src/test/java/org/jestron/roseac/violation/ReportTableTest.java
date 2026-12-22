@@ -64,16 +64,21 @@ public class ReportTableTest {
         report(160, "Eski", "b", "x");
         report(500, "Yeni", "a", "x");
         report(600, "Yeni", "b", "x");
-        ReportTable.Page p = t.page(0, 10, false);
+        ReportTable.Page p = t.page(0, 10, false, null);
         assertEquals("Cok3 Yeni2 Eski2 Az1", names(p));
         assertEquals(4, p.total);
         assertEquals(2, p.rows.get(0).people);
         assertEquals(400, p.rows.get(0).last);
         assertEquals("yine", p.rows.get(0).reports.get(0).reason);
-        assertEquals("Yeni2 Cok3 Eski2 Az1", names(t.page(0, 10, true)));
-        assertEquals("Eski2 Az1", names(t.page(1, 2, false)));
-        assertEquals("sayfa sonda kalir", 1, t.page(9, 2, false).page);
-        assertEquals(2, t.page(0, 2, false).pages);
+        assertEquals("Yeni2 Cok3 Eski2 Az1", names(t.page(0, 10, true, null)));
+        assertEquals("Eski2 Az1", names(t.page(1, 2, false, null)));
+        assertEquals("sayfa sonda kalir", 1, t.page(9, 2, false, null).page);
+        assertEquals(2, t.page(0, 2, false, null).pages);
+        ReportTable.Page online = t.page(0, 10, false, java.util.Arrays.asList(java.util.UUID.fromString(id("az")), java.util.UUID.fromString(id("yeni")), java.util.UUID.randomUUID()));
+        assertEquals("yalniz cevrimiciler", "Yeni2 Az1", names(online));
+        assertEquals(2, online.total);
+        assertEquals("", names(t.page(0, 10, false, java.util.Collections.emptyList())));
+        assertEquals(3, t.counts().get(id("cok")).count);
     }
 
     @Test
@@ -88,15 +93,15 @@ public class ReportTableTest {
         assertEquals("son adi", "SUPHELI", s.name);
         assertEquals("sebep 24", s.reports.get(0).reason);
         assertNotNull(t.suspect(s.id));
-        assertEquals(2, t.names().size());
+        assertEquals(2, t.counts().size());
         // Yeniden acilinca da durur
         store.close();
         open();
         assertEquals(25, t.suspect(s.id).count);
         assertEquals(25, t.delete(s.id));
         assertNull(t.suspect("supheli"));
-        assertEquals("Baska1", names(t.page(0, 10, false)));
-        assertEquals(1, t.names().size());
+        assertEquals("Baska1", names(t.page(0, 10, false, null)));
+        assertEquals(1, t.counts().size());
     }
 
     @Test
@@ -107,7 +112,7 @@ public class ReportTableTest {
         assertEquals(0, t.last(id("a"), id("z")));
         assertEquals(1, t.purge(2000));
         assertEquals(1, t.suspect("a").count);
-        assertTrue(t.page(0, 5, false).rows.get(0).reports.size() == 1);
-        assertEquals(0, new ReportTable(store.connect()).page(0, 5, false).page);
+        assertTrue(t.page(0, 5, false, null).rows.get(0).reports.size() == 1);
+        assertEquals(0, new ReportTable(store.connect()).page(0, 5, false, null).page);
     }
 }

@@ -21,7 +21,7 @@ import java.util.Locale;
 /** /kontrol, /itiraf ve /temiz. Kontroldeki oyuncunun yazdiklari buraya gelmeden ControlListener'da islenir. */
 public final class ControlCommand implements TabExecutor {
 
-    private static final List<String> SUBS = Arrays.asList("ban", "iptal", "sure", "kod", "izin", "liste");
+    private static final List<String> SUBS = Arrays.asList("ban", "iptal", "sure", "kod", "izin", "liste", "istatistik");
 
     private final RoseAC plugin;
 
@@ -45,7 +45,7 @@ public final class ControlCommand implements TabExecutor {
             if (a.length == 0 && own == null) {
                 say(s, "komut.kullanim", "kullanim", "/temiz <oyuncu>");
             } else {
-                c.clean(s, a.length > 0 ? a[0] : own.name);
+                c.clean(s, a.length > 0 ? a[0] : own.name, a.length > 1 ? String.join(" ", Arrays.copyOfRange(a, 1, a.length)) : "");
             }
             return true;
         }
@@ -61,6 +61,9 @@ public final class ControlCommand implements TabExecutor {
                 break;
             case "liste":
                 list(s);
+                break;
+            case "istatistik":
+                c.statistics(s);
                 break;
             case "ban":
                 if (own == null) {
@@ -126,6 +129,7 @@ public final class ControlCommand implements TabExecutor {
                 out.addAll(SUBS);
             } else {
                 out.add("liste");
+                out.add("istatistik");
                 for (Player p : Bukkit.getOnlinePlayers()) {
                     if (!p.equals(s) && !p.hasPermission("roseac.kontrol")) {
                         out.add(p.getName());

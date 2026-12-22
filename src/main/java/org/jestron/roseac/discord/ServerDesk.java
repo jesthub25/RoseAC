@@ -437,7 +437,7 @@ final class ServerDesk {
 
     private void reports(Answer a) throws IOException, InterruptedException, ExecutionException, TimeoutException {
         CompletableFuture<ReportTable.Page> f = new CompletableFuture<>();
-        plugin.reports().page(0, 25, false, f::complete);
+        plugin.reports().page(0, 25, false, false, f::complete);
         ReportTable.Page all = f.get(12, TimeUnit.SECONDS);
         if (all == null || all.rows.isEmpty()) {
             a.text(all == null ? "Raporlar okunamadı" : "Rapor yok", "", all == null ? Look.GRAY : Look.GREEN);

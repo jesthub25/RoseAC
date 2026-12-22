@@ -239,6 +239,13 @@ konular:
           - "&f/temiz <oyuncu> &7yaz. İkisinde de"
           - "&7oyuncunun bütün raporları silinir."
         komut: "/temiz "
+      - ad: "&fİtiraf ederse"
+        simge: WRITTEN_BOOK
+        metin:
+          - "&7Oyuncu &f/itiraf &7yazıp onaylayınca"
+          - "&7kontrol.yml > &fitiraf.yasak &7süresi kadar"
+          - "&7kendiliğinden yasaklanır. Daha önce de"
+          - "&7itiraf etmişse &ftekrar-yasak &7geçerlidir."
       - ad: "&fOyuncu çıkarsa"
         simge: BARRIER
         metin:

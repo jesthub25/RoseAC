@@ -24,6 +24,8 @@ itiraf:
   # false: kendiliğinden yasaklanmaz, kararı yetkili verir
   otomatik: true
   yasak: 7d
+  # Daha önce de itiraf etmişse: her seferinde itirafla kurtulmasın (ayrım istemezsen yukarıdakiyle aynısını yaz)
+  tekrar-yasak: 30d
   sebep: "Hile itirafı"
 
 # Kontroldeyken kendisi çıkıp toplam bu kadar süre dönmeyen. Yetkilinin attığı ya da çıkış izni verdiği oyuncu yasaklanmaz
@@ -36,6 +38,12 @@ kacma:
 hile:
   yasaklar: [30d, 7d, 90d, 0]
   sebep: "Hile (kontrolde bulundu)"
+
+# Kontrolde yasaklananlar bütün sunucuya duyurulsun
+duyuru: false
+
+# En az bu kadar raporu olan oyuncu oyuna girince yetkililere tıklanabilir haber gider (0 = kapalı)
+raporlu-giris: 3
 
 # Yetkili çıkarsa oyuncunun süresi durur. Bu kadar dönmezse kontrol cezasız biter, raporlar silinmez
 yetkili-bekleme: 5m

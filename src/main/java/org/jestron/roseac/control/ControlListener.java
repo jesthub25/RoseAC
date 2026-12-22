@@ -21,7 +21,6 @@ import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractAtEntityEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
-import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerKickEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
@@ -30,17 +29,22 @@ import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.vehicle.VehicleEnterEvent;
 import org.jestron.roseac.RoseAC;
 
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 
-/** Kontroldeki oyuncunun sohbeti, komutlari ve alandan cikamamasi. Kontrol yokken hicbir olaya dokunmaz. */
-public final class ControlListener implements Listener {
+/** Kontroldeki oyuncunun sohbeti, komutlari ve alandan cikamamasi. Yalnizca suren bir kontrol varken kayitlidir. */
+final class ControlListener implements Listener {
+
+    private static final Set<String> WHISPERS = new HashSet<>(Arrays.asList("msg", "tell", "w", "m", "t", "whisper", "pm", "dm", "mesaj", "ozelmesaj", "fisilda", "fısılda", "emsg", "etell"));
 
     private final RoseAC plugin;
     private final Controls controls;
 
-    public ControlListener(RoseAC plugin) {
+    ControlListener(RoseAC plugin, Controls controls) {
         this.plugin = plugin;
-        this.controls = plugin.controls();
+        this.controls = controls;
     }
 
     // ------------------------------------------------------------------ sohbet ve komut
@@ -48,9 +52,6 @@ public final class ControlListener implements Listener {
     /** Iptal edilmis iletiye de bakilir: susturulmus oyuncu kodunu gonderemedigi icin yasaklanmasin. */
     @EventHandler(priority = EventPriority.LOWEST)
     public void onChat(AsyncPlayerChatEvent e) {
-        if (controls.idle()) {
-            return;
-        }
         Player p = e.getPlayer();
         Session s = controls.of(p.getUniqueId());
         if (s != null) {
@@ -74,9 +75,6 @@ public final class ControlListener implements Listener {
     /** Genel sohbet kontroldeki oyuncuya gitmez. */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPublicChat(AsyncPlayerChatEvent e) {
-        if (controls.idle()) {
-            return;
-        }
         try {
             e.getRecipients().removeIf(p -> controls.of(p.getUniqueId()) != null);
         } catch (UnsupportedOperationException ignored) {
@@ -87,12 +85,21 @@ public final class ControlListener implements Listener {
     @EventHandler(priority = EventPriority.LOWEST)
     public void onCommand(PlayerCommandPreprocessEvent e) {
         Player p = e.getPlayer();
-        if (controls.of(p.getUniqueId()) == null) {
-            return;
-        }
         String line = e.getMessage().trim();
         int space = line.indexOf(' ');
-        String name = (space < 0 ? line : line.substring(0, space)).toLowerCase(Locale.ROOT).replaceFirst("^/(roseac:)?", "");
+        String name = (space < 0 ? line : line.substring(0, space)).toLowerCase(Locale.ROOT).replaceFirst("^/", "");
+        name = name.substring(name.indexOf(':') + 1);
+        if (controls.of(p.getUniqueId()) == null) {
+            if (space > 0 && WHISPERS.contains(name) && !p.hasPermission("roseac.kontrol")) {
+                // Disaridan "hileni sil" diye haber verilmesin
+                Session s = controls.find(line.substring(space + 1).trim().split(" ")[0]);
+                if (s != null) {
+                    e.setCancelled(true);
+                    plugin.messages().send(p, "kontrol.fisilti-yok", "oyuncu", s.name);
+                }
+            }
+            return;
+        }
         if (name.equals("kontrol")) {
             // Ayni adli komutu olan baska eklenti varsa da bize gelsin
             e.setCancelled(true);
@@ -106,12 +113,7 @@ public final class ControlListener implements Listener {
         }
     }
 
-    // ------------------------------------------------------------------ giris ve cikis
-
-    @EventHandler(priority = EventPriority.MONITOR)
-    public void onJoin(PlayerJoinEvent e) {
-        controls.join(e.getPlayer());
-    }
+    // ------------------------------------------------------------------ cikis
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onQuit(PlayerQuitEvent e) {
@@ -144,7 +146,7 @@ public final class ControlListener implements Listener {
     }
 
     private void stop(Entity who, Cancellable e) {
-        if (!controls.idle() && who instanceof Player && controls.of(who.getUniqueId()) != null) {
+        if (who instanceof Player && controls.of(who.getUniqueId()) != null) {
             e.setCancelled(true);
         }
     }

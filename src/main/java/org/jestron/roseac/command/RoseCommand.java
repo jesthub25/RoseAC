@@ -535,7 +535,7 @@ public final class RoseCommand implements TabExecutor {
             ReportsMenu.show(plugin, (Player) s);
             return;
         }
-        plugin.reports().page(0, 15, false, p -> {
+        plugin.reports().page(0, 15, false, false, p -> {
             if (p == null || p.rows.isEmpty()) {
                 say(s, p == null ? "rapor.hata" : "rapor.yok");
                 return;

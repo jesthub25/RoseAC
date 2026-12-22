@@ -21,7 +21,6 @@ import org.jestron.roseac.config.Guide;
 import org.jestron.roseac.config.Messages;
 import org.jestron.roseac.config.Punishments;
 import org.jestron.roseac.config.Settings;
-import org.jestron.roseac.control.ControlListener;
 import org.jestron.roseac.control.Controls;
 import org.jestron.roseac.control.Rules;
 import org.jestron.roseac.data.PlayerData;
@@ -132,7 +131,6 @@ public final class RoseAC extends JavaPlugin {
         listenChat();
         controls = new Controls(this);
 
-        getServer().getPluginManager().registerEvents(new ControlListener(this), this);
         getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
         getServer().getPluginManager().registerEvents(new WorldListener(this), this);
         getServer().getPluginManager().registerEvents(new MenuListener(this), this);

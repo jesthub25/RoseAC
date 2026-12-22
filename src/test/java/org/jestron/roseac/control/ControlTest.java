@@ -142,6 +142,9 @@ public class ControlTest {
         assertEquals("Hile kontrolüne gelmeme", r.absent.reason);
         assertEquals(30 * DAY, r.absent.time);
         assertEquals(7 * DAY, r.confessed.time);
+        assertEquals(30 * DAY, r.confessedAgain.time);
+        assertEquals(3, r.notifyReports);
+        assertTrue(!r.announce);
         assertTrue(r.confessAuto && !r.hubFirst && r.commands.contains("login"));
         assertEquals(Arrays.asList(30 * DAY, 7 * DAY, 90 * DAY, 0L), r.bans);
         assertEquals(30 * DAY, r.keep);
