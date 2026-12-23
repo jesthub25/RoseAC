@@ -1,5 +1,44 @@
 # Değişiklikler
 
+## 1.7.0
+
+### Yeni: vanish
+
+- `/v` ya da `/vanish`: `roseac.vanish.gor` izni olmayan kimse seni göremez, listede ve komut tamamlamada adını bulamaz, sana `/msg` ve `/r` atamaz. Olmayan bir oyuncuya yazmış gibi cevap alır
+- Uçuş kendiliğinden açılır, çıkınca kapanır. Havada çıkarsan düşme hasarı almazsın
+- Gizliyken oyundan çıkman ve girmen kimseye yazılmaz (sohbet ve Discord), girince de gizli kalırsın
+- Yerden eşya almaz, eşya atmaz, hasar almaz, oyuncuya vuramazsın; canavarlar peşine düşmez, basınç plakaları çalışmaz, sandıklar sessiz açılır
+- `/v <oyuncu>` başka yetkiliyi gizler, `/v liste` gizlileri gösterir. Ayarlar: `vanish.yml`
+
+### Yeni: RoseAC'nin kendi ban sistemi
+
+- `/ban`, `/unban`, `/banlar` (menü), `/bansorgu` (eski yasakları), `/banip`. Kendi veritabanında durur: `yasaklar.db` ya da MySQL
+- Aynı MySQL'i kullanan sunucularda banlar ortak
+- Ban ekranında kalan süre, tarih ve yasak numarası
+- Yasaklının IP'sinden başka hesap girince haber verir, istersen engeller (`yan-hesap`)
+- Sunucunun eski ban listesi kendiliğinden içeri alınır. LiteBans gibi bir ban eklentisi varsa komutlar ona bırakılır. Ayarlar: `yasak.yml`
+
+### Yeni: her ban ve af Discord'da
+
+- `config.yml` → `discord.ban.webhook`: nereden atılırsa atılsın her ban, her af ve süresi dolan her yasak bu adrese düşer. Etiketi ve hangilerinin gideceği ayrıca ayarlanır
+- Bot: `/yasak ver, kaldir, liste, bilgi, ip` ve `/vanish liste, ac, kapat`. Banlara ayrı kanal, altında Affet ve Yasak geçmişi düğmeleri
+
+### Güçlenen korumalar
+
+- **Reach** artık end kristali, canavar ve diğer hedeflerde de çalışıyor (kristal aurası, uzaktan canavar kesme)
+- **KillAura G** menü ya da sandık açıkken yapılan vuruşu da yakalıyor
+- **Birleşik savaş cezası:** üç ve daha çok savaş koruması aynı oyuncuyu birlikte işaretlerse, hiçbiri tek başına sınıra varmasa da ceza uygulanır (`duzeyler/*.yml` → `birlesik-savas`; basit düzeyde kapalı)
+- **Kontrol önerisi:** tek başına kesin olmayan üç ayrı belirti birikince yetkililere ve Discord'a "kontrole al" önerisi gider
+
+### Düzeltilenler
+
+- 1.20.4 ve öncesinde yaratıcı moddaki oyuncunun uzaktan vuruşu yanlışlıkla Reach sayılabiliyordu
+- `roseac.admin` izni olmayan alt yetkili, sunucu yetkililerine işlem yapamaz
+
+### Yükseltme
+
+Jar'ı değiştir, yeter. Yeni dosyalar (`yasak.yml`, `vanish.yml`) ve `config.yml` içindeki `ban` bölümü kendiliğinden gelir. Artık `/ban` RoseAC'nindir; Essentials'ınki kalsın istersen `yasak.yml` → `komutlar: hayir`.
+
 ## 1.6.0
 
 ### Yeni: rapor ve hile kontrolü Discord'dan

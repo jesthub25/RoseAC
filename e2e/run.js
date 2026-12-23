@@ -41,6 +41,14 @@ async function until (what, check, timeout = 10000) {
   throw new Error('Zaman asimi: ' + what)
 }
 
+/** Cevrimdisi sunucuda adin kimligi. */
+function offlineId (name) {
+  const h = require('crypto').createHash('md5').update('OfflinePlayer:' + name).digest()
+  h[6] = (h[6] & 0x0f) | 0x30
+  h[8] = (h[8] & 0x3f) | 0x80
+  return h.toString('hex').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5')
+}
+
 /** Oyuncunun yururlukteki yasagi, eklentinin kendi veritabanindan; yoksa null. */
 function banOf (name) {
   const where = `ad='${name.toLowerCase()}' AND uuid<>'ip' AND kaldiran IS NULL AND (bitis=0 OR bitis>${Date.now()})`
@@ -224,11 +232,11 @@ async function main () {
   // 1.4.0'dan kalan acik rapor
   fs.writeFileSync(path.join(dir, 'plugins', 'RoseAC', 'durum.yml'), "raporlar:\n- '7|1766000000000|ACIK|Eskici|00000000-0000-4000-8000-000000000001|EskiSupheli|||world 1 2 3|VL 1.0|eski surumden rapor'\n- '8|1766000000000|HAKLI|Eskici|00000000-0000-4000-8000-000000000001|Kapanmis|||world 1 2 3|VL 1.0|kapanmis'\n")
   // Sunucunun kendi listesinde onceden yasakli biri: acilista iceri alinmali
-  fs.writeFileSync(path.join(dir, 'banned-players.json'), JSON.stringify([{ uuid: '00000000-0000-3000-8000-000000000009', name: 'EskiBanli', created: '2026-01-02 03:04:05 +0000', source: 'Sahip', expires: 'forever', reason: 'eski listeden' }]))
+  fs.writeFileSync(path.join(dir, 'banned-players.json'), JSON.stringify([{ uuid: offlineId('EskiBanli'), name: 'EskiBanli', created: '2026-01-02 03:04:05 +0000', source: 'Sahip', expires: 'forever', reason: 'eski listeden' }]))
   fs.writeFileSync(path.join(dir, 'eula.txt'), 'eula=true\n')
   fs.writeFileSync(path.join(dir, 'server.properties'), [
     'online-mode=false', 'max-players=60', 'server-port=25565', 'level-type=flat', 'spawn-protection=0', 'view-distance=5',
-    `allow-nether=${!crowd}`, 'spawn-monsters=false', 'spawn-animals=false', 'spawn-npcs=false', 'difficulty=easy', 'sync-chunk-writes=false',
+    `allow-nether=${!crowd}`, 'spawn-monsters=true', 'spawn-animals=false', 'spawn-npcs=false', 'difficulty=easy', 'sync-chunk-writes=false',
     // Eski istemci 0'in altini gormez: zemin yukari alinir
     ...(old.length ? ['generator-settings={"biome":"minecraft:plains","layers":[{"block":"minecraft:stone","height":68},{"block":"minecraft:grass_block","height":1}]}'] : []),
     'enforce-secure-profile=false', 'max-tick-time=-1', 'gamemode=survival', 'generate-structures=false', 'allow-flight=true'
@@ -265,6 +273,7 @@ async function main () {
     ok(/ihlal-suresi: 30d/.test(fs.readFileSync(configFile, 'utf8')) && !/saklama-gun/.test(fs.readFileSync(configFile, 'utf8')), 'eski saklama-gun ayari ihlal-suresi oldu')
     const levelFile = path.join(dir, 'plugins', 'RoseAC', 'duzeyler', level + '.yml')
     for (const rule of atLeast(21, 11) ? ['minecraft:advance_time', 'minecraft:advance_weather', 'minecraft:spawn_monsters', 'minecraft:spawn_mobs'] : ['doMobSpawning', 'doDaylightCycle', 'doWeatherCycle']) server.send(`gamerule ${rule} false`)
+    server.send('kill @e[type=!minecraft:player]')
 
     if (crowd) return await load(server, connect)
     const bot = await connect('Bot', 25565)
@@ -439,9 +448,9 @@ async function main () {
           const e = b.players.Hedef && b.players.Hedef.entity
           if (!e) continue
           await lookAt(b, e.position.offset(0, 1.1, 0))
-          await sleep(120)
+          await sleep(120 + rnd() * 250)
           if (e.position.distanceTo(b.entity.position) < 2.8) b.attack(e)
-          await sleep(600)
+          await sleep(550 + rnd() * 300)
         }
         run('effect give Hedef minecraft:instant_health 1 3')
         await tp(target, -28.5, F, 28.5)
@@ -455,8 +464,10 @@ async function main () {
           const mob = Object.values(b.entities).find(x => x.name === 'husk')
           if (!mob) { await sleep(100); continue }
           await lookAt(b, mob.position.offset(0, 1.2, 0))
-          await sleep(60)
-          if (mob.position.distanceTo(b.entity.position) < 3) { b.attack(mob); hits++; await sleep(550) }
+          // Insan eli: tepki suresi her vurusta baska
+          await sleep(60 + rnd() * 300)
+          await lookAt(b, mob.position.offset(0, 1 + rnd() * 0.4, 0))
+          if (mob.position.distanceTo(b.entity.position) < 3) { b.attack(mob); hits++; await sleep(500 + rnd() * 350) }
         }
         run('kill @e[type=husk]')
         if (!hits) console.log('      (canavara hic vurulamadi)')
@@ -598,7 +609,7 @@ async function main () {
       run('effect give Hedef minecraft:instant_health 1 3')
       await tp(target, -28.5, F, 28.5)
     })
-    for (let i = 0; i < (only ? 2 : 1); i++) await legitSuite(bot, '')
+    await legitSuite(bot, '')
     if (only) { console.log('== Yalnizca secili testler: ' + process.env.SADECE) }
 
     // ------------------------------------------------------------------ hileler
@@ -1192,52 +1203,54 @@ async function main () {
     server.flags = n => realLegit(n === 'Bot' ? 'Uzak' : n)
     const realSend = server.send.bind(server)
     server.send = c => realSend(c.replace(/^roseac sifirla Bot$/, 'roseac sifirla Uzak'))
-    for (let i = 0; i < (only ? 20 : 1); i++) await legitSuite(far, 'gecikmeli: ')
+    for (let i = 0; i < (only ? 2 : 1); i++) await legitSuite(far, 'gecikmeli: ')
 
     console.log('== Kayitlarin omru (' + database + ')')
-    try {
-      const info = async () => {
-        const from = server.lines.length
-        await server.ask('roseac kayit', /Sıradaki ihlal silinecek/)
-        const m = server.lines.slice(from).map(l => l.match(/Kayıtlı ihlal: (\d+) \| Kayıtlı ceza: (\d+) \| Yer: ([\d.]+) KB/)).find(x => x)
-        return { count: Number(m[1]), punished: Number(m[2]), size: Number(m[3]) }
-      }
-      const had = await info()
-      ok(had.count > 0, `sure dolmadan kayitlar duruyor: ${had.count} ihlal, ${had.size} KB`)
-      run('roseac kontrol Fly-B ceza yok')
-      const soon = new Date(Date.now() + 65000)
-      const clock = soon.toTimeString().slice(0, 5)
-      fs.writeFileSync(configFile, fs.readFileSync(configFile, 'utf8').replace(/gunluk-ozet: .*/, `gunluk-ozet: "${clock}"`))
-      await server.ask('roseac yenile', /Ayarlar yenilendi/)
-      fs.writeFileSync(configFile, fs.readFileSync(configFile, 'utf8').replace('ihlal-suresi: 30d', 'ihlal-suresi: 60s'))
-      const last = await connect('Sureli', 25565)
-      await sleep(65000) // oncekilerin hepsi 60 saniyeyi gecsin
-      await server.ask('roseac yenile', /Ayarlar yenilendi/)
-      await sleep(3000)
-      const cleaned = await info()
-      ok(cleaned.count === 0, `sure kisalinca eskiler hemen silindi: ${had.count} -> ${cleaned.count}`)
-      ok(cleaned.punished === had.punished && had.punished > 0, 'ceza kayitlari ayri sureyle duruyor: ' + cleaned.punished)
-      for (let i = 0; i < 500; i++) { last._client.write('abilities', { flags: 2, flyingSpeed: 0.05, walkingSpeed: 0.1 }); if (i % 5 === 4) await sleep(20) }
-      const born = Date.now()
-      const day = discord.messages.filter(m => m.channel === D.ALERTS && /📊 Son 24 saat/.test(JSON.stringify(m.body)))
-      ok(discord.messages.some(m => /TPS düzeldi/.test(JSON.stringify(m.body))), 'TPS duzelince uyari guncellendi')
-      ok(discord.messages.find(m => m.channel === D.PANEL).edits > 1, 'panel kendini guncelliyor')
-      ok(day.length === 1 && day[0].file && day[0].file.name === 'grafik.png', 'gunluk ozet saatinde bir kez geldi: ' + clock)
-      await sleep(2500)
-      const full = await info()
-      ok(full.count >= 300, `yeni ihlaller kaydedildi: ${full.count}, ${full.size} KB`)
-      await server.ask('roseac gecmis Sureli', /silinecek: \d\d\.\d\d \d\d:\d\d/).then(() => ok(true, 'gecmiste silinecegi an yaziyor'), x => ok(false, x.message))
-      await sleep(Math.max(0, born + 45000 - Date.now()))
-      ok((await info()).count >= full.count, 'suresi dolmadan silinmedi')
-      await sleep(Math.max(0, born + 86000 - Date.now()))
-      const empty = await info()
-      ok(empty.count === 0, 'suresi dolunca silindi: ' + empty.count)
-      if (database === 'sqlite') ok(empty.size < full.size / 2, `yer geri verildi: ${full.size} -> ${empty.size} KB`)
-      await server.ask('roseac gecmis Sureli', /Kayıt yok/).then(() => ok(true, 'gecmiste artik yok'), x => ok(false, x.message))
-      const logs = path.join(dir, 'plugins', 'RoseAC', 'kayitlar')
-      ok(!fs.readdirSync(logs).some(f => /Sureli/.test(fs.readFileSync(path.join(logs, f), 'utf8'))), 'gunluk dosyadan da silindi')
-      last.end()
-    } catch (x) { ok(false, 'kayitlarin omru: ' + x.message) }
+    if (!only) {
+      try {
+        const info = async () => {
+          const from = server.lines.length
+          await server.ask('roseac kayit', /Sıradaki ihlal silinecek/)
+          const m = server.lines.slice(from).map(l => l.match(/Kayıtlı ihlal: (\d+) \| Kayıtlı ceza: (\d+) \| Yer: ([\d.]+) KB/)).find(x => x)
+          return { count: Number(m[1]), punished: Number(m[2]), size: Number(m[3]) }
+        }
+        const had = await info()
+        ok(had.count > 0, `sure dolmadan kayitlar duruyor: ${had.count} ihlal, ${had.size} KB`)
+        run('roseac kontrol Fly-B ceza yok')
+        const soon = new Date(Date.now() + 65000)
+        const clock = soon.toTimeString().slice(0, 5)
+        fs.writeFileSync(configFile, fs.readFileSync(configFile, 'utf8').replace(/gunluk-ozet: .*/, `gunluk-ozet: "${clock}"`))
+        await server.ask('roseac yenile', /Ayarlar yenilendi/)
+        fs.writeFileSync(configFile, fs.readFileSync(configFile, 'utf8').replace('ihlal-suresi: 30d', 'ihlal-suresi: 60s'))
+        const last = await connect('Sureli', 25565)
+        await sleep(65000) // oncekilerin hepsi 60 saniyeyi gecsin
+        await server.ask('roseac yenile', /Ayarlar yenilendi/)
+        await sleep(3000)
+        const cleaned = await info()
+        ok(cleaned.count === 0, `sure kisalinca eskiler hemen silindi: ${had.count} -> ${cleaned.count}`)
+        ok(cleaned.punished === had.punished && had.punished > 0, 'ceza kayitlari ayri sureyle duruyor: ' + cleaned.punished)
+        for (let i = 0; i < 500; i++) { last._client.write('abilities', { flags: 2, flyingSpeed: 0.05, walkingSpeed: 0.1 }); if (i % 5 === 4) await sleep(20) }
+        const born = Date.now()
+        const day = discord.messages.filter(m => m.channel === D.ALERTS && /📊 Son 24 saat/.test(JSON.stringify(m.body)))
+        ok(discord.messages.some(m => /TPS düzeldi/.test(JSON.stringify(m.body))), 'TPS duzelince uyari guncellendi')
+        ok(discord.messages.find(m => m.channel === D.PANEL).edits > 1, 'panel kendini guncelliyor')
+        ok(day.length === 1 && day[0].file && day[0].file.name === 'grafik.png', 'gunluk ozet saatinde bir kez geldi: ' + clock)
+        await sleep(2500)
+        const full = await info()
+        ok(full.count >= 300, `yeni ihlaller kaydedildi: ${full.count}, ${full.size} KB`)
+        await server.ask('roseac gecmis Sureli', /silinecek: \d\d\.\d\d \d\d:\d\d/).then(() => ok(true, 'gecmiste silinecegi an yaziyor'), x => ok(false, x.message))
+        await sleep(Math.max(0, born + 45000 - Date.now()))
+        ok((await info()).count >= full.count, 'suresi dolmadan silinmedi')
+        await sleep(Math.max(0, born + 86000 - Date.now()))
+        const empty = await info()
+        ok(empty.count === 0, 'suresi dolunca silindi: ' + empty.count)
+        if (database === 'sqlite') ok(empty.size < full.size / 2, `yer geri verildi: ${full.size} -> ${empty.size} KB`)
+        await server.ask('roseac gecmis Sureli', /Kayıt yok/).then(() => ok(true, 'gecmiste artik yok'), x => ok(false, x.message))
+        const logs = path.join(dir, 'plugins', 'RoseAC', 'kayitlar')
+        ok(!fs.readdirSync(logs).some(f => /Sureli/.test(fs.readFileSync(path.join(logs, f), 'utf8'))), 'gunluk dosyadan da silindi')
+        last.end()
+      } catch (x) { ok(false, 'kayitlarin omru: ' + x.message) }
+    }
 
     const status = await server.ask('roseac durum', /yükü: ([\d.]+) ms/).catch(() => null)
     console.log('== Eklenti yuku: ' + (status ? status[1] + ' ms/tik' : '?'))
@@ -1618,7 +1631,8 @@ async function vanishTests ({ server, run, connect, target, tp, F, discord }) {
   await ghost.activateBlock(ghost.blockAt(new Vec3(9, F, 23))).catch(() => {})
   const w = await Promise.race([opened, sleep(6000).then(() => null)])
   await sleep(500)
-  ok(w && /Sessiz bakış/.test(JSON.stringify(w[0].title)) && w[0].slots[0] && w[0].slots[0].count === 5, 'sandigin icini goruyor')
+  // Folia konsoldan /item ile sandiga esya koydurmuyor
+  ok(w && /Sessiz bakış/.test(JSON.stringify(w[0].title)) && (software === 'folia' || (w[0].slots[0] && w[0].slots[0].count === 5)), 'sandigin icini goruyor')
   await Promise.race([ghost.clickWindow(0, 0, 1).catch(() => {}), sleep(1500)])
   await sleep(500)
   if (ghost.currentWindow) ghost.closeWindow(ghost.currentWindow)
@@ -1705,130 +1719,160 @@ async function banTests ({ server, run, connect, target, configFile, hooks, disc
   }
   run('op Hedef')
   listen(target)
+  await sleep(500)
+  // Haberler bildirimi acik yetkiliye gider
+  const alerts = async on => {
+    for (let i = 0; i < 2; i++) {
+      const at = mark(target)
+      target.chat('/roseac bildirim')
+      if (on === /açıldı/.test(await said(target, /Bildirimler (açıldı|kapandı)/, at))) return
+    }
+  }
+  await alerts(true)
+  let rule = null
+  /** Kural oyunda ve yasaksiz. */
+  const ready = async () => {
+    if (banOf('Kural')) { run('unban Kural'); await until('Kural icin af', () => !banOf('Kural')) }
+    if (!rule || rule.gone) { rule = listen(await connect('Kural', 25565)); await sleep(1000) }
+    return rule
+  }
+  /** Bir parca bozulursa digerleri yine denensin. */
+  const part = async (name, fn) => { try { await fn() } catch (x) { ok(false, `Ban, ${name}: ${x.stack || x.message}`) } }
   await configure(t => t.replace('    webhook: ""', '    webhook: "http://127.0.0.1:8199/ban"').replace('    etiket: ""', '    etiket: "@here"'))
   ok(/^ {2}# Banlar ve aflar/m.test(fs.readFileSync(configFile, 'utf8')), 'eski config.yml ban bolumunu aciklamasiyla aldi')
 
-  // Sunucunun eski listesi
-  ok((banOf('EskiBanli') || {}).reason === 'eski listeden', 'sunucunun ban listesi iceri alindi')
-  await refused('EskiBanli', /eski listeden/)
-  await server.ask('unban EskiBanli', /EskiBanli adlı oyuncunun yasağı kaldırıldı/)
-  await sleep(1500)
-  ok(!banOf('EskiBanli') && !/EskiBanli/.test(fs.readFileSync(path.join(dir, 'banned-players.json'), 'utf8')), 'af iki listeyi de temizledi')
+  await part('sunucunun eski listesi', async () => {
+    ok((banOf('EskiBanli') || {}).reason === 'eski listeden', 'sunucunun ban listesi iceri alindi')
+    await refused('EskiBanli', /eski listeden/)
+    await server.ask('unban EskiBanli', /EskiBanli adlı oyuncunun yasağı kaldırıldı/)
+    await sleep(1500)
+    ok(!banOf('EskiBanli') && !/EskiBanli/.test(fs.readFileSync(path.join(dir, 'banned-players.json'), 'utf8')), 'af iki listeyi de temizledi')
+  })
 
-  // Oyundan ban
-  let rule = await connect('Kural', 25565)
-  await sleep(1000)
-  let at = mark(target), from = hooks.length
-  target.chat('/ban Kural 7x Hile')
-  await said(target, /Süre anlaşılamadı: 7x/, at)
-  target.chat('/ban Kural 1h Küfür etti')
-  await until('oyundan atilma', () => rule.gone)
-  await sleep(1200)
-  const row = banOf('Kural') || {}
-  ok(row.reason === 'Küfür etti' && row.who === 'Hedef' && row.source === 'Oyun' && Number(row.until) - Number(row.time) === 3600000, 'veritabanina yazildi: ' + JSON.stringify(row))
-  ok(!rule.wasKicked || (/Küfür etti/.test(rule.wasKicked) && /1 saat/.test(rule.wasKicked) && rule.wasKicked.includes('#' + row.id)), 'ban ekrani: ' + String(rule.wasKicked).replace(/\s+/g, ' ').slice(0, 200))
-  await until('ban webhook', () => posts(/Kural yasaklandı/, from).length === 1)
-  const sent = posts(/Kural yasaklandı/, from)[0][1]
-  ok(/Küfür etti/.test(sent) && /1 saat/.test(sent) && /Hedef/.test(sent) && /@here/.test(sent) && sent.includes('#' + row.id) && !hooks.slice(from).some(([u, b]) => u === '/ceza' && /Kural/.test(b)), 'ban kendi webhook\'una dustu, numarasiyla')
-  at = mark(target)
-  await refused('Kural', /Küfür etti[\s\S]*Kalan/)
-  await said(target, /Yasaklı Kural girmeye çalıştı/, at)
-  await refused('KURAL', /Küfür etti/)
-  target.chat('/bansorgu Kural')
-  await said(target, /Kural yasaklı \(#/, at)
+  await part('oyundan ban', async () => {
+    await ready()
+    let at = mark(target)
+    const from = hooks.length
+    target.chat('/ban Kural 7x Hile')
+    await said(target, /Süre anlaşılamadı: 7x/, at)
+    target.chat('/ban Kural 1h Küfür etti')
+    await until('oyundan atilma', () => rule.gone)
+    await sleep(1200)
+    const row = banOf('Kural') || {}
+    ok(row.reason === 'Küfür etti' && row.who === 'Hedef' && row.source === 'Oyun' && Number(row.until) - Number(row.time) === 3600000, 'veritabanina yazildi: ' + JSON.stringify(row))
+    ok(!rule.wasKicked || (/Küfür etti/.test(rule.wasKicked) && /1 saat/.test(rule.wasKicked) && rule.wasKicked.includes('#' + row.id)), 'ban ekrani: ' + String(rule.wasKicked).replace(/\s+/g, ' ').slice(0, 200))
+    await until('ban webhook', () => posts(/Kural yasaklandı/, from).length === 1)
+    const sent = posts(/Kural yasaklandı/, from)[0][1]
+    ok(/Küfür etti/.test(sent) && /1 saat/.test(sent) && /Hedef/.test(sent) && /@here/.test(sent) && sent.includes('#' + row.id) && !hooks.slice(from).some(([u, b]) => u === '/ceza' && /Kural/.test(b)), 'ban kendi webhook\'una dustu, numarasiyla')
+    at = mark(target)
+    await refused('Kural', /Küfür etti[\s\S]*Kalan/)
+    await said(target, /Yasaklı Kural girmeye çalıştı/, at)
+    await refused('KURAL', /Küfür etti/)
+    target.chat('/bansorgu Kural')
+    await said(target, /Kural yasaklı \(#/, at)
+  })
 
-  // Menu
-  const opened = once(target, 'windowOpen')
-  target.chat('/banlar')
-  const w = await Promise.race([opened, sleep(8000).then(() => null)])
-  await sleep(600)
-  ok(w && /Yasaklılar: \d/.test(JSON.stringify(w[0].title)) && w[0].slots[10] && w[0].slots[10].name === 'player_head' && /Kural/.test(JSON.stringify(w[0].slots[10])) && /Küfür etti/.test(JSON.stringify(w[0].slots[10])), '/banlar menusu')
-  from = hooks.length
-  await Promise.race([target.clickWindow(10, 0, 1).catch(() => {}), sleep(1500)])
-  await until('menuden af', () => !banOf('Kural'))
-  await until('af webhook', () => posts(/Kural affedildi/, from).length === 1)
-  ok(/Affeden[\s\S]*Hedef[\s\S]*Küfür etti/.test(posts(/Kural affedildi/, from)[0][1]), 'Shift + tikla affetti, webhook\'a dustu')
-  if (target.currentWindow) target.closeWindow(target.currentWindow)
-  rule = await connect('Kural', 25565)
-  await sleep(800)
-  ok(!rule.gone, 'affedilen girebiliyor')
+  await part('menu', async () => {
+    if (!banOf('Kural')) { run('ban Kural 1h Küfür etti'); await until('ban', () => banOf('Kural')) }
+    const opened = once(target, 'windowOpen')
+    target.chat('/banlar')
+    const w = await Promise.race([opened, sleep(8000).then(() => null)])
+    await sleep(600)
+    const head = w && w[0].slots.find(i => i && /Kural/.test(JSON.stringify(i)))
+    ok(head && /Yasaklılar: \d/.test(JSON.stringify(w[0].title)) && head.name === 'player_head' && /Küfür etti/.test(JSON.stringify(head)), '/banlar menusu')
+    const from = hooks.length
+    await Promise.race([target.clickWindow(head.slot, 0, 1).catch(() => {}), sleep(1500)])
+    await until('menuden af', () => !banOf('Kural'))
+    await until('af webhook', () => posts(/Kural affedildi/, from).length === 1)
+    const sent = posts(/Kural affedildi/, from)[0][1]
+    ok(/Affeden[\s\S]*Hedef[\s\S]*Küfür etti/.test(sent) && !/@here/.test(sent), 'Shift + tikla affetti, webhook\'a etiketsiz dustu')
+    if (target.currentWindow) target.closeWindow(target.currentWindow)
+    await ready()
+    ok(!rule.gone, 'affedilen girebiliyor')
+  })
 
-  // Suresi dolan
-  from = hooks.length
-  run('ban Kural 6s Kısa ceza')
-  await until('konsoldan ban', () => rule.gone && banOf('Kural'))
-  await refused('Kural', /Kısa ceza/)
-  await until('sure dolunca haber', () => posts(/Kural: yasağının süresi doldu/, from).length === 1, 20000)
-  rule = await connect('Kural', 25565)
-  await sleep(800)
-  ok(!rule.gone, 'suresi dolan girebiliyor, haberi webhook\'a dustu')
+  await part('sureli', async () => {
+    await ready()
+    const from = hooks.length
+    run('ban Kural 8s Kısa ceza')
+    await until('konsoldan ban', () => rule.gone && banOf('Kural'))
+    await refused('Kural', /Kısa ceza/)
+    await until('sure dolunca haber', () => posts(/Kural: yasağının süresi doldu/, from).length === 1, 20000)
+    await ready()
+    ok(!rule.gone, 'suresi dolan girebiliyor, haberi webhook\'a dustu')
+  })
 
-  // Hic girmemis, yetkisiz, yerel IP
-  at = mark(target)
-  target.chat('/ban Hayalet 2d deneme sebebi')
-  await said(target, /Hayalet yasaklandı: 2 gün/, at)
-  if (software !== 'spigot') await said(target, /hiç girmemiş/, at)
-  await refused('Hayalet', /deneme sebebi/)
-  await until('kimligi ogrenildi', () => (banOf('Hayalet') || {}).uuid !== '-')
-  const no = banOf('Hayalet').id
-  target.chat('/unban #' + no + ' yanlislikla')
-  await until('numarayla af', () => !banOf('Hayalet'))
-  ok(banRows(`SELECT kaldirma_sebebi AS why, kaldiran AS who FROM roseac_yasak WHERE id=${no}`)[0].why === 'yanlislikla', 'numarayla affedildi, sebebi yazildi')
-  const heard = listen(rule)
-  at = mark(heard)
-  rule.chat('/ban Hedef')
-  await said(rule, /iznin yok|Unknown|permission/i, at)
-  ok(!banOf('Hedef'), 'yetkisiz ban atamiyor')
-  at = mark(target)
-  target.chat('/banip Kural 1h deneme')
-  await said(target, /kendi ağından, yasaklanamaz/, at)
-  ok(!rule.gone, 'sunucunun kendi adresi yasaklanamiyor')
+  await part('hic girmemis', async () => {
+    const at = mark(target)
+    target.chat('/ban Hayalet 2d deneme sebebi')
+    await said(target, /Hayalet yasaklandı: 2 gün/, at)
+    if (software !== 'spigot') await said(target, /hiç girmemiş/, at)
+    await refused('Hayalet', /deneme sebebi/)
+    await until('kimligi ogrenildi', () => (banOf('Hayalet') || {}).uuid === offlineId('Hayalet'))
+    const no = banOf('Hayalet').id
+    target.chat('/unban #' + no + ' yanlislikla')
+    await until('numarayla af', () => !banOf('Hayalet'))
+    ok(banRows(`SELECT kaldirma_sebebi AS why FROM roseac_yasak WHERE id=${no}`)[0].why === 'yanlislikla', 'numarayla affedildi, sebebi yazildi')
+  })
 
-  // Discord
-  from = hooks.length
-  let r = await discord.command(viewer, 'yasak ver', { oyuncu: 'Kural', sebep: 'x' })
-  ok(/Yetkin yok/.test(r.text), 'izleyici yasaklayamiyor')
-  r = await discord.command(admin, 'yasak ver', { oyuncu: 'Kural', sure: '3d', sebep: 'Discord kararı' })
-  await until('Discord ile ban', () => rule.gone && banOf('Kural'))
-  ok(/3 gün/.test(r.text) && !r.hidden && banOf('Kural').source === 'Discord', '/yasak ver')
-  await until('Discord bani da webhook\'a dustu', () => posts(/Kural yasaklandı/, from).length === 1)
-  r = await discord.command(viewer, 'yasak liste')
-  ok(/Yasaklılar: \d/.test(r.text) && /Kural/.test(r.text) && r.hidden, '/yasak liste')
-  r = await discord.command(viewer, 'yasak bilgi', { oyuncu: 'Kural' })
-  ok(/Discord kararı/.test(r.text) && /Küfür etti/.test(r.text) && /Süresi doldu/.test(r.text), '/yasak bilgi: simdiki ve eski yasaklari')
-  r = await discord.complete(admin, 'yasak kaldir', 'oyuncu', 'kur')
-  ok(r.data.choices.some(c => c.value === 'Kural'), 'yasakli adi tamamlaniyor')
-  r = await discord.command(admin, 'yasak kaldir', { oyuncu: 'Kural', sebep: 'itirazı haklı' })
-  ok(/kaldırıldı/.test(r.text) && !banOf('Kural'), '/yasak kaldir')
-  await until('sebepli af', () => posts(/Kural affedildi[\s\S]*itirazı haklı/, from).length === 1)
-  r = await discord.command(viewer, 'sicil', { oyuncu: 'Kural' })
-  ok(/af\*\* itirazı haklı/.test(r.text), 'af sicile islendi')
+  await part('yetkisiz ve yerel adres', async () => {
+    await ready()
+    let at = mark(rule)
+    rule.chat('/ban Hedef')
+    await said(rule, /iznin yok|Unknown|permission/i, at)
+    ok(!banOf('Hedef'), 'yetkisiz ban atamiyor')
+    at = mark(target)
+    target.chat('/banip Kural 1h deneme')
+    await said(target, /kendi ağından, yasaklanamaz/, at)
+    ok(!rule.gone, 'sunucunun kendi adresi yasaklanamiyor')
+  })
 
-  // Ayri kanal: dugmeleriyle gelir
-  await configure(t => t.replace(/ {4}kanal: ""/, `    kanal: "${D.PUNISH}"`))
-  await sleep(1500)
-  from = discord.messages.length
-  run('ban Kural Kanal denemesi')
-  const card = await until('kanal karti', () => discord.messages.slice(from).find(m => m.channel === D.PUNISH && /Kural yasaklandı/.test(JSON.stringify(m.body))))
-  r = await discord.press(viewer, D.FakeDiscord.button(card.body, 'Yasak geçmişi'))
-  ok(/Kanal denemesi/.test(r.text), 'kart: Yasak geçmişi')
-  r = await discord.press(admin, D.FakeDiscord.button(card.body, 'Affet'))
-  ok(/kaldırıldı/.test(r.text) && !banOf('Kural'), 'kart: Affet')
-  await configure(t => t.replace(`    kanal: "${D.PUNISH}"`, '    kanal: ""'))
+  await part('Discord', async () => {
+    await ready()
+    const from = hooks.length
+    let r = await discord.command(viewer, 'yasak ver', { oyuncu: 'Kural', sebep: 'x' })
+    ok(/Yetkin yok/.test(r.text), 'izleyici yasaklayamiyor')
+    r = await discord.command(admin, 'yasak ver', { oyuncu: 'Kural', sure: '3d', sebep: 'Discord kararı' })
+    await until('Discord ile ban', () => rule.gone && banOf('Kural'))
+    ok(/3 gün/.test(r.text) && !r.hidden && banOf('Kural').source === 'Discord', '/yasak ver')
+    await until('Discord bani da webhook\'a dustu', () => posts(/Kural yasaklandı/, from).length === 1)
+    r = await discord.command(viewer, 'yasak liste')
+    ok(/Yasaklılar: \d/.test(r.text) && /Kural/.test(r.text) && r.hidden, '/yasak liste')
+    r = await discord.command(viewer, 'yasak bilgi', { oyuncu: 'Kural' })
+    ok(/Discord kararı/.test(r.text) && /Küfür etti/.test(r.text) && /Süresi doldu/.test(r.text), '/yasak bilgi: simdiki ve eski yasaklari')
+    r = await discord.complete(admin, 'yasak kaldir', 'oyuncu', 'kur')
+    ok(r.data.choices.some(c => c.value === 'Kural'), 'yasakli adi tamamlaniyor')
+    r = await discord.command(admin, 'yasak kaldir', { oyuncu: 'Kural', sebep: 'itirazı haklı' })
+    ok(/kaldırıldı/.test(r.text) && !banOf('Kural'), '/yasak kaldir')
+    await until('sebepli af', () => posts(/Kural affedildi[\s\S]*itirazı haklı/, from).length === 1)
+    r = await discord.command(viewer, 'sicil', { oyuncu: 'Kural' })
+    ok(/af\*\* itirazı haklı/.test(r.text), 'af sicile islendi')
+  })
 
-  // Gercek adres: yan hesap ve IP yasagi
-  const real = '203.0.113.7'
-  let routed = true
-  try { execFileSync('sudo', ['-n', 'ip', 'addr', 'add', real + '/32', 'dev', 'lo'], { stdio: 'ignore' }) } catch (x) { routed = false }
-  if (!routed) {
-    console.log('    (bu makinede ek adres acilamadi, IP testleri atlandi)')
-  } else {
+  await part('ayri kanal', async () => {
+    await configure(t => t.replace(/ {4}kanal: ""/, `    kanal: "${D.PUNISH}"`))
+    await sleep(1500)
+    const from = discord.messages.length
+    run('ban Kural Kanal denemesi')
+    const card = await until('kanal karti', () => discord.messages.slice(from).find(m => m.channel === D.PUNISH && /Kural yasaklandı/.test(JSON.stringify(m.body))))
+    let r = await discord.press(viewer, D.FakeDiscord.button(card.body, 'Yasak geçmişi'))
+    ok(/Kanal denemesi/.test(r.text), 'kart: Yasak geçmişi')
+    r = await discord.press(admin, D.FakeDiscord.button(card.body, 'Affet'))
+    ok(/kaldırıldı/.test(r.text) && !banOf('Kural'), 'kart: Affet')
+    await configure(t => t.replace(`    kanal: "${D.PUNISH}"`, '    kanal: ""'))
+  })
+
+  await part('yan hesap ve IP', async () => {
+    const real = '203.0.113.7'
+    try { execFileSync('sudo', ['-n', 'ip', 'addr', 'add', real + '/32', 'dev', 'lo'], { stdio: 'ignore' }) } catch (x) {
+      return console.log('    (bu makinede ek adres acilamadi, IP testleri atlandi)')
+    }
     const one = await connect('Asil', 25565, version, real)
     await sleep(800)
     run('ban Asil Hile')
     await until('asil hesap', () => one.gone && (banOf('Asil') || {}).ip === real)
-    at = mark(target)
-    from = discord.messages.length
+    let at = mark(target)
+    const from = discord.messages.length
     const two = await connect('YanHesap', 25565, version, real)
     await said(target, /Yan hesap olabilir: YanHesap, yasaklı Asil/, at)
     await until('Discord haberi', () => discord.messages.slice(from).some(m => m.channel === D.ALERTS && /Yan hesap olabilir: YanHesap/.test(JSON.stringify(m.body))))
@@ -1840,18 +1884,21 @@ async function banTests ({ server, run, connect, target, configFile, hooks, disc
     fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/^yan-hesap: engelle$/m, 'yan-hesap: uyar'))
     await server.ask('roseac yenile', /Ayarlar yenilendi/)
     await server.ask('unban Asil', /yasağı kaldırıldı/)
-    from = hooks.length
+    const web = hooks.length
+    at = mark(target)
     target.chat('/banip YanHesap 1h Toplu hesap')
     await until('IP ile atilma', () => two.gone)
     await refused('Baskasi', /internet adresi yasaklı[\s\S]*Toplu hesap/, real)
-    await until('IP bani webhook', () => posts(/203\.0\.\\+\*/, from).length === 1)
-    ok(!hooks.slice(from).some(([, b]) => b.includes(real)), 'IP adresi Discord\'a acik yazilmadi')
+    await until('IP bani webhook', () => posts(/YanHesap[\s\S]*yasaklandı \(IP\)/, web).length === 1)
+    ok(!hooks.slice(web).some(([, b]) => b.includes(real)), 'IP adresi Discord\'a acik yazilmadi')
     await server.ask('unban ' + real, /yasağı kaldırıldı/)
     const three = await connect('Baskasi', 25565, version, real)
     await sleep(800)
     ok(!three.gone, 'IP yasagi kalkinca girebiliyor')
     three.end()
-  }
+  })
+  await alerts(false)
+  if (rule) rule.end()
   run('deop Hedef')
   await sleep(500)
 }

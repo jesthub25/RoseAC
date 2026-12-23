@@ -5,6 +5,7 @@ import org.bukkit.BanList;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.jestron.roseac.RoseAC;
+import org.jestron.roseac.compat.Compat;
 import org.jestron.roseac.compat.Sched;
 import org.jestron.roseac.config.BanRules;
 import org.jestron.roseac.config.Punishments;
@@ -428,19 +429,27 @@ public final class Bans {
         });
     }
 
-    /** Sunucunun kendi listesinde de varsa oradan silinir; yoksa affedilen yine giremez. @return var miydi */
-    @SuppressWarnings("deprecation")
+    /**
+     * Sunucunun kendi listesinde de varsa oradan silinir; yoksa affedilen yine giremez. Listeye tek tek bakilir:
+     * adi sormak, taninmayan oyuncuda Mojang'i bekletirdi.
+     *
+     * @return var miydi
+     */
+    @SuppressWarnings({"deprecation", "rawtypes", "unchecked"})
     static boolean pardon(String what, boolean ip) {
+        boolean found = false;
         try {
             BanList list = Bukkit.getBanList(ip ? BanList.Type.IP : BanList.Type.NAME);
-            if (!list.isBanned(what)) {
-                return false;
+            for (BanEntry e : new ArrayList<BanEntry>((Collection) list.getBanEntries())) {
+                if (what.equalsIgnoreCase(String.valueOf(e.getTarget()))) {
+                    Compat.pardon(list, e);
+                    found = true;
+                }
             }
-            list.pardon(what);
-            return true;
         } catch (RuntimeException | LinkageError e) {
-            return false;
+            return found;
         }
+        return found;
     }
 
     // ------------------------------------------------------------------ kapida

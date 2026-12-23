@@ -72,6 +72,9 @@ levels.forEach((l, i) => {
     `  en-yuksek-cps: ${l.general[0]}`,
     '  # Bir saniyede konabilecek en fazla blok (FastPlace-A)',
     `  saniyede-blok: ${l.general[1]}`,
+    '  # Üç ya da daha çok savaş koruması (Reach, KillAura, Hitbox...) aynı oyuncuyu birlikte işaretlerse, hiçbiri tek başına',
+    "  # ceza-vl'ye varmasa da ceza uygulanır: hilesini her sınırın biraz altına ayarlayan da yakalanır",
+    `  birlesik-savas: ${l.file !== 'basit'}`,
     '  # Aynı oyuncunun aynı kontrolü için iki bildirim arası en az süre (ms). Aradakiler "x5" olarak toplanır',
     `  bildirim-aralik-ms: ${l.general[2]}`
   ]

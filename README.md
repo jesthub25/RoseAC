@@ -39,6 +39,8 @@ Her düzeyin 60 koruması ayrı ayrı `duzeyler/basit.yml`, `orta.yml`, `zor.yml
 | Paket | BadPackets (3 tür), Transaction, PingSpoof, PacketFlood, Client (yasaklı marka/kanal) |
 | Şüphe | TriggerBot, XRay, AutoFish |
 
+Reach, canavar ve end kristali gibi oyuncu olmayan hedeflerde de çalışır. Üç ve daha çok savaş kontrolü aynı oyuncuyu birlikte işaretlerse tek tek sınıra varmaları beklenmez (`birlesik-savas`). Kesin olmayan üç ayrı belirti birikince yetkililere hile kontrolü önerilir.
+
 **Şüphe** kategorisi, Aim A/C ve AutoClicker B kesin kanıt değildir. Varsayılan olarak yalnızca bildirir; ban için kanıt topla.
 
 ## Yasal oyuncuyu nasıl korur
@@ -64,8 +66,7 @@ Her düzeyin 60 koruması ayrı ayrı `duzeyler/basit.yml`, `orta.yml`, `zor.yml
 | `/roseac izle <oyuncu>` | İzleyici modunda takip et. Tekrar `/roseac izle`: eski yerine ve moduna dön |
 | `/roseac dondur <oyuncu>` | Kontrol için dondur / çöz |
 | `/roseac at <oyuncu> [sebep]` | Sunucudan at |
-| `/roseac ban <oyuncu> [süre] [sebep]` | Yasakla. Süre `7d`, `12h`, `1d12h`; yazılmazsa süresiz |
-| `/roseac af <oyuncu>` | Yasağı kaldır |
+| `/roseac ban`, `af`, `banlar`, `bansorgu`, `vanish` | Aşağıdaki kısa komutların aynısı; onlar başka eklentideyse bunları kullan |
 | `/roseac uyar <oyuncu> [sebep]` | Ekranında uyar, siciline işle |
 | `/roseac sicil <oyuncu>` | Cezaları, uyarıları, notları |
 | `/roseac not <oyuncu> <metin>` | Siciline yalnızca yetkililerin gördüğü not |
@@ -84,6 +85,15 @@ Her düzeyin 60 koruması ayrı ayrı `duzeyler/basit.yml`, `orta.yml`, `zor.yml
 | `/roseac yenile` | Dosyaları yeniden yükle |
 | `/roseac hakkinda` | Sürüm bilgisi |
 | `/roseac komutlar` | Komut listesi (metin) |
+
+| Ban ve vanish | |
+|---|---|
+| `/ban <oyuncu> [süre] [sebep]` | Yasakla. Süre `7d`, `12h`, `1d12h`, `3 gün`; yazılmazsa süresiz |
+| `/unban <oyuncu\|IP\|#numara> [sebep]` | Yasağı kaldır |
+| `/banlar` | Yasaklılar menüsü: sebep, süre, kalan. Shift + tıkla: affet |
+| `/bansorgu <oyuncu>` | Şu anki yasağı ve eski yasakları |
+| `/banip <oyuncu\|IP> [süre] [sebep]` | IP yasağı |
+| `/v`, `/vanish [oyuncu\|liste]` | Gizlen ya da görün; başkasını gizle, gizlileri listele |
 
 | Rapor ve hile kontrolü | |
 |---|---|
@@ -104,6 +114,10 @@ Her düzeyin 60 koruması ayrı ayrı `duzeyler/basit.yml`, `orta.yml`, `zor.yml
 | `roseac.bakim` | op | Bakım modunda girebilir |
 | `roseac.rapormenu` | op | Raporları görür ve kapatır |
 | `roseac.kontrol` | op | Hile kontrolü yapar; bu izni olan kontrole çekilemez |
+| `roseac.ban` | op | Yasaklar, affeder, yasaklıları görür. `roseac.admin`'i yoksa yetkilileri yasaklayamaz |
+| `roseac.vanish` | op | Gizlenir ve gizlileri görür |
+| `roseac.vanish.gor` | op | Yalnızca gizlileri görür |
+| `roseac.vanish.baskasi` | op | Başka bir yetkiliyi gizler |
 | `roseac.rapor` | herkes | `/rapor` kullanabilir |
 | `roseac.muaf` | kimse | Hiç kontrol edilmez. `*` izni verilenlerde de geçerli olur |
 
@@ -114,6 +128,8 @@ Her düzeyin 60 koruması ayrı ayrı `duzeyler/basit.yml`, `orta.yml`, `zor.yml
 - `cezalar.yml`: kick, süreli ban, süresiz ban, konsol komutu, kademeli ceza, ban dalgası
 - `messages.yml`: bütün metinler (`&` ve `&#RRGGBB`). Gül ve RoseAC yazısı en üstte: `gul`, `logo`, `baslik`, `onek`
 - `kontrol.yml`: hile kontrolünün süreleri ve cezaları
+- `yasak.yml`: ban sistemi, yan hesap, komutların kime ait olduğu
+- `vanish.yml`: gizliyken uçuş, eşya, sandık, sohbet
 - `yardim.yml`: `/roseac help` konuları
 
 Ceza değiştirme örneği (`duzeyler/orta.yml`): Reach A yakalanınca 7 gün ban.
@@ -124,7 +140,7 @@ Reach-A:
   ceza-vl: 12
 ```
 
-LiteBans gibi bir eklenti kullanıyorsan `cezalar.yml` içinde `komutlar` satırını doldur:
+Banlar RoseAC'nin kendi sisteminde durur (aşağıda). LiteBans gibi bir eklenti kullanmak istersen `cezalar.yml` içinde `komutlar` satırını doldur:
 
 ```yaml
   gecici-ban:
@@ -138,6 +154,26 @@ yetkili:
   ban-komutlari: ["ban {oyuncu} {sure-kisa} {sebep}"]
   af-komutlari: ["unban {oyuncu}"]
 ```
+
+### Ban sistemi
+
+Banlar `plugins/RoseAC/yasaklar.db` dosyasında, kayıtlardan ayrı durur; `kayit.veritabani: mysql` ise MySQL'de durur ve aynı veritabanını kullanan sunucularda ortaktır (başka sunucuda atılan ban en geç 10 saniyede burada da geçerli olur). SQLite'tan MySQL'e geçince eski banlar taşınır. Sunucunun kendi ban listesi açılışta içeri alınır.
+
+- Oyunda olmayan, hatta hiç girmemiş oyuncu da yasaklanabilir. Adının büyük küçük harfini değiştirerek giremez
+- Kaldırılan ve süresi dolan banlar silinmez, `/bansorgu` ile görünür
+- **Yan hesap:** yasaklının IP'sinden başka hesap girince haber verilir; `yan-hesap: engelle` yaparsan giremez, `kapali` yaparsan IP saklanmaz
+- LiteBans, AdvancedBan gibi bir ban eklentisi varsa `/ban` ona bırakılır (`yasak.yml` → `komutlar`)
+
+**Discord'a düşmesi:** `config.yml` → `discord.ban.webhook` satırına webhook adresini yaz. Komutla, menüden, hile korumasından, hile kontrolünden ya da Discord'dan atılan her ban, her af ve süresi dolan her yasak oraya düşer. Bot kullanıyorsan `discord.ban.kanal` ile ayrı kanal seç; mesajın altında **Affet** ve **Yasak geçmişi** düğmeleri olur. İkisi de boşsa cezaların gittiği yere düşer.
+
+### Vanish
+
+`/v` yazınca `roseac.vanish.gor` izni olmayan kimse seni göremez, oyuncu listesinde ve komut tamamlamada adını bulamaz, sana `/msg` atamaz (oyuncu yokmuş gibi cevap alır). Sunucu listesindeki sayıya ve Discord paneline girmezsin.
+
+- Uçuş kendiliğinden açılır, çıkınca kapanır; havada çıkarsan düşme hasarı almazsın
+- Gizliyken oyundan çıkıp girsen de gizli kalırsın, giriş ve çıkış mesajın kimseye görünmez
+- Yerden eşya almaz, eşya atmaz, hasar almaz, oyuncuya vuramazsın. Sandıklar kapağı oynamadan açılır
+- Sohbete yanlışlıkla yazmayasın diye mesaj gönderilmez; yazmak için başına `!` koy
 
 ### Kayıtların süresi
 
@@ -209,7 +245,10 @@ Token şifre gibidir: kimseyle paylaşma, sızarsa **Reset Token** ile yenile. B
 | Botta ne var | |
 |---|---|
 | Canlı uyarı kartı | Bir oyuncunun uyarıları tek mesajda güncellenir. Altında Profil, Geçmiş, Dondur, At, Yasakla düğmeleri |
-| Ceza mesajı | Sebep, kontrol, ölçümler; altında Geçmiş ve Affet |
+| Ceza mesajı | Atılmalar: sebep, kontrol, ölçümler |
+| Ban mesajı | Her ban, af ve süresi dolan yasak; altında Affet ve Yasak geçmişi |
+| `/yasak` | ver, kaldir, liste, bilgi, ip |
+| `/vanish` | liste, ac, kapat |
 | `/roseac` | durum, oyuncular, profil, gecmis, sicil, envanter, ozet, grafik, raporlar, dondur, at, ban, af, uyar, not, temiz, sifirla, muaf, mesaj, duyuru, koruma, duzey, yenile, yardim |
 | `/konsol` | Sunucu konsolunda komut çalıştırır, çıktısını gösterir. Yazarken tamamlar, tehlikeli komutta onay ister, kısayol düğmeleri vardır |
 | Konsol kanalı | Konsol canlı akar; istersen o kanala yazılan mesaj komut olur. IP adresleri `***` görünür |

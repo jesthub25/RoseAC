@@ -1,5 +1,7 @@
 package org.jestron.roseac.compat;
 
+import org.bukkit.BanEntry;
+import org.bukkit.BanList;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -47,6 +49,7 @@ public final class Compat {
     private static final Method COLLISION_SHAPE = method(Block.class, "getCollisionShape");
     private static final Method BRAND = method(Player.class, "getClientBrandName");
     private static final Method PING = method(Player.class, "getPing");
+    private static final Method ENTRY_REMOVE = method(BanEntry.class, "remove");
     private static final Method STOPPING = method(Bukkit.class, "isStopping");
     private static final Method OFFLINE_CACHED = method(Bukkit.class, "getOfflinePlayerIfCached", String.class);
     private static final Method TELEPORT_ASYNC = method(org.bukkit.entity.Entity.class, "teleportAsync", org.bukkit.Location.class);
@@ -187,6 +190,20 @@ public final class Compat {
         } catch (ReflectiveOperationException e) {
             return false;
         }
+    }
+
+    /** Sunucunun yasak listesinden bir kaydi siler; 1.20'den beri kayit kendini kimligiyle siler. */
+    @SuppressWarnings({"deprecation", "rawtypes"})
+    public static void pardon(BanList list, BanEntry e) {
+        if (ENTRY_REMOVE != null) {
+            try {
+                ENTRY_REMOVE.invoke(e);
+                return;
+            } catch (ReflectiveOperationException ignored) {
+                // Adiyla silinir
+            }
+        }
+        list.pardon(String.valueOf(e.getTarget()));
     }
 
     /** Daha once girmis oyuncunun kimligi; bilinmiyorsa null. Mojang'a sorup sunucuyu bekletmez, bu yuzden yalniz Paper'da bilinir. */
