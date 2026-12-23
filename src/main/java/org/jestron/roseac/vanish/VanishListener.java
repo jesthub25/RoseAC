@@ -1,0 +1,414 @@
+package org.jestron.roseac.vanish;
+
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.block.BlockState;
+import org.bukkit.block.Container;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
+import org.bukkit.event.Cancellable;
+import org.bukkit.event.Event;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.entity.EntityTargetEvent;
+import org.bukkit.event.entity.FoodLevelChangeEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.AsyncPlayerChatEvent;
+import org.bukkit.event.player.PlayerAdvancementDoneEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
+import org.bukkit.event.player.PlayerDropItemEvent;
+import org.bukkit.event.player.PlayerGameModeChangeEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerPickupArrowEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.event.server.ServerListPingEvent;
+import org.bukkit.event.server.TabCompleteEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.inventory.ItemStack;
+import org.jestron.roseac.RoseAC;
+
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Set;
+
+/** Gizli yetkilinin iz birakmamasi. Yalnizca gizli biri varken kayitlidir. */
+final class VanishListener implements Listener {
+
+    /** Ozel mesaj komutlari. */
+    static final Set<String> WHISPERS = new HashSet<>(Arrays.asList("msg", "tell", "w", "m", "t", "whisper", "pm", "dm", "mesaj", "ozelmesaj", "fisilda", "fısılda", "emsg", "etell", "epm", "ewhisper"));
+
+    /** Sessiz bakista sandigin kopyasi; icinden esya alinmaz. */
+    private static final class Look implements InventoryHolder {
+        private Inventory inventory;
+
+        @Override
+        public Inventory getInventory() {
+            return inventory;
+        }
+    }
+
+    private final RoseAC plugin;
+    private final Vanish vanish;
+
+    VanishListener(RoseAC plugin, Vanish vanish) {
+        this.plugin = plugin;
+        this.vanish = vanish;
+    }
+
+    private void stop(Entity who, Cancellable e) {
+        if (who instanceof Player && vanish.is((Player) who)) {
+            e.setCancelled(true);
+        }
+    }
+
+    // ------------------------------------------------------------------ giris ve cikis
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onJoin(PlayerJoinEvent e) {
+        if (vanish.join(e.getPlayer())) {
+            e.setJoinMessage(null);
+        }
+    }
+
+    /** Karsilama eklentileri iletiyi sonradan yazar. */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onJoined(PlayerJoinEvent e) {
+        if (vanish.is(e.getPlayer())) {
+            e.setJoinMessage(null);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onJoinedLast(PlayerJoinEvent e) {
+        onJoined(e);
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onQuit(PlayerQuitEvent e) {
+        if (vanish.is(e.getPlayer())) {
+            e.setQuitMessage(null);
+        }
+        vanish.quit(e.getPlayer());
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onQuitLate(PlayerQuitEvent e) {
+        if (vanish.is(e.getPlayer())) {
+            e.setQuitMessage(null);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onQuitLast(PlayerQuitEvent e) {
+        onQuitLate(e);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onPing(ServerListPingEvent e) {
+        try {
+            for (Iterator<Player> i = e.iterator(); i.hasNext(); ) {
+                if (vanish.is(i.next())) {
+                    i.remove();
+                }
+            }
+        } catch (UnsupportedOperationException | IllegalStateException ignored) {
+            // Bu sunucu yazilimi listeyi degistirtmiyor
+        }
+    }
+
+    // ------------------------------------------------------------------ yazisma
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onCommand(PlayerCommandPreprocessEvent e) {
+        Player p = e.getPlayer();
+        VanishRules r = vanish.rules();
+        String label = Masking.label(e.getMessage());
+        if (r.replies.contains(label) && vanish.lost(p)) {
+            e.setCancelled(true);
+            plugin.messages().send(p, "vanish.cevap-yok");
+            return;
+        }
+        if (!r.nameCommands.contains(label)) {
+            return;
+        }
+        String masked = Masking.mask(e.getMessage(), r.nameCommands, n -> {
+            // Komutlar adin basini yazmayi da kabul eder
+            Player t = Bukkit.getPlayerExact(n);
+            t = t == null ? Bukkit.getPlayer(n) : t;
+            return t != null && !vanish.sees(p, t);
+        });
+        if (masked != null) {
+            e.setMessage(masked);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onComplete(TabCompleteEvent e) {
+        if (!(e.getSender() instanceof Player)) {
+            return;
+        }
+        List<String> names = new ArrayList<>();
+        for (Player v : vanish.online()) {
+            if (!vanish.sees(e.getSender(), v)) {
+                names.add(v.getName());
+            }
+        }
+        if (!names.isEmpty() && e.getCompletions().stream().anyMatch(names::contains)) {
+            List<String> left = new ArrayList<>(e.getCompletions());
+            left.removeAll(names);
+            e.setCompletions(left);
+        }
+    }
+
+    /** Genel sohbete dalginlikla yazinca burada oldugu anlasilmasin. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onChat(AsyncPlayerChatEvent e) {
+        Player p = e.getPlayer();
+        String mark = vanish.rules().chatMark, text = e.getMessage();
+        if (mark.isEmpty() || !vanish.is(p) || plugin.controls().by(p) != null) {
+            return;
+        }
+        if (text.startsWith(mark) && text.length() > mark.length()) {
+            e.setMessage(text.substring(mark.length()).trim());
+        } else {
+            e.setCancelled(true);
+            plugin.messages().send(p, "vanish.sohbet", "isaret", mark);
+        }
+    }
+
+    // ------------------------------------------------------------------ esya
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onPickup(EntityPickupItemEvent e) {
+        if (!vanish.rules().pickup) {
+            stop(e.getEntity(), e);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onArrow(PlayerPickupArrowEvent e) {
+        if (!vanish.rules().pickup) {
+            stop(e.getPlayer(), e);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onDrop(PlayerDropItemEvent e) {
+        if (!vanish.rules().drop && vanish.is(e.getPlayer())) {
+            e.setCancelled(true);
+            plugin.messages().send(e.getPlayer(), "vanish.esya-atamazsin");
+        }
+    }
+
+    // ------------------------------------------------------------------ dunya
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onDamage(EntityDamageEvent e) {
+        if (!(e.getEntity() instanceof Player)) {
+            return;
+        }
+        Player p = (Player) e.getEntity();
+        if (e.getCause() == EntityDamageEvent.DamageCause.FALL && vanish.landing(p)) {
+            e.setCancelled(true);
+            return;
+        }
+        // Bosluk ve /kill isler
+        String cause = e.getCause().name();
+        if (!vanish.rules().damage && vanish.is(p) && !Arrays.asList("VOID", "KILL", "SUICIDE").contains(cause)) {
+            e.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onHit(EntityDamageByEntityEvent e) {
+        Entity by = e.getDamager();
+        if (by instanceof Projectile && ((Projectile) by).getShooter() instanceof Entity) {
+            by = (Entity) ((Projectile) by).getShooter();
+        }
+        if (!vanish.rules().hit && e.getEntity() instanceof Player && by instanceof Player && vanish.is((Player) by)) {
+            e.setCancelled(true);
+            plugin.messages().send(by, "vanish.vuramazsin");
+        }
+    }
+
+    /** Canavarlar ve deneyim kureleri pesine dusmesin. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onTarget(EntityTargetEvent e) {
+        stop(e.getTarget(), e);
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onHunger(FoodLevelChangeEvent e) {
+        if (e.getEntity() instanceof Player && e.getFoodLevel() < ((Player) e.getEntity()).getFoodLevel()) {
+            stop(e.getEntity(), e);
+        }
+    }
+
+    /** Basinc plakasi, tuzak teli, ekili tarla. */
+    @EventHandler(priority = EventPriority.LOW)
+    public void onStep(PlayerInteractEvent e) {
+        if (e.getAction() == Action.PHYSICAL) {
+            stop(e.getPlayer(), e);
+        }
+    }
+
+    private static boolean loud(Material m) {
+        return m == Material.CHEST || m == Material.TRAPPED_CHEST || m == Material.BARREL || m.name().endsWith("SHULKER_BOX") || m.name().endsWith("COPPER_CHEST");
+    }
+
+    /** Sandik kapagi ve sesi cevredekilere belli olmasin: icindekilerin kopyasi gosterilir. */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onChest(PlayerInteractEvent e) {
+        Player p = e.getPlayer();
+        if (e.getAction() != Action.RIGHT_CLICK_BLOCK || e.getClickedBlock() == null || !vanish.rules().quietChests || !vanish.is(p) || p.isSneaking()
+                || e.useInteractedBlock() == Event.Result.DENY) {
+            return;
+        }
+        Material m = e.getClickedBlock().getType();
+        if (m == Material.ENDER_CHEST) {
+            e.setCancelled(true);
+            if (e.getHand() == EquipmentSlot.HAND) {
+                p.openInventory(p.getEnderChest());
+            }
+            return;
+        }
+        if (!loud(m)) {
+            return;
+        }
+        BlockState s = e.getClickedBlock().getState();
+        if (!(s instanceof Container)) {
+            return;
+        }
+        e.setCancelled(true);
+        if (e.getHand() != EquipmentSlot.HAND) {
+            return;
+        }
+        Inventory from = ((Container) s).getInventory();
+        Look look = new Look();
+        look.inventory = Bukkit.createInventory(look, from.getSize(), plugin.messages().text("vanish.sandik"));
+        for (int i = 0; i < from.getSize(); i++) {
+            ItemStack x = from.getItem(i);
+            look.inventory.setItem(i, x == null ? null : x.clone());
+        }
+        p.openInventory(look.inventory);
+        plugin.messages().send(p, "vanish.sessiz-bakis");
+    }
+
+    @EventHandler(priority = EventPriority.LOW)
+    public void onClick(InventoryClickEvent e) {
+        if (e.getInventory().getHolder() instanceof Look) {
+            e.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOW)
+    public void onDrag(InventoryDragEvent e) {
+        if (e.getInventory().getHolder() instanceof Look) {
+            e.setCancelled(true);
+        }
+    }
+
+    // ------------------------------------------------------------------ durum degisimleri
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onMode(PlayerGameModeChangeEvent e) {
+        if (vanish.is(e.getPlayer())) {
+            vanish.again(e.getPlayer());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onWorld(PlayerChangedWorldEvent e) {
+        if (vanish.is(e.getPlayer())) {
+            vanish.again(e.getPlayer());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onRespawn(PlayerRespawnEvent e) {
+        if (vanish.is(e.getPlayer())) {
+            vanish.again(e.getPlayer());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onDeath(PlayerDeathEvent e) {
+        if (vanish.is(e.getEntity())) {
+            e.setDeathMessage(null);
+            if (!vanish.rules().drop) {
+                // Yere esya sacilmaz, envanteri kalir
+                e.setKeepInventory(true);
+                e.setKeepLevel(true);
+                e.getDrops().clear();
+                e.setDroppedExp(0);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ surume gore degisen olaylar
+
+    /** Yalniz bazi sunucularda bulunan olaylar. */
+    void optional() {
+        hook("com.destroystokyo.paper.event.player.PlayerPickupExperienceEvent", "getPlayer");
+        // Sculk algilayicisi
+        hook("org.bukkit.event.block.BlockReceiveGameEvent", "getEntity");
+        silence();
+    }
+
+    private void hook(String event, String who) {
+        try {
+            Class<? extends Event> c = Class.forName(event).asSubclass(Event.class);
+            Method m = c.getMethod(who);
+            Bukkit.getPluginManager().registerEvent(c, this, EventPriority.LOW, (l, e) -> {
+                if (!c.isInstance(e) || c.getName().contains("Experience") && vanish.rules().pickup) {
+                    return;
+                }
+                try {
+                    Object o = m.invoke(e);
+                    if (o instanceof Player) {
+                        stop((Player) o, (Cancellable) e);
+                    }
+                } catch (ReflectiveOperationException x) {
+                    plugin.error(x);
+                }
+            }, plugin, true);
+        } catch (ReflectiveOperationException | LinkageError ignored) {
+            // Bu surumde yok
+        }
+    }
+
+    /** Basarim duyurusu; Paper'da kapatilabilir. */
+    private void silence() {
+        for (Method m : PlayerAdvancementDoneEvent.class.getMethods()) {
+            if (m.getName().equals("message") && m.getParameterCount() == 1) {
+                Bukkit.getPluginManager().registerEvent(PlayerAdvancementDoneEvent.class, this, EventPriority.HIGHEST, (l, e) -> {
+                    if (e instanceof PlayerAdvancementDoneEvent && vanish.is(((PlayerAdvancementDoneEvent) e).getPlayer())) {
+                        try {
+                            m.invoke(e, new Object[]{null});
+                        } catch (ReflectiveOperationException x) {
+                            plugin.error(x);
+                        }
+                    }
+                }, plugin);
+                return;
+            }
+        }
+    }
+}

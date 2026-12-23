@@ -479,7 +479,7 @@ final class Bot implements Gateway.Watcher {
     }
 
     private String status() {
-        return Look.cut(plugin.settings().botStatus.replace("{oyuncu}", String.valueOf(plugin.all().size()))
+        return Look.cut(plugin.settings().botStatus.replace("{oyuncu}", String.valueOf(plugin.vanish().visible(plugin.all().size())))
                 .replace("{tps}", String.format(Locale.ROOT, "%.0f", plugin.health().tps())).replace("{uyari}", String.valueOf(plugin.violations().total.get())), 120);
     }
 

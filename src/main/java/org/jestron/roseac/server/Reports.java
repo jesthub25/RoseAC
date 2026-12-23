@@ -174,6 +174,10 @@ public final class Reports {
 
     /** Oyuncu cikiyor: yarim saat daha adiyla raporlanabilir. */
     public void left(Player p, PlayerData d) {
+        if (plugin.vanish().is(p)) {
+            // Gizli yetkilinin az once burada oldugu rapordan anlasilmasin
+            return;
+        }
         long now = System.currentTimeMillis();
         gone.values().removeIf(t -> now - t.left > REMEMBER);
         gone.put(p.getName().toLowerCase(Locale.ROOT), new Target(p, d, now));

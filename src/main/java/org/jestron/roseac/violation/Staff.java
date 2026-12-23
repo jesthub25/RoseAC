@@ -1,7 +1,5 @@
 package org.jestron.roseac.violation;
 
-import org.bukkit.BanEntry;
-import org.bukkit.BanList;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
@@ -11,13 +9,14 @@ import org.bukkit.entity.Player;
 import org.jestron.roseac.RoseAC;
 import org.jestron.roseac.compat.Compat;
 import org.jestron.roseac.compat.Sched;
+import org.jestron.roseac.config.BanRules;
 import org.jestron.roseac.config.Messages;
 import org.jestron.roseac.config.Punishments;
 import org.jestron.roseac.data.PlayerData;
 import org.jestron.roseac.server.Countdown;
 
 import java.util.Arrays;
-import java.util.Date;
+import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
 
@@ -54,7 +53,7 @@ public final class Staff {
         public Actor(CommandSender sender) {
             this.name = sender.getName();
             this.sender = sender;
-            this.top = true;
+            this.top = !(sender instanceof Player) || sender.hasPermission("roseac.admin");
         }
 
         /** Hile kontrolunun sonucu: yetkilinin adiyla, ama Discord'dan gelmis gibi duyurulmadan. */
@@ -154,8 +153,12 @@ public final class Staff {
         return done(by, "komut.atildi", "oyuncu", p.getName(), "sebep", reason);
     }
 
+    /** Yasaklar baska bir eklentinin komutlariyla mi veriliyor (cezalar.yml > yetkili). */
+    public boolean foreign() {
+        return !plugin.punishments().banCommands.isEmpty();
+    }
+
     /** @param ms 0 = suresiz */
-    @SuppressWarnings("deprecation")
     public Result ban(Actor by, String wanted, long ms, String why) {
         Player p = find(wanted);
         Result no = blocked(by, wanted, p);
@@ -163,43 +166,132 @@ public final class Staff {
             return no;
         }
         String name = p == null ? wanted : p.getName(), reason = reason(why), duration = Punishments.format(ms);
-        String uuid = p == null ? "-" : p.getUniqueId().toString();
-        List<String> commands = plugin.punishments().banCommands;
+        UUID id = p == null ? Compat.cachedId(wanted) : p.getUniqueId();
         plugin.controls().banned(name, by.name);
-        if (commands.isEmpty()) {
-            BanEntry e = Bukkit.getBanList(BanList.Type.NAME).addBan(name, reason, ms > 0 ? new Date(System.currentTimeMillis() + ms) : null, by.name);
-            if (e == null) {
-                return fail("komut.taninmiyor", "oyuncu", name);
-            }
-            if (p != null) {
-                String text = plugin.messages().text("ban.mesaj", "sebep", reason, "sure", duration, "kontrol", "", "oyuncu", name);
-                Sched.player(plugin, p, () -> p.kickPlayer(text));
-            }
+        Ban b = new Ban(id == null ? null : id.toString(), name, keepAddress(p), reason, by.name, source(by), System.currentTimeMillis(), ms);
+        if (foreign()) {
+            dispatch(plugin.punishments().banCommands, by, name, b.uuid, reason, ms);
         } else {
-            dispatch(commands, by, name, uuid, reason, ms);
+            plugin.bans().place(b, "");
         }
         plugin.punisher().forget(name);
-        report(by, name, uuid, "yetkili-ban", "yasaklandı", reason, duration, true);
-        return done(by, "komut.yasaklandi", "oyuncu", name, "sure", duration, "sebep", reason);
+        plugin.log().punishment(new Violations.Record(name, b.uuid, by.name, duration), "yetkili-ban", reason);
+        plugin.discord().ban(b, null);
+        if (plugin.banRules().announce && !by.quiet) {
+            Compat.broadcast(plugin.messages().text("yasak.duyuru", "oyuncu", name, "sebep", reason, "sure", duration, "yetkili", by.name));
+        }
+        Result out = done(by, "komut.yasaklandi", "oyuncu", name, "sure", duration, "sebep", reason);
+        // Yazim yanlisi olabilir: ad yine de yasaklidir
+        return id == null && Compat.knowsPlayers() ? new Result(true, out.text + "\n" + plugin.messages().text("yasak.hic-girmemis", "oyuncu", name)) : out;
     }
 
-    @SuppressWarnings("deprecation")
+    private String keepAddress(Player p) {
+        String ip = p == null || plugin.banRules().neighbours == BanRules.Neighbours.KAPALI ? "" : Bans.address(p);
+        return Bans.local(ip) ? "" : ip;
+    }
+
+    private static String source(Actor by) {
+        return by.quiet ? "Hile kontrolü" : by.sender == null ? "Discord" : by.sender instanceof Player ? "Oyun" : "Konsol";
+    }
+
+    /** @param wanted cevrimici oyuncu ya da IP adresi */
+    public Result banAddress(Actor by, String wanted, long ms, String why) {
+        Player p = find(wanted);
+        String ip = p == null ? wanted : Bans.address(p);
+        if (p == null && !wanted.matches("[0-9a-fA-F]*[.:][0-9a-fA-F.:]+")) {
+            return fail("yasak.ip-kime", "deger", wanted);
+        }
+        if (p != null) {
+            Result no = blocked(by, p.getName(), p);
+            if (no != null) {
+                return no;
+            }
+        }
+        if (Bans.local(ip)) {
+            return fail("yasak.ip-yerel");
+        }
+        for (Player o : Bukkit.getOnlinePlayers()) {
+            if (Bans.address(o).equals(ip) && (o.hasPermission("roseac.admin") || o.equals(by.sender))) {
+                return fail("komut.korumali", "oyuncu", o.getName());
+            }
+        }
+        String reason = reason(why), duration = Punishments.format(ms);
+        Ban b = new Ban(Ban.ADDRESS, p == null ? "" : p.getName(), ip, reason, by.name, source(by), System.currentTimeMillis(), ms);
+        plugin.bans().place(b, "");
+        if (p != null) {
+            plugin.controls().banned(p.getName(), by.name);
+            plugin.log().punishment(new Violations.Record(p.getName(), p.getUniqueId().toString(), by.name, duration), "ip-ban", reason);
+        }
+        plugin.discord().ban(b, null);
+        return done(by, "yasak.ip-yasaklandi", "adres", b.shown(), "sure", duration, "sebep", reason);
+    }
+
     public Result unban(Actor by, String name) {
-        if (!valid(name)) {
-            return fail("komut.gecersiz", "deger", name);
+        return unban(by, name, "");
+    }
+
+    /** @param what oyuncu adi, IP adresi ya da yasak numarasi (#12) */
+    public Result unban(Actor by, String what, String why) {
+        boolean ip = what.matches("[0-9a-fA-F]*[.:][0-9a-fA-F.:]+") && !Bans.local(what), number = what.matches("#\\d{1,18}");
+        if (!valid(what) && !ip && !number) {
+            return fail("komut.gecersiz", "deger", what);
         }
-        boolean waiting = plugin.punisher().forget(name), commands = !plugin.punishments().unbanCommands.isEmpty();
-        BanList list = Bukkit.getBanList(BanList.Type.NAME);
-        boolean banned = list.isBanned(name);
-        if (banned) {
-            list.pardon(name);
+        String reason = why == null || why.trim().isEmpty() ? "" : reason(why);
+        boolean waiting = plugin.punisher().forget(what);
+        List<Ban> ended = plugin.bans().remove(what, by.name, reason);
+        boolean listed = !number && Bans.pardon(what, ip);
+        for (Ban b : ended) {
+            Bans.pardon(b.address() ? b.ip : b.name, b.address());
         }
+        boolean commands = !ip && !number && !plugin.punishments().unbanCommands.isEmpty();
         if (commands) {
-            dispatch(plugin.punishments().unbanCommands, by, name, "-", "", 0);
-        } else if (!banned && !waiting) {
-            return fail("komut.yasakli-degil", "oyuncu", name);
+            dispatch(plugin.punishments().unbanCommands, by, what, ended.isEmpty() ? "-" : ended.get(0).uuid, reason, 0);
+        } else if (ended.isEmpty() && !listed && !waiting) {
+            return fail("komut.yasakli-degil", "oyuncu", what);
         }
-        return done(by, "komut.affedildi", "oyuncu", name);
+        if (ended.isEmpty()) {
+            Ban b = new Ban(ip ? Ban.ADDRESS : null, ip ? "" : what, ip ? what : "", "", "", source(by), System.currentTimeMillis(), 0);
+            b.removedBy = by.name;
+            b.removedAt = b.time;
+            b.removedReason = reason;
+            ended = Collections.singletonList(b);
+        }
+        for (Ban b : ended) {
+            plugin.log().punishment(new Violations.Record(b.name.isEmpty() ? b.shown() : b.name, b.uuid, by.name, ""), "af", reason.isEmpty() ? "Yasağı kaldırıldı" : reason);
+            plugin.discord().unban(b, false);
+        }
+        return done(by, "komut.affedildi", "oyuncu", number || ip ? ended.get(0).shown() : ended.get(0).name);
+    }
+
+    /** Cevrimici yetkiliyi gizler ya da gosterir. @param on null: tersine cevir */
+    public Result vanish(Actor by, String name, Boolean on) {
+        Player p = find(name);
+        if (p == null) {
+            return fail("komut.oyuncu-yok", "oyuncu", name);
+        }
+        boolean want = on == null ? !plugin.vanish().is(p) : on, self = p.equals(by.sender);
+        if (want && !p.hasPermission("roseac.vanish")) {
+            return fail("vanish.izni-yok", "oyuncu", p.getName());
+        }
+        if (!plugin.vanish().set(p, want)) {
+            return fail(want ? "vanish.zaten-gizli" : "vanish.zaten-acik", "oyuncu", p.getName());
+        }
+        if (!self) {
+            plugin.messages().send(p, want ? "vanish.acildi" : "vanish.kapandi");
+        }
+        if (plugin.vanishRules().tellStaff()) {
+            String text = plugin.messages().text(want ? "vanish.haber-acik" : "vanish.haber-kapali", "oyuncu", p.getName());
+            for (Player o : Bukkit.getOnlinePlayers()) {
+                if (!o.equals(p) && !o.equals(by.sender) && o.hasPermission("roseac.vanish.gor")) {
+                    o.sendMessage(text);
+                }
+            }
+        }
+        if (self) {
+            plugin.getLogger().info(p.getName() + (want ? " vanish'e geçti" : " vanish'ten çıktı"));
+            return new Result(true, plugin.messages().text(want ? "vanish.acildi" : "vanish.kapandi"));
+        }
+        return done(by, want ? "vanish.baskasi-acik" : "vanish.baskasi-kapali", "oyuncu", p.getName());
     }
 
     private void dispatch(List<String> commands, Actor by, String name, String uuid, String reason, long ms) {

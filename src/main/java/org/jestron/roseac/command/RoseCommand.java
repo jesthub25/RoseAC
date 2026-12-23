@@ -41,16 +41,20 @@ import java.util.Locale;
 /** /roseac */
 public final class RoseCommand implements TabExecutor {
 
-    private static final List<String> SUBS = Arrays.asList("help", "menu", "duzey", "bildirim", "ayrinti", "profil", "gecmis", "git", "izle", "dondur", "at", "ban", "af",
+    private static final List<String> SUBS = Arrays.asList("help", "menu", "duzey", "bildirim", "ayrinti", "profil", "gecmis", "git", "izle", "dondur", "at", "ban", "af", "banlar", "bansorgu", "vanish",
             "uyar", "not", "sicil", "raporlar", "temiz", "muaf", "sifirla", "kontrol", "durum", "kayit", "yenile", "bakim", "kapat", "discord", "bagla", "webhook", "bandalgasi",
             "hakkinda", "komutlar");
     private static final List<String> WATCH = Arrays.asList("help", "menu", "duzey", "bildirim", "ayrinti", "profil", "gecmis", "git", "sicil", "raporlar", "durum", "kayit", "bagla",
             "hakkinda", "komutlar");
 
     private final RoseAC plugin;
+    private final BanCommand bans;
+    private final VanishCommand vanish;
 
     public RoseCommand(RoseAC plugin) {
         this.plugin = plugin;
+        this.bans = new BanCommand(plugin);
+        this.vanish = new VanishCommand(plugin);
     }
 
     /** Ingilizce ve Turkce karakterli yazimlar. */
@@ -97,6 +101,13 @@ public final class RoseCommand implements TabExecutor {
                 return "at";
             case "yasakla":
                 return "ban";
+            case "bans":
+            case "yasaklar":
+                return "banlar";
+            case "baninfo":
+                return "bansorgu";
+            case "v":
+                return "vanish";
             case "affet":
             case "unban":
             case "pardon":
@@ -154,13 +165,13 @@ public final class RoseCommand implements TabExecutor {
 
     @Override
     public boolean onCommand(CommandSender s, Command command, String label, String[] a) {
-        if (!s.hasPermission("roseac.izle") && !s.hasPermission("roseac.bildirim")) {
+        if (!s.hasPermission("roseac.izle") && !s.hasPermission("roseac.bildirim") && !s.hasPermission("roseac.ban") && !s.hasPermission("roseac.vanish")) {
             say(s, "komut.izin-yok");
             return true;
         }
         String sub = a.length == 0 ? "help" : name(a[0]);
         boolean needsAdmin = SUBS.contains(sub) && !WATCH.contains(sub);
-        String need = needsAdmin ? "roseac.admin" : sub.equals("bildirim") || sub.equals("ayrinti") ? "roseac.bildirim" : "roseac.izle";
+        String need = Arrays.asList("ban", "af", "banlar", "bansorgu").contains(sub) ? "roseac.ban" : sub.equals("vanish") ? "roseac.vanish" : needsAdmin ? "roseac.admin" : sub.equals("bildirim") || sub.equals("ayrinti") ? "roseac.bildirim" : "roseac.izle";
         if (!SUBS.contains(sub)) {
             sub = "komutlar";
         }
@@ -219,15 +230,13 @@ public final class RoseCommand implements TabExecutor {
                 }
                 break;
             case "ban":
-                if (named(s, a, "/roseac ban <oyuncu> [süre] [sebep]")) {
-                    boolean timed = a.length > 2 && (Punishments.duration(a[2]) > 0 || Arrays.asList("0", "süresiz", "suresiz", "kalici", "kalıcı", "perm").contains(a[2].toLowerCase(Locale.ROOT)));
-                    answer(s, plugin.staff().ban(new Staff.Actor(s), a[1], timed ? Punishments.duration(a[2]) : 0, rest(a, timed ? 3 : 2)));
-                }
-                break;
             case "af":
-                if (named(s, a, "/roseac af <oyuncu>")) {
-                    answer(s, plugin.staff().unban(new Staff.Actor(s), a[1]));
-                }
+            case "banlar":
+            case "bansorgu":
+                bans.run(s, sub.equals("af") ? "unban" : sub, Arrays.copyOfRange(a, 1, a.length));
+                break;
+            case "vanish":
+                vanish.onCommand(s, command, label, Arrays.copyOfRange(a, 1, a.length));
                 break;
             case "uyar": {
                 PlayerData d = target(s, a, "/roseac uyar <oyuncu> [sebep]");
@@ -724,14 +733,18 @@ public final class RoseCommand implements TabExecutor {
                 for (Guide.Topic t : plugin.guide().topics) {
                     out.add(t.id);
                 }
-            } else if (a.length == 2 && Arrays.asList("profil", "gecmis", "git", "izle", "dondur", "at", "ban", "uyar", "not", "sicil", "temiz", "muaf", "sifirla").contains(sub)) {
+            } else if (a.length == 2 && Arrays.asList("profil", "gecmis", "git", "izle", "dondur", "at", "uyar", "not", "sicil", "temiz", "muaf", "sifirla").contains(sub)) {
                 for (Player p : Bukkit.getOnlinePlayers()) {
-                    out.add(p.getName());
+                    if (plugin.vanish().sees(s, p)) {
+                        out.add(p.getName());
+                    }
                 }
+            } else if (Arrays.asList("ban", "af", "banlar", "bansorgu").contains(sub)) {
+                return bans.complete(s, sub.equals("af") ? "unban" : sub, Arrays.copyOfRange(a, 1, a.length));
+            } else if (sub.equals("vanish")) {
+                return vanish.onTabComplete(s, command, alias, Arrays.copyOfRange(a, 1, a.length));
             } else if (a.length == 3 && sub.equals("muaf")) {
                 out.addAll(Arrays.asList("10m", "1h", "1d", "kapat"));
-            } else if (a.length == 3 && sub.equals("ban")) {
-                out.addAll(Arrays.asList("1d", "7d", "30d", "0"));
             } else if (a.length == 2 && sub.equals("bakim")) {
                 out.addAll(Arrays.asList("ac", "kapat"));
             } else if (a.length == 2 && sub.equals("kapat")) {

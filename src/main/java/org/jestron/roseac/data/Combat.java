@@ -1,7 +1,13 @@
 package org.jestron.roseac.data;
 
 import org.bukkit.GameMode;
+import org.bukkit.entity.ComplexEntityPart;
+import org.bukkit.entity.EnderCrystal;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Hanging;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Projectile;
+import org.bukkit.util.BoundingBox;
 import org.jestron.roseac.check.CheckConfig;
 import org.jestron.roseac.check.CheckType;
 import org.jestron.roseac.compat.Compat;
@@ -119,6 +125,11 @@ public final class Combat {
         lastAttackTick = d.clientTick;
         attackedSinceMove = true;
         denied = -1;
+        fresh = p.id;
+        freshTime = System.nanoTime();
+        freshX = d.move.x;
+        freshY = d.move.y;
+        freshZ = d.move.z;
         if (d.bypassed()) {
             return;
         }
@@ -141,11 +152,13 @@ public final class Combat {
         } else {
             useBuffer = Math.max(0, useBuffer - 0.1);
         }
-        if (d.misc.clickedAt(p.time)) {
+        boolean open = d.misc.menuOpen();
+        if (open || d.misc.clickedAt(p.time)) {
             clickBuffer++;
             CheckConfig c = d.config(CheckType.KILLAURA_G);
-            if (clickBuffer >= c.pick(4, 2, 1)) {
-                deny(p.id, d.flag(CheckType.KILLAURA_G, 1, "envanter tikiyla ayni tikte"), 2);
+            // Acik menude istemci vuramaz; menuyu kapatma paketi yolda kalmis olabilir diye biraz daha beklenir
+            if (clickBuffer >= c.pick(4, 2, 1) + (open ? 1 : 0)) {
+                deny(p.id, d.flag(CheckType.KILLAURA_G, 1, open ? "menu acikken vurus" : "envanter tikiyla ayni tikte"), 2);
             }
         } else {
             clickBuffer = Math.max(0, clickBuffer - 0.02);
@@ -155,7 +168,8 @@ public final class Combat {
     }
 
     private double eyeRange() {
-        double base = d.player.getGameMode() == GameMode.CREATIVE ? 5 : 3;
+        // 1.20.5 oncesi istemci yaratici modda 6 bloktan vurur
+        double base = d.player.getGameMode() == GameMode.CREATIVE ? d.protocol < 766 ? 6 : 5 : 3;
         return Math.max(base, Compat.attribute(d.player, Compat.ENTITY_RANGE, base));
     }
 
@@ -217,6 +231,52 @@ public final class Combat {
     }
 
     private int strictUntil = -1;
+
+    /** Hasar olayi bu vurustan mi dogdu: baska eklentilerin uzaktan verdigi hasar olculmez. */
+    private int fresh = -1;
+    private long freshTime;
+    private double freshX, freshY, freshZ;
+
+    /**
+     * Oyuncu olmayan hedefe uzanma: canavar, end kristali, zirh askisi. Bunlarin gecmis konumu izlenmez;
+     * kipirdayabilenlere gecikme ve hizla orantili pay birakilir.
+     *
+     * @return vurus iptal edilmeli mi
+     */
+    public boolean reaches(Entity e) {
+        if (fresh != e.getEntityId()) {
+            return false;
+        }
+        fresh = -1;
+        String type = e.getType().name();
+        if (System.nanoTime() - freshTime > 500_000_000L || e instanceof Player || e instanceof Projectile || e instanceof ComplexEntityPart || type.contains("DRAGON")
+                || d.bypassed() || d.isExempt() || d.inVehicle || e.isInsideVehicle() || !e.getPassengers().isEmpty()) {
+            return false;
+        }
+        BoundingBox b = e.getBoundingBox();
+        Box box = new Box(b.getMinX(), b.getMinY(), b.getMinZ(), b.getMaxX(), b.getMaxY(), b.getMaxZ());
+        double distance = 100;
+        for (double eye : eyes()) {
+            distance = Math.min(distance, box.distance(freshX, freshY + eye, freshZ));
+        }
+        double range = eyeRange();
+        CheckConfig c = d.config(CheckType.REACH_A);
+        double limit = range + slack(e instanceof EnderCrystal || e instanceof Hanging, e.getVelocity().length(), d.ping()) + c.pick(0.3, 0.15, 0.05);
+        if (distance <= limit || distance > 16) {
+            return false;
+        }
+        reachBuffer++;
+        if (reachBuffer >= c.pick(4, 2, 1)) {
+            reachBuffer -= 0.5;
+            d.flag(CheckType.REACH_A, 1, String.format(Locale.ROOT, "hedef=%s mesafe=%.2f sinir=%.2f ping=%d", type.toLowerCase(Locale.ROOT), distance, range, d.ping()));
+        }
+        return c.enabled && c.block && !d.plugin.settings().onlyAlert;
+    }
+
+    /** Hedefin istemcide gorulen yeri sunucudakinden en cok ne kadar ayri olabilir. */
+    static double slack(boolean fixed, double speed, int ping) {
+        return fixed ? 0.25 : 0.35 + Math.max(0.35, Math.min(2, speed)) * (Math.min(1000, Math.max(0, ping)) / 50.0 + 4);
+    }
 
     private static final double[] STANDING = {1.62};
     private static final double[] SNEAKING = {1.62, 1.27, 1.54};

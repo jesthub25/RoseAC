@@ -62,6 +62,8 @@ public final class PlayerData {
     public String brand;
 
     public long joined = System.currentTimeMillis();
+    /** Son hile kontrolu onerisi. */
+    public long suggested;
     public int serverTick;
     public int clientTick;
     public int acked;

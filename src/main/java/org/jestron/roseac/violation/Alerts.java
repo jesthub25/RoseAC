@@ -168,6 +168,21 @@ public final class Alerts {
         plugin.getLogger().info(ChatColor.stripColor(message));
     }
 
+    /** Tiklaninca kontrole alan oneri. */
+    void suggest(String player, List<String> signs) {
+        String text = plugin.messages().text("bildirim.oneri", "oyuncu", player, "adet", signs.size(), "belirtiler", String.join(", ", signs));
+        TextComponent c = new TextComponent(TextComponent.fromLegacyText(text));
+        c.setClickEvent(new ClickEvent(ClickEvent.Action.SUGGEST_COMMAND, "/kontrol " + player));
+        c.setHoverEvent(new HoverEvent(HoverEvent.Action.SHOW_TEXT, new Text(TextComponent.fromLegacyText(plugin.messages().text("bildirim.oneri-tikla", "oyuncu", player)))));
+        for (UUID id : on) {
+            Player p = Bukkit.getPlayer(id);
+            if (p != null && p.hasPermission("roseac.kontrol")) {
+                p.spigot().sendMessage(c);
+            }
+        }
+        plugin.getLogger().info(ChatColor.stripColor(text));
+    }
+
     void broadcast(String message, Violations.Record r) {
         TextComponent line = line(message, r, args(r, ""));
         for (UUID id : on) {

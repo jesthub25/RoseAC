@@ -12,7 +12,7 @@ import org.bukkit.World;
 import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.command.CommandSender;
-import org.bukkit.command.PluginCommand;
+import org.bukkit.command.Command;
 import org.bukkit.entity.Player;
 import org.bukkit.event.HandlerList;
 import org.bukkit.plugin.Plugin;
@@ -765,12 +765,12 @@ public final class Controls {
         String[] w = line.trim().split("\\s+");
         String c = w[0].replaceFirst("^/", "").toLowerCase(Locale.ROOT);
         c = c.substring(c.indexOf(':') + 1);
-        PluginCommand known = Bukkit.getPluginCommand(c);
+        Command known = plugin.commands().find(c);
         if (known != null && !known.testPermissionSilent(sender)) {
             // Izni yok, komut calismayacak
             return;
         }
-        if (c.contains("ban") && !c.contains("unban") && !c.contains("banlist")) {
+        if (c.contains("ban") && !c.matches(".*(unban|banl|bansorgu|baninfo|checkban|banhistory).*")) {
             for (int i = 1; i < w.length; i++) {
                 banned(w[i], by);
             }
@@ -787,8 +787,8 @@ public final class Controls {
     }
 
     @SuppressWarnings("deprecation")
-    private static boolean banned(Session s) {
-        return System.currentTimeMillis() - s.bannedAt < 15_000L || Bukkit.getBanList(BanList.Type.NAME).isBanned(s.name);
+    private boolean banned(Session s) {
+        return System.currentTimeMillis() - s.bannedAt < 15_000L || plugin.bans().of(s.name) != null || Bukkit.getBanList(BanList.Type.NAME).isBanned(s.name);
     }
 
     void kicked(Player p) {

@@ -1,6 +1,5 @@
 package org.jestron.roseac.violation;
 
-import org.bukkit.BanList;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.jestron.roseac.RoseAC;
@@ -8,13 +7,13 @@ import org.jestron.roseac.api.RosePunishEvent;
 import org.jestron.roseac.check.CheckType;
 import org.jestron.roseac.compat.Compat;
 import org.jestron.roseac.compat.Sched;
+import org.jestron.roseac.config.BanRules;
 import org.jestron.roseac.config.Punishments;
 import org.jestron.roseac.config.Punishments.Kind;
 import org.jestron.roseac.config.Punishments.Punishment;
 import org.jestron.roseac.data.PlayerData;
 
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -75,7 +74,7 @@ public final class Punisher {
     public void disconnect(PlayerData d, CheckType t, String text, String detail) {
         Violations.Record r = new Violations.Record(d, t, d.vl[t.ordinal()], plugin.checks().get(t), detail, plugin.health().tps());
         d.player.kickPlayer(text);
-        report("kick", "Bağlantı doğrulanamadı", r, false);
+        report("kick", "Bağlantı doğrulanamadı", r, null, false);
     }
 
     private void apply(Punishment p, Violations.Record r) {
@@ -90,46 +89,51 @@ public final class Punisher {
                     return;
                 }
             }
-            report(p, r);
+            report(p.name, p.reason, r, null, true);
             return;
         }
-        execute(p, r);
-        report(p, r);
+        report(p.name, p.reason, r, execute(p, r), false);
     }
 
-    private void report(Punishment p, Violations.Record r) {
-        report(p.name, p.reason, r, p.kind == Kind.BAN);
-    }
-
-    private void report(String name, String reason, Violations.Record r, boolean ban) {
+    /**
+     * @param ban     verilen yasak; ceza yasak degilse ya da daha sirada bekliyorsa null
+     * @param waiting ban dalgasini bekliyor
+     */
+    private void report(String name, String reason, Violations.Record r, Ban ban, boolean waiting) {
         total.incrementAndGet();
         plugin.log().punishment(r, name, reason);
         String text = plugin.messages().text("bildirim.ceza", "oyuncu", r.player, "ceza", name, "kontrol", r.check, "vl", Alerts.number(r.vl));
         plugin.alerts().broadcast(text, r);
         plugin.getLogger().info(org.bukkit.ChatColor.stripColor(text) + " | " + r.detail);
-        plugin.discord().punishment(r, name, reason, ban);
+        if (ban != null) {
+            plugin.discord().ban(ban, r);
+        } else {
+            plugin.discord().punishment(r, waiting ? name + ", ban dalgasını bekliyor" : name, reason, waiting);
+        }
     }
 
-    private void execute(Punishment p, Violations.Record r) {
-        String duration = Punishments.format(p.duration);
+    /** @return ceza yasaksa kaydi */
+    private Ban execute(Punishment p, Violations.Record r) {
+        Ban b = p.kind == Kind.BAN ? new Ban(r.uuid, r.player, "", p.reason, Ban.SELF, r.check, System.currentTimeMillis(), p.duration) : null;
         if (!p.commands.isEmpty() || p.kind == Kind.KOMUT) {
             Sched.later(plugin, () -> dispatch(p, r), 1);
-        } else {
-            String text;
-            if (p.kind == Kind.BAN) {
-                ban(p, r);
-                text = plugin.messages().text("ban.mesaj", "sebep", p.reason, "sure", duration, "kontrol", r.check, "oyuncu", r.player);
-            } else {
-                text = plugin.messages().text("kick.mesaj", "sebep", p.reason, "kontrol", r.check, "oyuncu", r.player);
+        } else if (b != null) {
+            Player target = Bukkit.getPlayer(UUID.fromString(r.uuid));
+            if (target != null && plugin.banRules().neighbours != BanRules.Neighbours.KAPALI && !Bans.local(Bans.address(target))) {
+                b.ip = Bans.address(target);
             }
+            plugin.bans().place(b, r.check);
+        } else {
+            String text = plugin.messages().text("kick.mesaj", "sebep", p.reason, "kontrol", r.check, "oyuncu", r.player);
             Player target = Bukkit.getPlayer(UUID.fromString(r.uuid));
             if (target != null) {
                 Sched.later(plugin, () -> Sched.player(plugin, target, () -> target.kickPlayer(text)), 1);
             }
         }
         if (p.announce) {
-            Compat.broadcast(plugin.messages().text("ban.duyuru", "oyuncu", r.player, "sebep", p.reason, "sure", duration));
+            Compat.broadcast(plugin.messages().text("ban.duyuru", "oyuncu", r.player, "sebep", p.reason, "sure", Punishments.format(p.duration)));
         }
+        return b;
     }
 
     /** Dakikada bir cagrilir. */
@@ -150,7 +154,7 @@ public final class Punisher {
         for (Queued q : list) {
             try {
                 if (q.punishment.commands.isEmpty()) {
-                    ban(q.punishment, q.record);
+                    plugin.discord().ban(execute(q.punishment, q.record), q.record);
                 } else {
                     dispatch(q.punishment, q.record);
                 }
@@ -158,11 +162,6 @@ public final class Punisher {
                 plugin.getLogger().warning("Bekleyen ban uygulanamadı: " + q.record.player + " (" + e.getMessage() + ")");
             }
         }
-    }
-
-    private static void ban(Punishment p, Violations.Record r) {
-        Date until = p.duration > 0 ? new Date(System.currentTimeMillis() + p.duration) : null;
-        Bukkit.getBanList(BanList.Type.NAME).addBan(r.player, p.reason, until, "RoseAC");
     }
 
     private static void dispatch(Punishment p, Violations.Record r) {
@@ -190,7 +189,10 @@ public final class Punisher {
             wave.clear();
         }
         for (Queued q : list) {
-            execute(q.punishment, q.record);
+            Ban b = execute(q.punishment, q.record);
+            if (b != null) {
+                plugin.discord().ban(b, q.record);
+            }
         }
         return list.size();
     }

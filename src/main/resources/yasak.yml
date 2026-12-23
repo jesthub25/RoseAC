@@ -1,0 +1,41 @@
+# RoseAC ban sistemi. Değiştirince: /roseac yenile
+#
+# Banlar RoseAC'nin kendi veritabanında durur: plugins/RoseAC/yasaklar.db
+# config.yml > kayit > veritabani: mysql ise MySQL'de durur; aynı MySQL'i kullanan sunucularda ban ortak olur.
+# Sunucunun eski ban listesi açılışta kendiliğinden içeri alınır.
+#
+# Banların ve afların Discord'a düşmesi: config.yml > discord > ban (ayrı webhook ya da ayrı kanal)
+# Yasaklı oyuncunun gördüğü ekran: messages.yml > ban > mesaj
+#
+#   /ban <oyuncu> [süre] [sebep]     7d, 12h, 30m, "3 gün"; 0 = süresiz
+#   /unban <oyuncu> [sebep]
+#   /banip <oyuncu ya da IP> [süre] [sebep]
+#   /banlar                          kafalı menü, Shift + tıkla affet
+#   /bansorgu <oyuncu>               yasağı ve eski yasakları
+# Hepsinin izni: roseac.ban
+
+# Komutlar kimin olsun:
+#   oto:   RoseAC'nin. Sunucuda LiteBans, AdvancedBan gibi bir ban eklentisi varsa ya da
+#          cezalar.yml > yetkili > ban-komutlari doluysa ona bırakılır
+#   evet:  her zaman RoseAC'nin
+#   hayir: hiçbir zaman (/roseac ban, af, banlar yine çalışır)
+komutlar: oto
+
+# Süre yazmadan verilen banın süresi (0 = süresiz)
+varsayilan-sure: 0
+
+# Sebep yazmadan banlanamasın
+sebep-zorunlu: false
+
+# Yetkilinin verdiği ban herkese duyurulsun (hile banlarınınki cezalar.yml'de)
+duyuru: false
+
+# Yasaklı oyuncuyla aynı internet adresinden (IP) başka bir hesap girerse:
+#   kapali
+#   uyar:    yetkililere ve Discord'a haber verilir
+#   engelle: giremez. Aynı evdeki, aynı kafedeki oyuncu da giremez
+# uyar ve engelle seçiliyken yasaklanan oyuncunun IP adresi yasak kaydında saklanır (Discord'a yazılmaz)
+yan-hesap: uyar
+
+# Yasaklı oyuncu girmeye çalışınca yetkililere haber ver
+giris-denemesi: true

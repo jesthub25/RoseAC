@@ -1,5 +1,6 @@
 # RoseAC genel ayarları
 # Kontroller: duzeyler/ klasörü | Cezalar: cezalar.yml | Mesajlar: messages.yml | Yardım menüsü: yardim.yml
+# Hile kontrolü (SS): kontrol.yml | Ban sistemi: yasak.yml | Gizlenme: vanish.yml
 # Değişiklikten sonra: /roseac yenile
 
 # Koruma düzeyi: basit, orta veya zor. Her birinin bütün ayarları duzeyler/ klasöründeki aynı adlı dosyadadır
@@ -38,6 +39,9 @@ bildirim:
   ses: "block.note_block.pling"
   # roseac.bildirim izni olanlarda bildirimler girişte açık olsun
   giriste-acik: true
+  # Bir oyuncuda tek başına kesin olmayan üç ayrı belirti birikince (ör. Aim C, AutoClicker B, TriggerBot A)
+  # yetkililere tıklanabilir "kontrole al" önerisi gitsin
+  kontrol-onerisi: true
 
 kayit:
   # plugins/RoseAC/kayitlar/2026-01-31.log
@@ -72,7 +76,7 @@ discord:
   # Hile uyarıları gönderilsin mi, hangi ihlal seviyesinden sonra
   uyarilar: true
   en-az-vl: 5
-  # Atılma ve ban kayıtları gönderilsin mi
+  # Atılma kayıtları gönderilsin mi (banlar: aşağıdaki ban bölümü)
   cezalar: true
   # Ceza mesajında etiketlenecekler: "@here", "@everyone" veya "<@&ROL_ID>" (boş = etiket yok)
   ceza-etiket: ""
@@ -80,6 +84,22 @@ discord:
   isim: "RoseAC"
   # Webhook profil resmi adresi (boş = Discord'daki; orada da yoksa gül logosu yüklenir)
   resim: ""
+
+  # Banlar ve aflar: hangi yoldan verilirse verilsin (komut, menü, hile koruması, hile kontrolü, Discord) atılan her ban ve kaldırılan her yasak buraya düşer
+  ban:
+    aktif: true
+    # Yalnızca banların gideceği webhook. Doluysa yukarıdaki "aktif" kapalı olsa da çalışır.
+    # Boşsa bot varsa botun kanalına, yoksa ceza-webhook'a (o da boşsa webhook'a) gider
+    webhook: ""
+    # Bot kullanıyorsan ayrı kanal ID'si; Affet ve Yasak geçmişi düğmeleriyle gelir (boş = botun ceza kanalı)
+    kanal: ""
+    # Banlarda etiketlenecekler: "@here", "<@&ROL_ID>" (boş = etiket yok)
+    etiket: ""
+    # Hangileri gönderilsin
+    banlar: true
+    aflar: true
+    # Süresi dolan yasaklar da yazılsın
+    sure-bitince: true
 
   # Discord botu: uyarıların altında Profil / Dondur / At / Yasakla düğmeleri, /roseac komutları, günlük özet.
   # Kurulum:
@@ -94,7 +114,7 @@ discord:
     sunucu-id: ""
     # Uyarıların gideceği kanal
     kanal: ""
-    # Atılma ve banlar (boş = yukarıdaki kanal)
+    # Atılmalar ve banlar (boş = yukarıdaki kanal)
     ceza-kanal: ""
     # Bu rollerdekiler her şeyi yapabilir: dondur, at, yasakla, affet, düzey değiştir.
     # Boşsa yalnızca Discord yöneticileri ve hesabını eşlemiş oyun yetkilileri (roseac.admin) yapabilir

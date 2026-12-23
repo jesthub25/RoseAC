@@ -9,6 +9,7 @@ import org.bukkit.event.HandlerList;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jestron.roseac.check.CheckType;
 import org.jestron.roseac.command.AreaCommand;
+import org.jestron.roseac.command.Commands;
 import org.jestron.roseac.command.ControlCommand;
 import org.jestron.roseac.command.ReportCommand;
 import org.jestron.roseac.command.RoseCommand;
@@ -16,6 +17,7 @@ import org.jestron.roseac.compat.ClientName;
 import org.jestron.roseac.compat.Compat;
 import org.jestron.roseac.compat.Sched;
 import org.jestron.roseac.compat.ServerVersion;
+import org.jestron.roseac.config.BanRules;
 import org.jestron.roseac.config.Checks;
 import org.jestron.roseac.config.Guide;
 import org.jestron.roseac.config.Messages;
@@ -38,7 +40,10 @@ import org.jestron.roseac.server.Gate;
 import org.jestron.roseac.server.OpWatch;
 import org.jestron.roseac.server.Reports;
 import org.jestron.roseac.server.State;
+import org.jestron.roseac.vanish.Vanish;
+import org.jestron.roseac.vanish.VanishRules;
 import org.jestron.roseac.violation.Alerts;
+import org.jestron.roseac.violation.Bans;
 import org.jestron.roseac.violation.Log;
 import org.jestron.roseac.violation.Punisher;
 import org.jestron.roseac.violation.Staff;
@@ -72,6 +77,8 @@ public final class RoseAC extends JavaPlugin {
     private volatile Punishments punishments;
     private volatile Messages messages;
     private volatile Rules rules;
+    private volatile BanRules banRules;
+    private volatile VanishRules vanishRules;
     private volatile Log log;
     private Discord discord;
     private volatile Health health;
@@ -87,6 +94,9 @@ public final class RoseAC extends JavaPlugin {
     private OpWatch opWatch;
     private Reports reports;
     private Controls controls;
+    private Bans bans;
+    private Vanish vanish;
+    private Commands commands;
     private ChatListener chat;
 
     private final List<Connection> pinged = new ArrayList<>();
@@ -128,7 +138,9 @@ public final class RoseAC extends JavaPlugin {
         opWatch = new OpWatch(this);
         reports = new Reports(this);
         discord = new Discord(this);
+        bans = new Bans(this);
         listenChat();
+        vanish = new Vanish(this);
         controls = new Controls(this);
 
         getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
@@ -139,6 +151,11 @@ public final class RoseAC extends JavaPlugin {
         command(new ReportCommand(this), "rapor", "rapormenu");
         command(new ControlCommand(this), "kontrol", "itiraf", "temiz");
         command(new AreaCommand(this), "kontrolalani");
+        commands = new Commands(this);
+        commands.register();
+        if (!staff.foreign()) {
+            bans.adopt();
+        }
         if (!Connection.canPing()) {
             getLogger().warning("Gecikme paketi bu sunucu yazılımında bulunamadı: gecikme telafisi olmadan çalışılacak.");
         }
@@ -160,6 +177,9 @@ public final class RoseAC extends JavaPlugin {
             punisher.close();
         }
         MenuListener.closeAll();
+        if (vanish != null) {
+            vanish.close();
+        }
         if (controls != null) {
             controls.close();
         }
@@ -173,6 +193,9 @@ public final class RoseAC extends JavaPlugin {
         players.clear();
         entities.clear();
         Connection.PLAYERS.clear();
+        if (bans != null) {
+            bans.close();
+        }
         if (log != null) {
             log.close();
         }
@@ -214,6 +237,8 @@ public final class RoseAC extends JavaPlugin {
         Punishments p = Punishments.load(this);
         Guide g = Guide.load(this);
         Rules r = Rules.load(this);
+        BanRules b = BanRules.load(this);
+        VanishRules v = VanishRules.load(this);
         Map<String, Checks> all = Checks.loadAll(getDataFolder(), this::getResource);
         Checks k = all.get(s.level);
         if (k == null) {
@@ -230,6 +255,8 @@ public final class RoseAC extends JavaPlugin {
         levels = all;
         guide = g;
         rules = r;
+        banRules = b;
+        vanishRules = v;
         messages = m;
         punishments = p;
         checks = k;
@@ -246,7 +273,10 @@ public final class RoseAC extends JavaPlugin {
         Log oldLog = log;
         log = new Log(this, settings);
         discord.reload();
+        bans.reload();
         listenChat();
+        vanish.reload();
+        commands.settle(false);
         health = new Health(settings.minTps);
         Thread t = new Thread(oldLog::close, "RoseAC-kapanis");
         t.start();
@@ -351,9 +381,11 @@ public final class RoseAC extends JavaPlugin {
         if (++ticks % 1200 == 0) {
             punisher.tickWave();
             sessions.clean();
+            // /minecraft:reload komutlari bastan kurar
+            commands.settle(false);
         }
         if (ticks % 20 == 0) {
-            stats.add(health.tps(), players.size());
+            stats.add(health.tps(), vanish.visible(players.size()));
         }
         if (ticks % 100 == 0) {
             opWatch.check();
@@ -501,6 +533,31 @@ public final class RoseAC extends JavaPlugin {
     /** kontrol.yml */
     public Rules rules() {
         return rules;
+    }
+
+    /** yasak.yml */
+    public BanRules banRules() {
+        return banRules;
+    }
+
+    /** vanish.yml */
+    public VanishRules vanishRules() {
+        return vanishRules;
+    }
+
+    /** Yasaklar. */
+    public Bans bans() {
+        return bans;
+    }
+
+    /** Gizli yetkililer. */
+    public Vanish vanish() {
+        return vanish;
+    }
+
+    /** /ban, /vanish gibi ayara bagli komutlar. */
+    public Commands commands() {
+        return commands;
     }
 
     /** Hile kontrolleri (SS). */

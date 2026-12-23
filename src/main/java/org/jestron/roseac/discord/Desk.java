@@ -49,8 +49,10 @@ final class Desk {
     /** Bir sey degistirenler: yetkili ister, cevabi herkese gorunur. */
     private static final List<String> CHANGES = Arrays.asList("dondur", "at", "ban", "af", "sifirla", "muaf", "duzey", "uyar", "not", "temiz", "duyuru", "mesaj", "yenile",
             "bakim", "kapat", "kapatma-iptal", "yenihesap", "opal", "beyazliste");
-    /** /kontrol ve /rapor altinda yalniz bakanlar; gerisi yetkili ister. */
-    private static final List<String> LOOKS = Arrays.asList("liste", "istatistik", "goster");
+    /** Alt komutlari olan ust komutlar. */
+    private static final List<String> GROUPS = Arrays.asList("kontrol", "rapor", "yasak", "vanish");
+    /** Bu ust komutlarin altinda yalniz bakanlar; gerisi yetkili ister. */
+    private static final List<String> LOOKS = Arrays.asList("liste", "istatistik", "goster", "bilgi");
     /** Cevabi yalniz isteyene gorunen kontrol isleri: kod ve ara islemler. */
     private static final List<String> QUIET = Arrays.asList("kod", "kodugoster", "mesaj", "sure", "izin", "alan");
     private static final List<String> CONSOLE = Arrays.asList("konsol", "kisayol", "komutyaz");
@@ -164,6 +166,8 @@ final class Desk {
                         sub("yenihesap", "Hiç oynamamış hesapların girişini durdur", option(3, "sure", "Örnek: 10m, 1h. 0 = serbest bırak", false, false)))),
                 Json.object("type", 1, "name", "kontrol", "description", "Hile kontrolü (SS)", "options", ControlDesk.controlCommands(player)),
                 Json.object("type", 1, "name", "rapor", "description", "Oyuncu raporları", "options", ControlDesk.reportCommands(player)),
+                Json.object("type", 1, "name", "yasak", "description", "Ban sistemi: yasakla, affet, listele", "options", BanDesk.banCommands(player)),
+                Json.object("type", 1, "name", "vanish", "description", "Gizli yetkililer", "options", BanDesk.vanishCommands(player)),
                 Json.object("type", 1, "name", "sunucu", "description", "Sunucu açık mı, kimler oyunda"),
                 Json.object("type", 1, "name", "bagla", "description", "Discord hesabını Minecraft hesabınla eşle",
                         "options", Json.array(option(3, "kod", "Oyunda /roseac bagla yazınca çıkan kod", true, false))));
@@ -180,7 +184,7 @@ final class Desk {
     }
 
     private static boolean grouped(String action) {
-        return action.equals("kontrol") || action.equals("rapor");
+        return GROUPS.contains(action);
     }
 
     private static boolean changes(String action, String extra) {
@@ -384,6 +388,10 @@ final class Desk {
             plugin.controls().areas().all().forEach(a -> all.add(a.name));
         } else if (action.equals("kontrol") && key.equals("oyuncu") && !extra.equals("baslat")) {
             plugin.controls().active().forEach(c -> all.add(c.name));
+        } else if (action.equals("yasak") && extra.equals("kaldir") || action.equals("af")) {
+            plugin.bans().list().forEach(b -> all.add(b.address() ? "#" + b.number() : b.name));
+        } else if (action.equals("vanish") && extra.equals("kapat")) {
+            all.addAll(plugin.vanish().names());
         } else if (action.equals("rapor") && !extra.equals("ekle")) {
             all.addAll(plugin.reports().names());
         } else if (key.equals("ad")) {
@@ -430,7 +438,7 @@ final class Desk {
                 "value", plugin.messages().plain("komut.varsayilan-sebep"));
         JsonArray rows = new JsonArray();
         if (ban) {
-            rows.add(Look.row(Json.object("type", 4, "custom_id", "sure", "label", "Süre: 7d, 12h, 30m (0 = süresiz)", "style", 1, "required", true, "max_length", 20, "value", "7d")));
+            rows.add(Look.row(Json.object("type", 4, "custom_id", "sure", "label", "Süre: 7d, 12h, 30m (0 = süresiz)", "style", 1, "required", true, "max_length", 20, "value", plugin.banRules().fallback == 0 ? "7d" : Punishments.brief(plugin.banRules().fallback))));
         }
         rows.add(Look.row(reason));
         return Json.object("custom_id", Look.ID + action + "|" + player, "title", Look.cut((ban ? "Yasakla: " : action.equals("uyar") ? "Uyar: " : "Sunucudan at: ") + player, 45), "components", rows);
@@ -478,8 +486,8 @@ final class Desk {
                 return;
             case "ban": {
                 String t = Json.text(options, "sure").trim();
-                long ms = Punishments.duration(t);
-                if (ms <= 0 && !t.isEmpty() && !Arrays.asList("0", "süresiz", "suresiz", "kalıcı", "kalici", "perm").contains(t.toLowerCase(Locale.ROOT))) {
+                long ms = t.isEmpty() ? plugin.banRules().fallback : Punishments.length(t);
+                if (ms < 0) {
                     a.text("Süre anlaşılamadı", "Örnek: `7d`, `12h`, `30m` ya da süresiz için `0`", Look.GRAY);
                     return;
                 }
@@ -741,6 +749,7 @@ final class Desk {
                 + "`/roseac dondur` dondur ya da çöz\n`/roseac at` sunucudan at\n`/roseac ban` yasakla\n`/roseac af` yasağı kaldır\n"
                 + "`/roseac sifirla` ihlal puanlarını sıfırla\n`/roseac muaf` geçici muafiyet\n`/roseac duzey` basit, orta, zor\n\n"
                 + "`/roseac uyar`, `not`, `temiz`, `mesaj`, `duyuru`, `koruma`, `yenile`\n`/yonet bakim`, `kapat`, `beyazliste`, `yenihesap`\n\n"
+                + "**Ban** (yetkili)\n`/yasak ver`, `kaldir`, `ip`\n`/yasak liste`, `bilgi` yasağı ve eski yasakları\n\n**Vanish** (yetkili)\n`/vanish liste`, `ac`, `kapat`\n\n"
                 + "**Rapor ve hile kontrolü** (yetkili)\n`/rapor ekle`, `liste`, `goster`, `ustlen`, `hakli`, `asilsiz`\n"
                 + "`/kontrol baslat` oyuncuyu kontrole al (oyunda olman gerekmez)\n`/kontrol liste`, `mesaj`, `kod`, `sure`, `izin`, `temiz`, `ban`, `iptal`\n`/kontrol alan` alanları kur, `istatistik` kim kaç kontrol yaptı\n\n"
                 + "**Konsol** (konsol rolü)\n`/konsol` komut çalıştır, çıktısını gör\n\n**Herkes**\n`/sunucu` sunucu durumu\n\n"

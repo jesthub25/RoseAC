@@ -23,6 +23,8 @@ final class Webhook {
     private final RoseAC plugin;
     private final Deque<JsonObject> alerts = new ArrayDeque<>();
     private final Deque<JsonObject> punishments = new ArrayDeque<>();
+    /** Yasaklar ve aflar. */
+    private final Deque<JsonObject> bans = new ArrayDeque<>();
     private final Set<String> dressed = new HashSet<>();
     private long pauseUntil;
     private long lastLog;
@@ -45,10 +47,18 @@ final class Webhook {
         add(punish ? punishments : alerts, punish ? plugin.settings().punishWebhook : plugin.settings().alertWebhook, embed);
     }
 
+    /** Yasaklar kendi adresine (discord.aktif kapaliyken de), yoksa cezalarin adresine gider. */
+    void ban(JsonObject embed) {
+        put(bans, embed);
+    }
+
     private void add(Deque<JsonObject> queue, String url, JsonObject embed) {
-        if (!plugin.settings().discord || url.isEmpty()) {
-            return;
+        if (plugin.settings().discord && !url.isEmpty()) {
+            put(queue, embed);
         }
+    }
+
+    private static void put(Deque<JsonObject> queue, JsonObject embed) {
         synchronized (queue) {
             if (queue.size() < 200) {
                 queue.add(embed);
@@ -67,6 +77,7 @@ final class Webhook {
 
     void flush() {
         Settings s = plugin.settings();
+        flush(s, bans, !s.banWebhook.isEmpty() ? s.banWebhook : s.discord ? s.punishWebhook : "", s.banPing);
         // Cezalar once: Discord sinirina takilinca uyarilar bekler.
         flush(s, punishments, s.punishWebhook, s.discordPing);
         flush(s, alerts, s.alertWebhook, "");
@@ -85,11 +96,13 @@ final class Webhook {
         if (part.isEmpty() || url.isEmpty()) {
             return;
         }
+        // Af ve suresi dolan yasak kimseyi etiketlemez
+        boolean loud = !ping.isEmpty() && part.stream().anyMatch(o -> Json.number(o, "color", 0) == Look.RED);
         try {
             if (s.discordAvatar.isEmpty() && dressed.add(url)) {
                 dress(url);
             }
-            Http.Reply r = Http.send("POST", url, "", body(s, part, ping).toString());
+            Http.Reply r = Http.send("POST", url, "", body(s, part, loud ? ping : "").toString());
             if (r.code == 429) {
                 pauseUntil = System.currentTimeMillis() + r.retryAfter();
                 back(queue, part);

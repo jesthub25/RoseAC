@@ -45,7 +45,7 @@ ban-dalgasi:
   dakika: 60
 
 # /roseac at, ban ve af komutları, menü ve Discord düğmeleri bunları kullanır.
-# Boşsa sunucunun kendi atma/ban sistemi çalışır. Ban eklentin varsa komutlarını yaz:
+# Boşsa RoseAC'nin kendi atma ve ban sistemi çalışır (yasak.yml). Ban eklentin varsa komutlarını yaz:
 #   {oyuncu} {uuid} {sebep} {sure} {sure-kisa} {yetkili} kullanılabilir
 yetkili:
   at-komutlari: []

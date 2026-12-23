@@ -192,7 +192,7 @@ public final class PlayerListener implements Listener {
         }
         int id = e.getEntity().getEntityId();
         d.drainUntil(Pkt.Type.ATTACK, id, 0, 0);
-        if (d.combat.denies(id) && !d.bypassed()) {
+        if (d.combat.reaches(e.getEntity()) || d.combat.denies(id) && !d.bypassed()) {
             e.setCancelled(true);
         }
     }

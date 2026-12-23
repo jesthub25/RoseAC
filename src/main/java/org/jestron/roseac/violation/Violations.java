@@ -6,10 +6,12 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.jestron.roseac.RoseAC;
 import org.jestron.roseac.api.RoseFlagEvent;
+import org.jestron.roseac.check.Category;
 import org.jestron.roseac.check.CheckConfig;
 import org.jestron.roseac.check.CheckType;
 import org.jestron.roseac.data.PlayerData;
 
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /** Isaretleri toplar: ihlal seviyesi, bildirim, kayit ve ceza tek yerden gecer. */
@@ -52,8 +54,34 @@ public final class Violations {
         if (!silent && vl >= c.punishAt && !c.punishment.equals("yok")) {
             d.vl[i] = 0;
             plugin.punisher().punish(d, t, c.punishment, r);
+        } else if (t.category == Category.SAVAS) {
+            String all = silent || c.punishment.equals("yok") || !plugin.checks().together ? null : Together.combat(d.vl, plugin.checks());
+            if (all != null) {
+                for (CheckType x : CheckType.ALL) {
+                    if (x.category == Category.SAVAS) {
+                        d.vl[x.ordinal()] = 0;
+                    }
+                }
+                plugin.punisher().punish(d, t, c.punishment, new Record(d, t, vl, c, all, plugin.health().tps()));
+            }
         }
+        suggest(d, t);
         return c.block && !silent;
+    }
+
+    /** Kesin olmayan belirtiler birikince yetkililere hile kontrolu onerilir. */
+    private void suggest(PlayerData d, CheckType t) {
+        long now = System.currentTimeMillis();
+        if (!plugin.settings().suggest || t.category == Category.HAREKET || t.category == Category.BLOK || now - d.suggested < 1_800_000L) {
+            return;
+        }
+        List<String> signs = Together.signs(d.vl, plugin.checks());
+        if (signs.isEmpty()) {
+            return;
+        }
+        d.suggested = now;
+        plugin.alerts().suggest(d.name, signs);
+        plugin.discord().suggest(d.name, d.id.toString(), signs);
     }
 
     /** Bir isaretin butun baglami; baska is parcaciklarinda da okunabilir. */

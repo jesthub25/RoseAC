@@ -127,7 +127,8 @@ public final class Gate {
         return newcomersFor() > 0 ? plugin.messages().text("bakim.yeni-hesap") : null;
     }
 
-    private boolean allowed(UUID id) {
+    /** Bakimda da girebilen yetkili mi. */
+    public boolean allowed(UUID id) {
         synchronized (staff) {
             if (staff.contains(id.toString())) {
                 return true;

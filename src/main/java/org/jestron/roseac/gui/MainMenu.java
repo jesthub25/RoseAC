@@ -7,6 +7,7 @@ import org.jestron.roseac.RoseAC;
 import org.jestron.roseac.check.Category;
 import org.jestron.roseac.check.CheckType;
 import org.jestron.roseac.config.Checks;
+import org.jestron.roseac.violation.Staff;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -71,6 +72,16 @@ public final class MainMenu extends Menu {
             set(30, item(material("CORNFLOWER", Material.LAPIS_LAZULI), text("menu.discord-ad"), about), k -> {
                 viewer.closeInventory();
                 viewer.performCommand("roseac discord");
+            });
+        }
+        if (viewer.hasPermission("roseac.ban")) {
+            set(28, item(Material.IRON_BARS, text("menu.banlar-ad", "adet", plugin.bans().list().size()), lines("menu.banlar")), k -> BansMenu.show(plugin, viewer, 0));
+        }
+        if (viewer.hasPermission("roseac.vanish")) {
+            boolean on = plugin.vanish().is(viewer);
+            set(34, item(material(on ? "ENDER_EYE" : "ENDER_PEARL", Material.ENDER_PEARL), text("menu.vanish-ad", "durum", text(on ? "menu.acik" : "menu.kapali")), lines("menu.vanish")), k -> {
+                viewer.sendMessage(plugin.staff().vanish(new Staff.Actor(viewer), viewer.getName(), null).text);
+                redraw(viewer);
             });
         }
         if (viewer.hasPermission("roseac.bildirim")) {

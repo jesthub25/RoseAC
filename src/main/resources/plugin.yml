@@ -47,6 +47,9 @@ permissions:
       roseac.bakim: true
       roseac.rapormenu: true
       roseac.kontrol: true
+      roseac.ban: true
+      roseac.vanish: true
+      roseac.vanish.baskasi: true
   roseac.izle:
     description: Profil, geçmiş, ışınlanma ve durum
     default: op
@@ -61,6 +64,20 @@ permissions:
     default: op
   roseac.kontrol:
     description: Hile kontrolü yapar, kendisi kontrole çekilemez
+    default: op
+  roseac.ban:
+    description: Yasaklar, affeder, yasaklıları görür
+    default: op
+  roseac.vanish:
+    description: Vanish ile gizlenebilir
+    default: op
+    children:
+      roseac.vanish.gor: true
+  roseac.vanish.gor:
+    description: Gizlenen yetkilileri görür
+    default: op
+  roseac.vanish.baskasi:
+    description: Başka bir yetkiliyi gizleyebilir
     default: op
   roseac.bakim:
     description: Bakım modunda girebilir

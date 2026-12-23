@@ -27,10 +27,10 @@ public final class ConfigFile {
 
     static {
         SHIPPED.put("config.yml", Arrays.asList(3924764169L, 4001322284L, 2212436067L, 3721986526L, 0x5f8dfc5bL, 172854444L));
-        SHIPPED.put("messages.yml", Arrays.asList(1350701959L, 2892821311L, 3952830542L, 3783340648L, 0x810e4309L, 2237266711L, 2261769073L));
+        SHIPPED.put("messages.yml", Arrays.asList(1350701959L, 2892821311L, 3952830542L, 3783340648L, 0x810e4309L, 2237266711L, 2261769073L, 2703787595L));
         SHIPPED.put("cezalar.yml", Arrays.asList(1066168258L, 2942075626L, 1298473694L));
-        SHIPPED.put("yardim.yml", Arrays.asList(3173601689L, 1610671581L, 866514177L, 0x101987L, 3345685813L, 860247322L));
-        SHIPPED.put("kontrol.yml", Arrays.asList(1745852193L, 3951557440L));
+        SHIPPED.put("yardim.yml", Arrays.asList(3173601689L, 1610671581L, 866514177L, 0x101987L, 3345685813L, 860247322L, 819517429L));
+        SHIPPED.put("kontrol.yml", Arrays.asList(1745852193L, 3951557440L, 3875477239L));
     }
 
     private static long crc(File f) throws IOException {

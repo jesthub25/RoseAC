@@ -20,6 +20,8 @@ public final class Watch {
         GameMode mode;
         boolean flying;
         boolean mayFly;
+        /** Ucusu vanish vermisti. */
+        boolean hidden;
     }
 
     private final RoseAC plugin;
@@ -39,6 +41,7 @@ public final class Watch {
         b.mode = p.getGameMode();
         b.flying = p.isFlying();
         b.mayFly = p.getAllowFlight();
+        b.hidden = plugin.vanish().is(p);
         // Ikinci bir oyuncuya gecilirse ilk yer korunur
         watching.putIfAbsent(p.getUniqueId(), b);
         p.setGameMode(GameMode.SPECTATOR);
@@ -56,8 +59,9 @@ public final class Watch {
             Compat.teleport(p, b.place);
         }
         p.setGameMode(b.mode);
-        p.setAllowFlight(b.mayFly);
-        p.setFlying(b.flying && b.mayFly);
+        boolean fly = b.mayFly && (!b.hidden || plugin.vanish().is(p) || b.mode == GameMode.CREATIVE || b.mode == GameMode.SPECTATOR);
+        p.setAllowFlight(fly);
+        p.setFlying(b.flying && fly);
         return true;
     }
 

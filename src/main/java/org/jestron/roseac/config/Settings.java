@@ -25,7 +25,7 @@ import java.util.stream.Collectors;
 public final class Settings {
 
     /** discord altindaki bolumler. */
-    static final List<String> SECTIONS = Arrays.asList("bot", "konsol", "sohbet", "panel", "rapor", "izleme");
+    static final List<String> SECTIONS = Arrays.asList("ban", "bot", "konsol", "sohbet", "panel", "rapor", "izleme");
 
     /** duzeyler/ icindeki kullanilan dosyanin adi. */
     public final String level;
@@ -40,6 +40,8 @@ public final class Settings {
     public final boolean alertConsole;
     public final String alertSound;
     public final boolean alertsOnJoin;
+    /** Belirtiler birikince hile kontrolu onerilsin. */
+    public final boolean suggest;
 
     public final boolean fileLog;
     public final String database;
@@ -62,6 +64,18 @@ public final class Settings {
     public final boolean discordAlerts;
     public final boolean discordPunishments;
     public final double discordMinVl;
+
+    /** Verilen ve kaldirilan yasaklarin haberi. */
+    public final boolean banPosts;
+    /** Yasaklara ozel webhook; bossa ceza yolunu izler. */
+    public final String banWebhook;
+    /** Yasaklara ozel kanal yazilmis mi; degilse {@link #banChannel} botun ceza kanalidir. */
+    public final boolean banChannelOwn;
+    public final String banChannel;
+    public final String banPing;
+    public final boolean banGiven;
+    public final boolean banLifted;
+    public final boolean banExpired;
 
     /** Discord botu; belirtec bossa kapali. Belirtec hicbir yerde yazdirilmaz. */
     public final String botToken;
@@ -131,6 +145,7 @@ public final class Settings {
         alertConsole = y.getBoolean("bildirim.konsol");
         alertSound = y.getString("bildirim.ses", "");
         alertsOnJoin = y.getBoolean("bildirim.giriste-acik");
+        suggest = y.getBoolean("bildirim.kontrol-onerisi");
         fileLog = y.getBoolean("kayit.dosya");
         database = y.getString("kayit.veritabani", "sqlite").toLowerCase(Locale.ROOT);
         keepViolations = keep(y, "kayit.ihlal-suresi", 30 * 86_400_000L, log);
@@ -157,6 +172,17 @@ public final class Settings {
         botAlertChannel = id(y, "discord.bot.kanal", log);
         String second = id(y, "discord.bot.ceza-kanal", log);
         botPunishChannel = second.isEmpty() ? botAlertChannel : second;
+        banPosts = y.getBoolean("discord.ban.aktif");
+        banWebhook = url(y.getString("discord.ban.webhook", ""));
+        String own = id(y, "discord.ban.kanal", log);
+        banChannelOwn = !own.isEmpty();
+        banChannel = banChannelOwn ? own : botPunishChannel;
+        String tag = y.getString("discord.ban.etiket", "").trim();
+        // Cezalarla ayni yere dusuyorsa onlarin etiketi gecerli
+        banPing = !tag.isEmpty() || banChannelOwn || !banWebhook.isEmpty() ? tag : discordPing;
+        banGiven = y.getBoolean("discord.ban.banlar");
+        banLifted = y.getBoolean("discord.ban.aflar");
+        banExpired = y.getBoolean("discord.ban.sure-bitince");
         if (y.getBoolean("discord.bot.aktif") && token.isEmpty()) {
             log.warning("config.yml: discord.bot.aktif açık ama token boş, bot çalışmayacak.");
         }
@@ -310,7 +336,7 @@ public final class Settings {
 
     /** Botun yazacagi butun kanallar. */
     public Set<String> botChannels() {
-        Set<String> out = new LinkedHashSet<>(Arrays.asList(botAlertChannel, botPunishChannel, reports ? reportChannel : "", consoleChannel, chatChannel, panelChannel));
+        Set<String> out = new LinkedHashSet<>(Arrays.asList(botAlertChannel, botPunishChannel, banPosts ? banChannel : "", reports ? reportChannel : "", consoleChannel, chatChannel, panelChannel));
         out.remove("");
         return out;
     }

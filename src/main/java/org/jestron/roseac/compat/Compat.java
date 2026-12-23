@@ -3,6 +3,7 @@ package org.jestron.roseac.compat;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.block.Block;
@@ -46,6 +47,8 @@ public final class Compat {
     private static final Method COLLISION_SHAPE = method(Block.class, "getCollisionShape");
     private static final Method BRAND = method(Player.class, "getClientBrandName");
     private static final Method PING = method(Player.class, "getPing");
+    private static final Method STOPPING = method(Bukkit.class, "isStopping");
+    private static final Method OFFLINE_CACHED = method(Bukkit.class, "getOfflinePlayerIfCached", String.class);
     private static final Method TELEPORT_ASYNC = method(org.bukkit.entity.Entity.class, "teleportAsync", org.bukkit.Location.class);
 
     private static Object via;
@@ -175,6 +178,33 @@ public final class Compat {
             p.sendMessage(message);
         }
         Bukkit.getConsoleSender().sendMessage(message);
+    }
+
+    /** Sunucu kapaniyor mu; yazilim soylemiyorsa false. */
+    public static boolean stopping() {
+        try {
+            return STOPPING != null && (Boolean) STOPPING.invoke(null);
+        } catch (ReflectiveOperationException e) {
+            return false;
+        }
+    }
+
+    /** Daha once girmis oyuncunun kimligi; bilinmiyorsa null. Mojang'a sorup sunucuyu bekletmez, bu yuzden yalniz Paper'da bilinir. */
+    public static UUID cachedId(String name) {
+        if (OFFLINE_CACHED == null) {
+            return null;
+        }
+        try {
+            OfflinePlayer p = (OfflinePlayer) OFFLINE_CACHED.invoke(null, name);
+            return p == null ? null : p.getUniqueId();
+        } catch (ReflectiveOperationException e) {
+            return null;
+        }
+    }
+
+    /** Oyuncu kaydi sorulabiliyor mu (Paper). */
+    public static boolean knowsPlayers() {
+        return OFFLINE_CACHED != null;
     }
 
     public static void teleport(Player p, org.bukkit.Location to) {

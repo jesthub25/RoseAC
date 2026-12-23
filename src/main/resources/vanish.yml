@@ -1,0 +1,56 @@
+# RoseAC vanish (gizlenme). Değiştirince: /roseac yenile
+#
+#   /v ya da /vanish       aç, kapat
+#   /v <oyuncu>            başka bir yetkiliyi gizle ya da göster
+#   /v liste               kimler gizli
+#
+# İzinler (hepsi OP'larda var):
+#   roseac.vanish            gizlenebilir
+#   roseac.vanish.gor        gizlileri görür
+#   roseac.vanish.baskasi    başkasını gizler
+#
+# Gizliyken: iznin olmayan kimse seni göremez, listede ve komut tamamlamada adını bulamaz, sana /msg atamaz
+# ("oyuncu bulunamadı" cevabını alır), sunucu listesindeki oyuncu sayısında görünmezsin.
+# Oyundan çıkıp girsen de gizli kalırsın, giriş ve çıkış mesajın görünmez.
+
+# Komutlar kimin olsun:
+#   oto:   RoseAC'nin; SuperVanish, PremiumVanish gibi bir vanish eklentisi varsa ona bırakılır
+#   evet:  her zaman RoseAC'nin
+#   hayir: hiçbir zaman (/roseac vanish yine çalışır)
+komutlar: oto
+
+# Gizlenince uçuş açılır, vanish'ten çıkınca kapanır (düşerken hasar almazsın). Yaratıcı ve izleyici modda uçuş kapanmaz
+ucus: true
+
+# Gizliyken yerden eşya, ok ve deneyim toplama; eşya atma
+esya-al: false
+esya-at: false
+
+# Gizliyken hasar alma ve oyunculara vurma
+hasar-al: false
+oyuncuya-vur: false
+
+# Sandık, varil ve shulker kutusu sessiz açılır: kapağı oynamaz, sesi çıkmaz, içindekileri yalnızca görürsün.
+# İçinden eşya almak için eğilerek, elin boşken aç
+sessiz-sandik: true
+
+# Gizliyken sohbete yanlışlıkla yazma: yazmak için başına bu işareti koy (boş = sohbet serbest)
+sohbet-isareti: "!"
+
+# Gizlenince herkese "oyundan ayrıldı", çıkınca "oyuna katıldı" yazsın (metinleri: messages.yml > vanish)
+sahte-giris-cikis: false
+
+# Gizlileri görebilen diğer yetkililere haber ver
+yetkililere-bildir: true
+
+# roseac.vanish izni olanlar oyuna her zaman gizli girsin
+giriste-gizli: false
+
+# Gizliyken ekranın altında hatırlatma yazsın
+hatirlatma: true
+
+# İlk kelimesi oyuncu adı olan komutlar. Gizli birinin adı yazılınca o oyuncu yokmuş gibi cevap verilir
+oyuncu-komutlari: [msg, tell, w, m, t, whisper, pm, dm, mesaj, ozelmesaj, fisilda, fısılda, emsg, etell, epm, ewhisper, mail, tpa, tpahere, tpask, call, tpo, pay, para, seen, whois, realname,
+  duel, duello, trade, takas, ticaret, invite, davet, friend, arkadas, party, parti, ignore, team, klan, clan]
+# Son yazışılan kişiye cevap veren komutlar
+cevap-komutlari: [r, reply, er, ereply, cevap, yanit, yanıt]

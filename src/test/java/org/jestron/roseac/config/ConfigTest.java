@@ -161,7 +161,9 @@ public class ConfigTest {
                 if (s.command.startsWith("/roseac ")) {
                     assertTrue(s.command, command.contains("case \"" + s.command.split(" ")[1] + "\""));
                 } else if (!s.command.isEmpty()) {
-                    assertTrue(s.command, resource("plugin.yml").isConfigurationSection("commands." + s.command.substring(1).split(" ")[0]));
+                    String c = s.command.substring(1).split(" ")[0];
+                    assertTrue(s.command, resource("plugin.yml").isConfigurationSection("commands." + c)
+                            || org.jestron.roseac.command.Commands.BANS.containsKey(c) || org.jestron.roseac.command.Commands.VANISH.containsKey(c));
                 }
             }
         }
@@ -225,6 +227,61 @@ public class ConfigTest {
         }
     }
 
+    /** Ban ve vanish: kodda gecen her ileti dosyada, dosyadaki her ileti kodda var; ayarlar eksiksiz ve gecerli. */
+    @Test
+    public void banAndVanishFilesMatch() throws Exception {
+        YamlConfiguration m = resource("messages.yml");
+        StringBuilder code = new StringBuilder();
+        try (java.util.stream.Stream<java.nio.file.Path> s = Files.walk(new File("src/main/java").toPath())) {
+            for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) s.filter(x -> x.toString().endsWith(".java"))::iterator) {
+                code.append(new String(Files.readAllBytes(f), StandardCharsets.UTF_8));
+            }
+        }
+        String all = code.toString();
+        for (String section : new String[]{"yasak", "vanish"}) {
+            for (String k : m.getConfigurationSection(section).getKeys(false)) {
+                assertTrue(section + "." + k, all.contains("\"" + section + "." + k + "\"") || k.startsWith("kullanim-") && all.contains("\"yasak.kullanim-\" + what"));
+            }
+        }
+        for (String what : new HashSet<>(org.jestron.roseac.command.Commands.BANS.values())) {
+            assertTrue(what, what.equals("banlar") || m.isSet("yasak.kullanim-" + what));
+        }
+        java.util.logging.Logger log = java.util.logging.Logger.getAnonymousLogger();
+        List<String> warnings = new ArrayList<>();
+        log.setUseParentHandlers(false);
+        log.addHandler(new java.util.logging.Handler() {
+            @Override
+            public void publish(java.util.logging.LogRecord r) {
+                warnings.add(r.getMessage());
+            }
+
+            @Override
+            public void flush() {
+            }
+
+            @Override
+            public void close() {
+            }
+        });
+        BanRules b = new BanRules(resource("yasak.yml"), log);
+        assertEquals(BanRules.Take.OTO, b.commands);
+        assertEquals(BanRules.Neighbours.UYAR, b.neighbours);
+        assertEquals(0, b.fallback);
+        assertEquals(new ArrayList<String>(), warnings);
+        YamlConfiguration y = new YamlConfiguration();
+        y.loadFromString("komutlar: evet\nyan-hesap: ENGELLE\nvarsayilan-sure: 30d");
+        b = new BanRules(y, log);
+        assertEquals(BanRules.Take.EVET, b.commands);
+        assertEquals(BanRules.Neighbours.ENGELLE, b.neighbours);
+        assertEquals(30 * 86_400_000L, b.fallback);
+        y.set("yan-hesap", "sil");
+        new BanRules(y, log);
+        assertEquals(1, warnings.size());
+        List<String> shipped = new java.io.BufferedReader(new InputStreamReader(jar("config.yml"), StandardCharsets.UTF_8)).lines().collect(java.util.stream.Collectors.toList());
+        List<String> ban = YamlEditor.section(shipped, "ban");
+        assertTrue(ban.get(0), ban.get(0).startsWith("  # Banlar ve aflar") && ban.contains("    webhook: \"\""));
+    }
+
     @Test
     public void editorKeepsComments() {
         List<String> top = YamlEditor.setTop(Arrays.asList("# a", "koruma-duzeyi: orta # not", "x: 1"), "koruma-duzeyi", "zor");
@@ -256,10 +313,10 @@ public class ConfigTest {
     public void everyUsedMessageExists() throws Exception {
         YamlConfiguration m = resource("messages.yml");
         Set<String> used = new HashSet<>();
-        java.util.regex.Pattern p = java.util.regex.Pattern.compile("\"((?:bildirim|kick|ban|komut|dondurma|menu|duzey|yardim|discord|sohbet|rapor|uyari|sicil|duyuru|bakim|kapatma|beyazliste|izleme|rapormenu|kontrol)\\.[a-z-]*[a-z])\"");
+        java.util.regex.Pattern p = java.util.regex.Pattern.compile("\"((?:bildirim|kick|ban|komut|dondurma|menu|duzey|yardim|discord|sohbet|rapor|uyari|sicil|duyuru|bakim|kapatma|beyazliste|izleme|rapormenu|kontrol|yasak|vanish)\\.[a-z-]*[a-z])\"");
         try (java.util.stream.Stream<java.nio.file.Path> s = Files.walk(new File("src/main/java").toPath())) {
             for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) s.filter(x -> x.toString().endsWith(".java"))::iterator) {
-                if (f.endsWith("Settings.java") || f.endsWith("Checks.java") || f.endsWith("Guide.java") || f.endsWith("ConfigFile.java") || f.endsWith("Punishments.java")) {
+                if (f.endsWith("Settings.java") || f.endsWith("Checks.java") || f.endsWith("Guide.java") || f.endsWith("ConfigFile.java") || f.endsWith("Punishments.java") || f.endsWith("BanRules.java") || f.endsWith("VanishRules.java")) {
                     continue;
                 }
                 java.util.regex.Matcher x = p.matcher(new String(Files.readAllBytes(f), StandardCharsets.UTF_8));

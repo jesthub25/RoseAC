@@ -36,6 +36,8 @@ public final class Checks {
     public final int maxCps;
     public final int maxPlaces;
     public final long alertInterval;
+    /** Uc ve daha cok savas kontrolu birlikte isaretlenirse tek tek sinira varmalari beklenmez. */
+    public final boolean together;
     private final File file;
     private final CheckConfig[] configs = new CheckConfig[CheckType.ALL.length];
 
@@ -46,6 +48,7 @@ public final class Checks {
         maxCps = Math.max(5, y.getInt("genel.en-yuksek-cps", 22));
         maxPlaces = Math.max(5, y.getInt("genel.saniyede-blok", 22));
         alertInterval = Math.max(0, y.getLong("genel.bildirim-aralik-ms", 1500));
+        together = y.getBoolean("genel.birlesik-savas", true);
         for (CheckType t : CheckType.ALL) {
             CheckConfig k = new CheckConfig();
             String p = t.key() + ".";

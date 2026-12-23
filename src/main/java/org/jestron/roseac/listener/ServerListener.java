@@ -12,10 +12,11 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.server.ServerCommandEvent;
 import org.bukkit.event.server.ServerListPingEvent;
+import org.bukkit.event.server.ServerLoadEvent;
 import org.jestron.roseac.RoseAC;
 import org.jestron.roseac.config.Settings;
 
-/** Sunucu olaylari: Discord sohbeti, bakim modu ve OP bekcisi. */
+/** Sunucu olaylari: yasaklilar, bakim modu, Discord sohbeti ve OP bekcisi. */
 public final class ServerListener implements Listener {
 
     private final RoseAC plugin;
@@ -29,10 +30,21 @@ public final class ServerListener implements Listener {
         if (e.getLoginResult() != AsyncPlayerPreLoginEvent.Result.ALLOWED) {
             return;
         }
+        String banned = plugin.bans().check(e.getUniqueId(), e.getName(), e.getAddress().getHostAddress(), plugin.gate().allowed(e.getUniqueId()));
+        if (banned != null) {
+            e.disallow(AsyncPlayerPreLoginEvent.Result.KICK_BANNED, banned);
+            return;
+        }
         String no = plugin.gate().check(e.getUniqueId());
         if (no != null) {
             e.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, no);
         }
+    }
+
+    /** Butun eklentiler acildi: ayni adli komutlar artik biliniyor. */
+    @EventHandler
+    public void onLoad(ServerLoadEvent e) {
+        plugin.commands().settle(true);
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -79,6 +91,7 @@ public final class ServerListener implements Listener {
         Player p = e.getPlayer();
         plugin.opWatch().command(p.getName(), e.getMessage());
         plugin.controls().command(p, p.getName(), e.getMessage());
+        plugin.vanish().talked(p, e.getMessage());
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

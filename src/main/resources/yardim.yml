@@ -260,6 +260,100 @@ konular:
           - "&7sen istediysen menüden &fÇıkış izni &7ver."
           - "&7Süreler ve cezalar: &fkontrol.yml"
 
+  - kimlik: ban
+    ad: "&#ff2e63&lBan sistemi"
+    simge: IRON_BARS
+    renk: RED
+    ozet:
+      - "&7Banlar RoseAC'nin kendi veritabanında,"
+      - "&7hepsi Discord'a düşer."
+    adimlar:
+      - ad: "&fYasakla"
+        simge: IRON_AXE
+        metin:
+          - "&f/ban <oyuncu> [süre] [sebep]"
+          - "&7Süre: &f7d&7, &f12h&7, &f30m&7, &f3 gün&7. Yazmazsan"
+          - "&7süresiz. Oyunda olmayan da yasaklanır."
+        komut: "/ban "
+      - ad: "&fAffet"
+        simge: WHITE_DYE
+        metin:
+          - "&f/unban <oyuncu> [sebep]"
+          - "&7Discord'daki &fAffet &7düğmesi de aynı işi yapar."
+        komut: "/unban "
+      - ad: "&fYasaklılar"
+        simge: PLAYER_HEAD
+        metin:
+          - "&7Sebep, süre, kalan, kim yasakladı."
+          - "&7Kafaya &fShift + tıkla&7: affet."
+        komut: "/banlar"
+      - ad: "&fEski yasakları"
+        simge: BOOK
+        metin:
+          - "&7Oyuncu kaç kez, neden yasaklanmış,"
+          - "&7kim affetmiş."
+        komut: "/bansorgu "
+      - ad: "&fIP yasağı"
+        simge: BARRIER
+        metin:
+          - "&7Aynı internetten giren herkesi durdurur."
+          - "&7Aynı evdeki oyuncular da giremez, dikkat et."
+        komut: "/banip "
+      - ad: "&fYan hesap"
+        simge: SPYGLASS
+        metin:
+          - "&7Yasaklının IP'sinden başka hesap girerse"
+          - "&7haber verilir. Girmesin istersen yasak.yml:"
+          - "&fyan-hesap: engelle"
+      - ad: "&fDiscord'a düşsün"
+        simge: WRITABLE_BOOK
+        metin:
+          - "&7config.yml > &fdiscord.ban.webhook &7satırına"
+          - "&7webhook adresini yapıştır, yenile."
+          - "&7Boşsa cezaların gittiği yere düşer."
+        komut: "/roseac discord dene"
+
+  - kimlik: vanish
+    ad: "&#ff8fab&lVanish"
+    simge: ENDER_EYE
+    renk: PURPLE
+    ozet:
+      - "&7Kimse görmeden denetle."
+    adimlar:
+      - ad: "&fGizlen"
+        simge: ENDER_EYE
+        metin:
+          - "&7Uçuş açılır; listede, sohbette ve komut"
+          - "&7tamamlamada görünmezsin. Tekrar yazınca"
+          - "&7görünür olursun ve uçuş kapanır."
+        komut: "/v"
+      - ad: "&fÇıkıp girsen de gizlisin"
+        simge: OAK_DOOR
+        metin:
+          - "&7Gizliyken oyundan çıkman da"
+          - "&7girmen de kimseye yazılmaz."
+      - ad: "&fSana yazamazlar"
+        simge: BELL
+        metin:
+          - "&7Yetkisi olmayan /msg atarsa"
+          - "&7\"oyuncu bulunamadı\" cevabını alır."
+          - "&7Sen sohbete yazmak için başına &f! &7koy."
+      - ad: "&fİz bırakmazsın"
+        simge: HOPPER
+        metin:
+          - "&7Yerden eşya almaz, eşya atmazsın. Hasar almaz,"
+          - "&7oyuncuya vurmazsın. Sandık sessiz açılır."
+      - ad: "&fBaşkasını gizle"
+        simge: PLAYER_HEAD
+        metin:
+          - "&f/v <oyuncu> &7ya da kimler gizli: &f/v liste"
+        komut: "/v liste"
+      - ad: "&fAyarları"
+        simge: COMPARATOR
+        metin:
+          - "&7Hepsi &fvanish.yml &7içinde: uçuş, eşya, sandık,"
+          - "&7sahte \"oyundan ayrıldı\" mesajı..."
+
   - kimlik: korumalar
     ad: "&#c77dff&lBütün korumalar"
     simge: DIAMOND_SWORD
@@ -481,9 +575,9 @@ konular:
       - ad: "&fDiscord'dan komut"
         simge: COMMAND_BLOCK
         metin:
-          - "&7Discord'da &f/roseac yardim &7yaz:"
-          - "&7durum, oyuncular, profil, gecmis, dondur,"
-          - "&7at, ban, af, muaf, duzey, ozet."
+          - "&7Discord'da &f/roseac yardim &7yaz: bütün"
+          - "&7komutlar çıkar. Banlar: &f/yasak&7, gizlenme:"
+          - "&f/vanish&7, SS: &f/kontrol&7, raporlar: &f/rapor"
       - ad: "&fKonsol komutu"
         simge: REPEATING_COMMAND_BLOCK
         metin:
@@ -530,8 +624,8 @@ konular:
       - { ad: "&f/roseac izle <oyuncu>", simge: ENDER_EYE, metin: ["&7İzleyici modunda takip et,", "&7tekrar /roseac izle: eski yerine dön"], komut: "/roseac izle " }
       - { ad: "&f/roseac dondur <oyuncu>", simge: PACKED_ICE, metin: ["&7Dondur / çöz"], komut: "/roseac dondur " }
       - { ad: "&f/roseac at <oyuncu> [sebep]", simge: LEATHER_BOOTS, metin: ["&7Sunucudan at"], komut: "/roseac at " }
-      - { ad: "&f/roseac ban <oyuncu> [süre] [sebep]", simge: IRON_AXE, metin: ["&7Yasakla: 7d, 12h; süre yoksa süresiz"], komut: "/roseac ban " }
-      - { ad: "&f/roseac af <oyuncu>", simge: WHITE_DYE, metin: ["&7Yasağını kaldır"], komut: "/roseac af " }
+      - { ad: "&f/ban, /unban, /banlar", simge: IRON_AXE, metin: ["&7Yasakla, affet, yasaklılara bak"], ac: ban }
+      - { ad: "&f/v", simge: ENDER_EYE, metin: ["&7Gizlen, tekrar yazınca görün"], ac: vanish }
       - { ad: "&f/roseac uyar <oyuncu> [sebep]", simge: BLAZE_POWDER, metin: ["&7Ekranında uyar, siciline işle"], komut: "/roseac uyar " }
       - { ad: "&f/roseac sicil <oyuncu>", simge: WRITTEN_BOOK, metin: ["&7Cezaları, uyarıları, notları", "&7Not ekle: /roseac not <oyuncu> <metin>"], komut: "/roseac sicil " }
       - { ad: "&f/rapormenu", simge: PAPER, metin: ["&7En çok raporlanan oyuncular", "&7ve bütün sebepleri"], ac: kontrol }
@@ -573,6 +667,16 @@ konular:
         metin:
           - "&7Oyuncuyu hile kontrolüne alır."
           - "&7Bu izni olan kontrole çekilemez."
+      - ad: "&froseac.ban"
+        simge: IRON_AXE
+        metin:
+          - "&7Yasaklar, affeder, yasaklıları görür."
+          - "&7roseac.admin'i olmayan, yetkilileri yasaklayamaz."
+      - ad: "&froseac.vanish"
+        simge: ENDER_EYE
+        metin:
+          - "&7Gizlenir ve gizlileri görür. Yalnızca"
+          - "&7görsün istersen: &froseac.vanish.gor"
       - ad: "&froseac.bildirim"
         simge: BELL
         metin:

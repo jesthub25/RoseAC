@@ -68,4 +68,15 @@ public class TrackingTest {
         Box frozen = t.possible(4, 5, at(22));
         assertTrue(frozen.contains(0, 64, 0));
     }
+
+    /** Oyuncu olmayan hedefte pay: sabit olanda az, kosan ya da gecikmeli olanda cok; hile menzili (6) dusuk pingde yine yakalanir. */
+    @Test
+    public void slackForOtherTargets() {
+        assertEquals(0.25, Combat.slack(true, 0, 300), 0);
+        double still = 3 + Combat.slack(false, 0, 40);
+        assertTrue(String.valueOf(still), still < 5.2);
+        assertTrue(Combat.slack(false, 0.5, 100) > 3);
+        assertTrue(Combat.slack(false, 0, 400) > Combat.slack(false, 0, 100));
+        assertTrue(Combat.slack(false, 50, -1) < 10);
+    }
 }

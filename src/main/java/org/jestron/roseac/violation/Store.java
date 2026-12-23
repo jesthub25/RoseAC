@@ -36,22 +36,25 @@ final class Store {
     /** Kaydin omru (ms); 0 = silinmez. */
     final long keepViolations;
     final long keepPunishments;
+    /** Yalnizca yasak tablosu: yasaklar kayitlardan ayri dosyada durur, kayit silmek banlari kaldirmaz. */
+    private final boolean bans;
     private Connection connection;
     /** Son sikistirmadan beri silinen satir (MySQL). */
     private int removed;
     private long lastOptimize = System.currentTimeMillis();
 
-    private Store(String url, Properties login, boolean mysql, File file, long keepViolations, long keepPunishments) {
+    private Store(String url, Properties login, boolean mysql, File file, long keepViolations, long keepPunishments, boolean bans) {
         this.url = url;
         this.login = login;
         this.mysql = mysql;
         this.file = file;
         this.keepViolations = keepViolations;
         this.keepPunishments = keepPunishments;
+        this.bans = bans;
     }
 
     static Store sqlite(File file, long keepViolations, long keepPunishments) {
-        return new Store("jdbc:sqlite:" + file.getAbsolutePath(), new Properties(), false, file, keepViolations, keepPunishments);
+        return new Store("jdbc:sqlite:" + file.getAbsolutePath(), new Properties(), false, file, keepViolations, keepPunishments, false);
     }
 
     static Store mysql(String host, int port, String database, String user, String password, long keepViolations, long keepPunishments) {
@@ -63,7 +66,21 @@ final class Store {
         p.setProperty("useUnicode", "true");
         p.setProperty("characterEncoding", "utf8");
         p.setProperty("connectTimeout", "8000");
-        return new Store("jdbc:mysql://" + host + ":" + port + "/" + database, p, true, null, keepViolations, keepPunishments);
+        return new Store("jdbc:mysql://" + host + ":" + port + "/" + database, p, true, null, keepViolations, keepPunishments, false);
+    }
+
+    /** Yalnizca yasaklarin dosyasi. */
+    static Store bans(File file) {
+        return new Store("jdbc:sqlite:" + file.getAbsolutePath(), new Properties(), false, file, 0, 0, true);
+    }
+
+    /** Ayni MySQL'e ayri baglanan, yalnizca yasaklari tutan depo. */
+    Store forBans() {
+        return new Store(url, login, true, null, 0, 0, true);
+    }
+
+    boolean shared() {
+        return mysql;
     }
 
     Connection connect() throws SQLException, ClassNotFoundException, IOException {
@@ -87,9 +104,17 @@ final class Store {
             if (!mysql) {
                 shrinkable(s);
                 s.execute("PRAGMA journal_mode=WAL");
-                s.execute("PRAGMA synchronous=NORMAL");
+                // Yasak guc kesintisinde de kaybolmasin
+                s.execute("PRAGMA synchronous=" + (bans ? "FULL" : "NORMAL"));
                 // Silinen satirin icerigi sifirlanir, dosyadan geri getirilemez
                 s.execute("PRAGMA secure_delete=ON");
+            }
+            if (bans) {
+                s.execute("CREATE TABLE IF NOT EXISTS " + BanTable.NAME + " (id " + id + ", zaman BIGINT, uuid VARCHAR(36), oyuncu VARCHAR(32), ad VARCHAR(32), ip VARCHAR(45), "
+                        + "sebep VARCHAR(255), yetkili VARCHAR(32), kaynak VARCHAR(48), bitis BIGINT, kaldiran VARCHAR(32), kaldirma_zamani BIGINT, kaldirma_sebebi VARCHAR(255)" + end);
+                index(s, "roseac_yasak_ad", BanTable.NAME + "(ad)");
+                index(s, "roseac_yasak_uuid", BanTable.NAME + "(uuid)");
+                return connection;
             }
             s.execute("CREATE TABLE IF NOT EXISTS " + VIOLATIONS + " (id " + id + ", zaman BIGINT, uuid VARCHAR(36), oyuncu VARCHAR(32), kontrol VARCHAR(32), "
                     + "vl DOUBLE, detay VARCHAR(255), ping INT, tps DOUBLE, dunya VARCHAR(64), x INT, y INT, z INT" + end);
@@ -231,10 +256,10 @@ final class Store {
         try (Statement s = connection.createStatement()) {
             o.violations = (int) number(s, "SELECT COUNT(*) FROM " + VIOLATIONS + " WHERE zaman>" + from);
             o.players = (int) number(s, "SELECT COUNT(DISTINCT uuid) FROM " + VIOLATIONS + " WHERE zaman>" + from);
-            o.punishments = (int) number(s, "SELECT COUNT(*) FROM " + PUNISHMENTS + " WHERE tur NOT IN ('not', 'kontrol') AND zaman>" + since);
+            o.punishments = (int) number(s, "SELECT COUNT(*) FROM " + PUNISHMENTS + " WHERE tur NOT IN ('not', 'kontrol', 'af') AND zaman>" + since);
             top(s, o.topPlayers, "oyuncu", VIOLATIONS + " WHERE zaman>" + from);
             top(s, o.topChecks, "kontrol", VIOLATIONS + " WHERE zaman>" + from);
-            top(s, o.kinds, "tur", PUNISHMENTS + " WHERE tur NOT IN ('not', 'kontrol') AND zaman>" + since);
+            top(s, o.kinds, "tur", PUNISHMENTS + " WHERE tur NOT IN ('not', 'kontrol', 'af') AND zaman>" + since);
         }
         return o;
     }

@@ -3,8 +3,6 @@ package org.jestron.roseac.discord;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import org.bukkit.BanEntry;
-import org.bukkit.BanList;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.OfflinePlayer;
@@ -28,7 +26,6 @@ import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -54,12 +51,12 @@ final class ServerDesk {
         Job job;
     }
 
-    private static final int PAGE = 15;
 
     private final Bot bot;
     private final RoseAC plugin;
     private final Desk desk;
     final ControlDesk controls;
+    private final BanDesk bans;
     private final Map<String, Pending> pending = new ConcurrentHashMap<>();
 
     ServerDesk(Bot bot, Desk desk) {
@@ -67,6 +64,7 @@ final class ServerDesk {
         this.plugin = bot.plugin;
         this.desk = desk;
         this.controls = new ControlDesk(bot, desk, this);
+        this.bans = new BanDesk(plugin, desk);
     }
 
     // ------------------------------------------------------------------ onay
@@ -162,6 +160,12 @@ final class ServerDesk {
             case "rapor":
                 controls.report(a, who, extra, player, options);
                 return true;
+            case "yasak":
+                bans.ban(a, who, extra, player, options);
+                return true;
+            case "vanish":
+                bans.vanish(a, who, extra, player);
+                return true;
             case "kontrol":
                 controls.control(a, who, extra, player, options);
                 return true;
@@ -178,7 +182,7 @@ final class ServerDesk {
                 info(a);
                 return true;
             case "banlar":
-                bans(a, Desk.page(!extra.isEmpty() ? extra : Json.text(options, "sayfa")));
+                bans.list(a, Desk.page(!extra.isEmpty() ? extra : Json.text(options, "sayfa")));
                 return true;
             case "bakim":
                 maintenance(a, who, by, options);
@@ -293,10 +297,10 @@ final class ServerDesk {
         StringBuilder b = new StringBuilder();
         int warns = 0, punished = 0;
         for (Log.Mark m : all) {
-            boolean note = m.kind.equals("not") || m.kind.equals("kontrol"), warn = m.kind.equals("uyari");
+            boolean freed = m.kind.equals("af"), note = m.kind.equals("not") || m.kind.equals("kontrol") || freed, warn = m.kind.equals("uyari");
             warns += warn ? 1 : 0;
             punished += note || warn ? 0 : 1;
-            String line = (note ? "\uD83D\uDCDD" : warn ? "\u26A0\uFE0F" : m.kind.contains("ban") ? "\uD83D\uDD28" : "\uD83D\uDC62") + " <t:" + m.time / 1000 + ":d> **"
+            String line = (freed ? "\uD83D\uDD4A\uFE0F" : note ? "\uD83D\uDCDD" : warn ? "\u26A0\uFE0F" : m.kind.contains("ban") ? "\uD83D\uDD28" : "\uD83D\uDC62") + " <t:" + m.time / 1000 + ":d> **"
                     + Look.plain(m.kind.replace("yetkili-", "")) + "** " + Look.plain(Look.cut(String.valueOf(m.reason), 150)) + " (" + Look.plain(String.valueOf(m.by)) + ")\n";
             if (b.length() + line.length() < 3900) {
                 b.append(line);
@@ -469,34 +473,6 @@ final class ServerDesk {
             Look.wide(e, "Çalışmayan eklentiler", Look.plain(Look.cut(String.join(", ", off), 500)));
         }
         a.message(Look.message(e));
-    }
-
-    @SuppressWarnings({"deprecation", "rawtypes", "unchecked"})
-    private void bans(Answer a, int page) throws IOException, InterruptedException, ExecutionException, TimeoutException {
-        List<String> lines = desk.game(() -> {
-            List<String> out = new ArrayList<>();
-            BanList list = Bukkit.getBanList(BanList.Type.NAME);
-            for (BanEntry b : (Collection<BanEntry>) (Collection) list.getBanEntries()) {
-                String until = b.getExpiration() == null ? "süresiz" : "bitiş <t:" + b.getExpiration().getTime() / 1000 + ":R>";
-                out.add("**" + Look.plain(String.valueOf(b.getTarget())) + "** " + until + ": " + Look.plain(Look.cut(String.valueOf(b.getReason()), 80)) + " (" + Look.plain(String.valueOf(b.getSource())) + ")");
-            }
-            return out;
-        });
-        if (lines.isEmpty()) {
-            a.text("Yasaklı oyuncu yok", "Ban eklentisi kullanıyorsan yasaklar orada tutulur.", Look.GREEN);
-            return;
-        }
-        int pages = (lines.size() + PAGE - 1) / PAGE, now = Math.min(page, pages);
-        JsonObject e = Look.embed("Yasaklılar: " + lines.size(), String.join("\n", lines.subList((now - 1) * PAGE, Math.min(lines.size(), now * PAGE))), Look.RED);
-        Look.footer(e, "Sayfa " + now + "/" + pages);
-        JsonArray turn = new JsonArray();
-        if (now > 1) {
-            turn.add(Look.button(Look.GRAY_BUTTON, "Önceki", "\u25C0\uFE0F", "banlar|-|" + (now - 1)));
-        }
-        if (now < pages) {
-            turn.add(Look.button(Look.GRAY_BUTTON, "Sonraki", "\u25B6\uFE0F", "banlar|-|" + (now + 1)));
-        }
-        a.message(turn.size() == 0 ? Look.message(e) : Look.message(e, Json.object("type", 1, "components", turn)));
     }
 
     private void maintenance(Answer a, Desk.Who who, Staff.Actor by, JsonObject options) throws IOException, InterruptedException, ExecutionException, TimeoutException {

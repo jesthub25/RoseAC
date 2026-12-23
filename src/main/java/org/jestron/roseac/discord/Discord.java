@@ -8,6 +8,7 @@ import org.jestron.roseac.RoseAC;
 import org.jestron.roseac.config.Settings;
 import org.jestron.roseac.control.Session;
 import org.jestron.roseac.server.Reports;
+import org.jestron.roseac.violation.Ban;
 import org.jestron.roseac.violation.ReportTable.Suspect;
 import org.jestron.roseac.violation.Violations;
 
@@ -103,6 +104,80 @@ public final class Discord {
         } else {
             webhook.punishment(r, kind, reason);
         }
+    }
+
+    /**
+     * Verilen yasak: nereden verilirse verilsin buradan gecer.
+     *
+     * @param r otomatik yasakta yakalandigi an; yoksa null
+     */
+    public void ban(Ban ban, Violations.Record r) {
+        Settings s = plugin.settings();
+        Bot b = bot;
+        if (b != null && !ban.name.isEmpty()) {
+            b.cards.note(ban.name, "\uD83D\uDD28 Yasaklandı: **" + Look.plain(ban.reason) + "** (" + Look.plain(ban.by) + ")", true);
+        }
+        if (!s.banPosts || !s.banGiven) {
+            return;
+        }
+        Runnable post = () -> bans(BanCards.given(plugin.settings(), ban, r), Look.row(Look.button(Look.GRAY_BUTTON, "Yasak geçmişi", "\uD83D\uDCDC", "yasak|" + ban.name + "|bilgi"),
+                Look.button(Look.GREEN_BUTTON, "Affet", "\uD83D\uDD4A\uFE0F", "af|" + (ban.address() && ban.number() != 0 ? "#" + ban.number() : ban.name))), ban, s.banPing);
+        if (ban.number() == 0 && plugin.isEnabled() && !plugin.staff().foreign()) {
+            // Numarasi veritabanina yazilinca belli olur
+            worker.schedule(post, 700, TimeUnit.MILLISECONDS);
+        } else {
+            post.run();
+        }
+    }
+
+    /** @param expired suresi doldu; degilse biri kaldirdi */
+    public void unban(Ban ban, boolean expired) {
+        Settings s = plugin.settings();
+        Bot b = bot;
+        if (b != null && !ban.name.isEmpty()) {
+            b.cards.note(ban.name, expired ? "\u23F3 Yasağının süresi doldu" : "\uD83D\uDD4A\uFE0F Affedildi: " + Look.plain(ban.removedBy), true);
+        }
+        if (s.banPosts && (expired ? s.banExpired : s.banLifted)) {
+            bans(BanCards.lifted(s, ban, expired), Look.row(Look.button(Look.GRAY_BUTTON, "Yasak geçmişi", "\uD83D\uDCDC", "yasak|" + ban.name + "|bilgi")), ban, "");
+        }
+    }
+
+    /** Kendi webhook'u varsa oraya, kendi kanali varsa oraya; ikisi de yoksa cezalarin gittigi yere. */
+    private void bans(JsonObject embed, JsonObject buttons, Ban ban, String ping) {
+        Settings s = plugin.settings();
+        Bot b = bot;
+        boolean hook = !s.banWebhook.isEmpty();
+        if (hook) {
+            webhook.ban(embed);
+        }
+        if (b != null && b.usable(s.banChannel) && (!hook || s.banChannelOwn)) {
+            JsonObject m = !s.botButtons || ban.name.isEmpty() ? Look.message(embed) : Look.message(embed, buttons);
+            if (!ping.isEmpty()) {
+                m.addProperty("content", ping);
+                m.add("allowed_mentions", Json.object("parse", Json.array("everyone", "roles")));
+            }
+            b.run(() -> b.post(s.banChannel, m, null));
+        } else if (!hook) {
+            webhook.ban(embed);
+        }
+    }
+
+    /** Kesin olmayan belirtiler birikti: hile kontrolu onerisi. */
+    public void suggest(String name, String uuid, List<String> signs) {
+        JsonObject e = Look.embed("\uD83D\uDD0E Kontrol önerisi: " + Look.plain(name), "Tek başına kesin olmayan " + signs.size() + " ayrı belirti birikti:\n**" + Look.plain(String.join(", ", signs)) + "**", Look.AMBER);
+        Look.head(e, plugin.settings(), name, uuid);
+        Look.time(e, System.currentTimeMillis());
+        warn(e, Look.row(Look.button(Look.RED_BUTTON, "Kontrole al", "\uD83D\uDD0E", "kontrol|" + name + "|baslat"), Look.button(Look.GRAY_BUTTON, "Profil", "\uD83D\uDC64", "profil|" + name),
+                Look.button(Look.GRAY_BUTTON, "Geçmiş", "\uD83D\uDCDC", "gecmis|" + name)));
+    }
+
+    /** Yasakli bir oyuncuyla ayni adresten baska hesap girdi. */
+    public void neighbour(String name, Ban banned, boolean stopped) {
+        JsonObject e = Look.embed("\uD83D\uDC65 Yan hesap olabilir: " + Look.plain(name), "Yasaklı **" + Look.plain(banned.name) + "** ile aynı internet adresinden "
+                + (stopped ? "girmeye çalıştı, engellendi." : "girdi. Aynı evdeki ya da aynı kafedeki biri de olabilir."), Look.AMBER);
+        Look.field(e, "Yasağın sebebi", Look.plain(banned.reason));
+        Look.time(e, System.currentTimeMillis());
+        warn(e, Look.suspectButtons(name));
     }
 
     /** Oyuncunun sohbet mesaji. */
@@ -208,7 +283,7 @@ public final class Discord {
     // ------------------------------------------------------------------ durum ve hesaplar
 
     public boolean enabled() {
-        return plugin.settings().discord || bot != null;
+        return plugin.settings().discord || !plugin.settings().banWebhook.isEmpty() || bot != null;
     }
 
     /** Ayarli kanallara deneme iletisi gonderir. */
@@ -227,6 +302,15 @@ public final class Discord {
                 webhook.text(punish, Look.embed("Deneme", text, Look.GREEN));
                 sent = true;
             }
+        }
+        JsonObject ban = Look.embed("Deneme", "Banlar ve aflar bu kanala gelecek.", Look.GREEN);
+        if (s.banPosts && !s.banWebhook.isEmpty()) {
+            webhook.ban(ban);
+            sent = true;
+        }
+        if (s.banPosts && s.banChannelOwn && b != null && b.usable(s.banChannel)) {
+            b.run(() -> b.post(s.banChannel, Look.message(ban), null));
+            sent = true;
         }
         return sent;
     }
@@ -259,12 +343,16 @@ public final class Discord {
         List<String> out = new ArrayList<>();
         out.add(text("baslik"));
         out.add(text("satir", "ad", "Webhook", "durum", !s.discord ? text("kapali") : webhook.problem.isEmpty() ? text("webhook-acik") : text("hata", "hata", webhook.problem)));
+        out.add(text("satir", "ad", "Ban webhook'u", "durum", !s.banPosts ? text("kapali") : s.banWebhook.isEmpty() ? text("ban-ortak") : webhook.problem.isEmpty() ? text("webhook-acik") : text("hata", "hata", webhook.problem)));
         out.add(text("satir", "ad", "Bot", "durum", bot == null ? text("kapali") : summary()));
         Bot b = bot;
         if (b != null) {
             out.add(text("satir", "ad", "Uyarı kanalı", "durum", channel(b, s.botAlertChannel)));
             if (!s.botPunishChannel.equals(s.botAlertChannel)) {
                 out.add(text("satir", "ad", "Ceza kanalı", "durum", channel(b, s.botPunishChannel)));
+            }
+            if (s.banPosts && s.banChannelOwn) {
+                out.add(text("satir", "ad", "Ban kanalı", "durum", channel(b, s.banChannel)));
             }
             if (s.reports && !s.reportChannel.equals(s.botAlertChannel)) {
                 out.add(text("satir", "ad", "Rapor kanalı", "durum", channel(b, s.reportChannel)));

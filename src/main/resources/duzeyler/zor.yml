@@ -21,6 +21,9 @@ genel:
   en-yuksek-cps: 18
   # Bir saniyede konabilecek en fazla blok (FastPlace-A)
   saniyede-blok: 18
+  # Üç ya da daha çok savaş koruması (Reach, KillAura, Hitbox...) aynı oyuncuyu birlikte işaretlerse, hiçbiri tek başına
+  # ceza-vl'ye varmasa da ceza uygulanır: hilesini her sınırın biraz altına ayarlayan da yakalanır
+  birlesik-savas: true
   # Aynı oyuncunun aynı kontrolü için iki bildirim arası en az süre (ms). Aradakiler "x5" olarak toplanır
   bildirim-aralik-ms: 1000
 

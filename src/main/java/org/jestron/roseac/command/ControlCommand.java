@@ -132,7 +132,7 @@ public final class ControlCommand implements TabExecutor {
                 out.add("liste");
                 out.add("istatistik");
                 for (Player p : Bukkit.getOnlinePlayers()) {
-                    if (!p.equals(s) && !p.hasPermission("roseac.kontrol")) {
+                    if (!p.equals(s) && !p.hasPermission("roseac.kontrol") && plugin.vanish().sees(s, p)) {
                         out.add(p.getName());
                     }
                 }

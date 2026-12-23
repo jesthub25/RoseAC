@@ -195,6 +195,11 @@ public final class Misc {
         return clickTime != 0 && time - clickTime < 8_000_000L;
     }
 
+    /** Sunucunun actigi menu istemciye kesin ulasti ve henuz kapanmadi. */
+    boolean menuOpen() {
+        return containerOpen && d.acked >= containerSeq && !d.legacy;
+    }
+
     /** Hareket kontrol edilmeden gecildiginde (arac, yaratici mod, isinlanma) bekleyen tiklama unutulur. */
     void skipMove() {
         clicked = false;
