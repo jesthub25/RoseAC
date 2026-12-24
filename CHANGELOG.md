@@ -1,5 +1,26 @@
 # Değişiklikler
 
+## 1.12.0
+
+### Botun görünümü ayarlanabiliyor (yeni)
+- `config.yml` > `discord` > `isim`: Discord'da "RoseAC" yazan her yer bu ad olur; `/roseac` komutu da o adı alır (Loca için `/loca`). Baştaki simge: `simge`
+- `discord-gorunum.yml`: kart başlıkları, metinleri, renkleri, alanları, resimleri; düğmelerin yazısı, simgesi, rengi; Discord'da görünen her yazı. `/roseac yenile` yeter
+- Yanlış yazılan ayar botu susturmaz: konsola yazılır, kart kendi hâliyle gider
+
+### Destek talepleri
+- Talep kapanınca yazışmanın dökümüyle birlikte bütün dosyalar da açan kişiye özel mesajla gider (`destek.yml` > `ozel-mesaj-dosyalar`)
+- Yazışma sayfa sayfa okunur, dosyalar indirilirken yüklenir: hiçbiri bellekte toplanmaz. Aktarma hızı oyunun ağını doldurmayacak kadar sınırlı
+
+### Bot bağlantısı
+- İlk kurulum yarıda kalınca bot çevrimiçi görünüp çalışmıyordu; artık kendiliğinden yeniden dener
+- Bağlanamayınca nedeni ilk seferde konsola anlaşılır yazılır: DNS, zaman aşımı, kesilen bağlantı, yanlış sertifika, geçersiz token
+- Bot, eklentinin açılışı bitince bağlanır; açılışta "vanish() is null" hatası giderildi
+
+### Hız
+- Canlı konsol kanalına giden satırlar sunucunun ana iş parçacığında değil arka planda hazırlanır
+- `/konsol` yazarken tamamlama her tuşta değil, duraksayınca sorulur ve kısa süre saklanır
+- Botun iş parçacıkları düşük öncelikli: işlemci doluysa önce oyun
+
 ## 1.11.0
 
 ### Destek talepleri (yeni)

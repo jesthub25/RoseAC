@@ -30,9 +30,11 @@ final class Rest {
 
     Http.Reply call(String method, String path, JsonElement body, Http.Attachment file) throws IOException {
         String route = route(method, path);
+        // Sohbet webhook'u adiyla bulunur, degismesin
+        JsonElement sent = body == null || path.matches("/channels/\\d+/webhooks") ? body : Look.brand(body);
         for (int attempt = 0; ; attempt++) {
             pause(Math.max(everything, blocked.getOrDefault(route, 0L)) - System.currentTimeMillis());
-            Http.Reply r = Http.send(method, api + path, token, body == null ? method.equals("PUT") ? "{}" : null : body.toString(), file);
+            Http.Reply r = Http.send(method, api + path, token, sent == null ? method.equals("PUT") ? "{}" : null : sent.toString(), file);
             if (r.code == 429 && attempt < 4) {
                 long until = System.currentTimeMillis() + r.retryAfter();
                 if (r.headers.containsKey("x-ratelimit-global")) {

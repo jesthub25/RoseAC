@@ -1,7 +1,9 @@
 package org.jestron.roseac.discord;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
 import org.jestron.roseac.compat.ClientName;
 import org.jestron.roseac.config.Settings;
 import org.jestron.roseac.violation.Alerts;
@@ -9,12 +11,25 @@ import org.jestron.roseac.violation.Violations;
 
 import java.time.Instant;
 import java.util.Locale;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** Discord iletilerinin ortak gorunusu: gullu baslik, renkler, dugmeler. */
 final class Look {
 
     static final String ROSE = "\uD83C\uDF39";
     static final String NAME = ROSE + " RoseAC";
+    private static final Pattern VERSION = Pattern.compile("RoseAC \\d+(\\.\\d+)+");
+    /** Oyunda da yazilan komutlar (bagla, discord) oldugu gibi kalir. */
+    private static final Pattern COMMAND = Pattern.compile("/roseac(?= (?!bagla|discord))");
+    /** Discord'da gorunen ad, simgesi ve ana komut (config.yml discord.isim, simge). */
+    private static volatile String name = "RoseAC";
+    private static volatile String icon = ROSE;
+    private static volatile String command = "roseac";
+    private static volatile Skin skin = new Skin();
+    /** Kartin turu; gitmeden once silinir. */
+    private static final String CARD = "_kart";
     static final int RED = 0xFF2E63;
     static final int AMBER = 0xF5A623;
     static final int DARK = 0x8F1239;
@@ -29,6 +44,69 @@ final class Look {
     static final String ID = "rac|";
 
     private Look() {
+    }
+
+    static void brand(Settings s, Skin look) {
+        skin = look;
+        name = s.brand;
+        icon = s.brandIcon;
+        command = s.brandCommand;
+    }
+
+    static String name() {
+        return name;
+    }
+
+    /** "🌹 RoseAC" */
+    static String title() {
+        return icon.isEmpty() ? name : icon + " " + name;
+    }
+
+    static String command() {
+        return command;
+    }
+
+    static String brand(String s) {
+        return skin.words(named(s));
+    }
+
+    private static String named(String s) {
+        if (!s.contains("/roseac") && !s.contains("RoseAC")) {
+            return s;
+        }
+        String t = s.replace(NAME, title());
+        // Baska adin yaninda bu eklentinin surumu yanlis anlasilir
+        t = name.equals("RoseAC") ? t : VERSION.matcher(t).replaceAll(Matcher.quoteReplacement(name));
+        return COMMAND.matcher(t.replace("RoseAC", name)).replaceAll(Matcher.quoteReplacement("/" + command));
+    }
+
+    /** Giden her kartta, dugmede ve formda adi degistirir. "content" oyuncularin ve konsolun yazisidir, dokunulmaz. */
+    static JsonElement brand(JsonElement e) {
+        if (e.isJsonArray()) {
+            JsonArray out = new JsonArray();
+            e.getAsJsonArray().forEach(x -> out.add(brand(x)));
+            return out;
+        }
+        if (!e.isJsonObject()) {
+            return e;
+        }
+        JsonObject in = e.getAsJsonObject(), out = new JsonObject();
+        if (in.has(CARD)) {
+            in = skin.card(in, in.get(CARD).getAsString());
+            in.remove(CARD);
+        } else if (in.has("style") && in.has("label") && in.has("custom_id")) {
+            in = skin.button(in);
+        }
+        boolean input = in.has("custom_id") || in.has("label");
+        for (Map.Entry<String, JsonElement> x : in.entrySet()) {
+            JsonElement v = x.getValue();
+            String k = x.getKey();
+            boolean text = v.isJsonPrimitive() && v.getAsJsonPrimitive().isString();
+            boolean own = k.equals("title") || k.equals("description") || k.equals("text") || k.equals("name") || k.equals("label") || k.equals("placeholder") || k.equals("value") && !input;
+            // Tamamlama onerileri secilince komuta geri doner
+            out.add(k, k.equals("choices") ? v : !text ? brand(v) : own ? new JsonPrimitive(brand(v.getAsString())) : v);
+        }
+        return out;
     }
 
     /** Discord bicimlendirmesini etkisizlestirir: "_Ad_" egik yazilmasin, kimse etiketlenmesin. */
@@ -53,8 +131,15 @@ final class Look {
         return s.length() <= max ? s : s.substring(0, max - 1) + "\u2026";
     }
 
+    /** Kendi gorunusu ayarlanabilen kart. @param id discord-gorunum.yml > kartlar */
+    static JsonObject card(String id, String title, String text, int color) {
+        JsonObject o = embed(title, text, color);
+        o.addProperty(CARD, id);
+        return o;
+    }
+
     static JsonObject embed(String title, String text, int color) {
-        JsonObject o = Json.object("color", color, "author", Json.object("name", NAME));
+        JsonObject o = Json.object(CARD, "cevap", "color", color, "author", Json.object("name", NAME));
         if (title != null) {
             o.addProperty("title", cut(title, 250));
         }

@@ -11,6 +11,7 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -23,6 +24,9 @@ import java.util.stream.Collectors;
 
 /** config.yml */
 public final class Settings {
+
+    /** Botun oteki komutlari. */
+    private static final List<String> TAKEN = Arrays.asList("konsol", "yonet", "kontrol", "rapor", "yasak", "mute", "vanish", "vpn", "sunucu", "bagla", "itiraz", "itirazlar", "destek");
 
     /** discord altindaki bolumler. */
     static final List<String> SECTIONS = Arrays.asList("ban", "mute", "bot", "konsol", "sohbet", "yetkili-sohbet", "panel", "rapor", "izleme", "itiraz");
@@ -59,7 +63,10 @@ public final class Settings {
     public final String alertWebhook;
     public final String punishWebhook;
     public final String discordPing;
-    public final String discordName;
+    /** Discord'da gorunen ad, basindaki simge ve ana komut. */
+    public final String brand;
+    public final String brandIcon;
+    public final String brandCommand;
     public final String discordAvatar;
     public final boolean discordAlerts;
     public final boolean discordPunishments;
@@ -192,7 +199,10 @@ public final class Settings {
         discordAlerts = y.getBoolean("discord.uyarilar");
         discordPunishments = y.getBoolean("discord.cezalar");
         discordPing = y.getString("discord.ceza-etiket", "").trim();
-        discordName = y.getString("discord.isim", "RoseAC");
+        String called = String.valueOf(y.getString("discord.isim", "")).trim();
+        brand = called.isEmpty() ? "RoseAC" : called.length() > 32 ? called.substring(0, 32).trim() : called;
+        brandIcon = String.valueOf(y.getString("discord.simge", "\uD83C\uDF39")).trim();
+        brandCommand = command(brand);
         discordAvatar = url(y.getString("discord.resim", ""));
         discordMinVl = y.getDouble("discord.en-az-vl");
         String token = y.getString("discord.bot.token", "").trim();
@@ -336,6 +346,12 @@ public final class Settings {
             log.warning("config.yml: discord.bot.gunluk-ozet anlaşılamadı: \"" + s + "\" (örnek: \"21:00\")");
         }
         return -1;
+    }
+
+    /** Botun /roseac komutunun Discord'daki adi: "Loca" ise /loca. Ad uygun degilse ya da botun baska komutuyla ayniysa roseac kalir. */
+    public static String command(String name) {
+        String c = Normalizer.normalize(name.replace('ı', 'i'), Normalizer.Form.NFD).toLowerCase(Locale.ENGLISH).replaceAll("[^a-z0-9_-]", "");
+        return c.isEmpty() || c.length() > 32 || TAKEN.contains(c) ? "roseac" : c;
     }
 
     private static String url(String s) {

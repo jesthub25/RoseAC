@@ -30,7 +30,7 @@ final class Answer {
         if (data != null) {
             o.add("data", data);
         }
-        send("POST", callback, o.toString(), file);
+        send("POST", callback, Look.brand(o).toString(), file);
     }
 
     /** Discord yogunsa ya da "yavas" derse kisa araliklarla yeniden dener; cevap kaybolmasin. */
@@ -83,7 +83,7 @@ final class Answer {
         }
         done = true;
         if (deferred) {
-            send("PATCH", original, m.toString(), file);
+            send("PATCH", original, Look.brand(m).toString(), file);
             return;
         }
         if (hidden && !update) {

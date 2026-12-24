@@ -56,8 +56,15 @@ public final class Discord {
             l = null;
         }
         this.links = l;
+        Look.brand(plugin.settings(), plugin.skin());
         worker.scheduleWithFixedDelay(webhook::flush, 3, 3, TimeUnit.SECONDS);
-        connect(true);
+    }
+
+    /** Eklentinin ve sunucunun acilisi bittikten sonra: bot yuklenmeyi yavaslatmaz, hazir olmayan parcaya dokunmaz. */
+    public void start() {
+        if (bot == null) {
+            connect(true);
+        }
     }
 
     private void connect(boolean starting) {
@@ -70,6 +77,7 @@ public final class Discord {
 
     /** Ayarlar yenilendi. Belirtec ve sunucu ayniysa bot kopmadan devam eder. */
     public void reload() {
+        Look.brand(plugin.settings(), plugin.skin());
         Bot old = bot;
         if (old != null && old.same(plugin.settings()) && old.state != Bot.State.FAILED) {
             old.refresh();
@@ -219,7 +227,7 @@ public final class Discord {
         if (b != null) {
             warn(b.vpn().card(plugin.settings(), c), VpnDesk.buttons(c));
         } else {
-            JsonObject e = Look.embed((c.stopped ? "\u26D4 VPN ile giremedi: " : "\uD83D\uDEF0\uFE0F VPN ile girdi: ") + Look.plain(c.name), "", c.stopped ? Look.RED : Look.AMBER);
+            JsonObject e = Look.card("vpn", (c.stopped ? "\u26D4 VPN ile giremedi: " : "\uD83D\uDEF0\uFE0F VPN ile girdi: ") + Look.plain(c.name), "", c.stopped ? Look.RED : Look.AMBER);
             Look.field(e, "Tür", ChatColor.stripColor(plugin.vpn().kind(c.kind)));
             Look.field(e, "Sağlayıcı", Look.plain(c.provider.isEmpty() ? "?" : c.provider));
             Look.field(e, "Ülke", VpnDesk.flag(c.country));
@@ -304,7 +312,7 @@ public final class Discord {
 
     /** Kesin olmayan belirtiler birikti: hile kontrolu onerisi. */
     public void suggest(String name, String uuid, List<String> signs) {
-        JsonObject e = Look.embed("\uD83D\uDD0E Kontrol önerisi: " + Look.plain(name), "Tek başına kesin olmayan " + signs.size() + " ayrı belirti birikti:\n**" + Look.plain(String.join(", ", signs)) + "**", Look.AMBER);
+        JsonObject e = Look.card("oneri", "\uD83D\uDD0E Kontrol önerisi: " + Look.plain(name), "Tek başına kesin olmayan " + signs.size() + " ayrı belirti birikti:\n**" + Look.plain(String.join(", ", signs)) + "**", Look.AMBER);
         Look.head(e, plugin.settings(), name, uuid);
         Look.time(e, System.currentTimeMillis());
         warn(e, Look.row(Look.button(Look.RED_BUTTON, "Kontrole al", "\uD83D\uDD0E", "kontrol|" + name + "|baslat"), Look.button(Look.GRAY_BUTTON, "Profil", "\uD83D\uDC64", "profil|" + name),
@@ -313,7 +321,7 @@ public final class Discord {
 
     /** Yetkili belli surede yapabilecegi ceza sayisini doldurdu. @param last son ceza verdikleri */
     public void limit(String staff, String what, int count, String span, List<String> last) {
-        JsonObject e = Look.embed("\u26D4 Yetki sınırı: " + Look.plain(staff), "Son **" + span + "** içinde **" + count + " " + what + "** yaptı, yenisi durduruldu. Yetkisini kötüye kullanıyor ya da hesabı çalınmış olabilir.", Look.RED);
+        JsonObject e = Look.card("yetki-siniri", "\u26D4 Yetki sınırı: " + Look.plain(staff), "Son **" + span + "** içinde **" + count + " " + what + "** yaptı, yenisi durduruldu. Yetkisini kötüye kullanıyor ya da hesabı çalınmış olabilir.", Look.RED);
         if (!last.isEmpty()) {
             Look.wide(e, "Son işlemleri", Look.plain(String.join(", ", last)));
         }
@@ -323,7 +331,7 @@ public final class Discord {
 
     /** Yasakli bir oyuncuyla ayni adresten baska hesap girdi. */
     public void neighbour(String name, Ban banned, boolean stopped) {
-        JsonObject e = Look.embed("\uD83D\uDC65 Yan hesap olabilir: " + Look.plain(name), "Yasaklı **" + Look.plain(banned.name) + "** ile aynı internet adresinden "
+        JsonObject e = Look.card("yan-hesap", "\uD83D\uDC65 Yan hesap olabilir: " + Look.plain(name), "Yasaklı **" + Look.plain(banned.name) + "** ile aynı internet adresinden "
                 + (stopped ? "girmeye çalıştı, engellendi." : "girdi. Aynı evdeki ya da aynı kafedeki biri de olabilir."), Look.AMBER);
         Look.field(e, "Yasağın sebebi", Look.plain(banned.reason));
         Look.time(e, System.currentTimeMillis());
@@ -409,14 +417,14 @@ public final class Discord {
 
     /** OP listesi degisti. */
     public void op(String player, boolean given, String how) {
-        JsonObject e = Look.embed((given ? "\uD83D\uDEA8 OP verildi: " : "OP alındı: ") + Look.plain(player), Look.plain(how), given ? Look.RED : Look.GRAY);
+        JsonObject e = Look.card("op", (given ? "\uD83D\uDEA8 OP verildi: " : "OP alındı: ") + Look.plain(player), Look.plain(how), given ? Look.RED : Look.GRAY);
         Look.time(e, System.currentTimeMillis());
         warn(e, given ? Look.row(Look.button(Look.RED_BUTTON, "OP'u geri al", "\u21A9\uFE0F", "opal|" + player)) : null);
     }
 
     /** Kisa surede cok sayida yeni hesap girdi. */
     public void flood(int count) {
-        JsonObject e = Look.embed("\uD83D\uDEA8 Giriş saldırısı olabilir", "Son 10 saniyede **" + count + "** hiç oynamamış hesap girmeye çalıştı.", Look.RED);
+        JsonObject e = Look.card("saldiri", "\uD83D\uDEA8 Giriş saldırısı olabilir", "Son 10 saniyede **" + count + "** hiç oynamamış hesap girmeye çalıştı.", Look.RED);
         Look.time(e, System.currentTimeMillis());
         warn(e, Look.row(Look.button(Look.RED_BUTTON, "Yeni hesapları 10 dk durdur", "\u26D4", "yenihesap|-|10m"), Look.button(Look.GRAY_BUTTON, "Serbest bırak", "\u2705", "yenihesap|-|0")));
     }

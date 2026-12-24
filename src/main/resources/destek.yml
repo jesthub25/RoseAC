@@ -47,6 +47,8 @@ oyuncu-kapatabilir: true
 
 # Kapanınca açana özel mesajla sonuç ve yazışma dökümü gitsin mi, yetkiliyi puanlayabilsin mi
 ozel-mesaj: true
+# Yazışmadaki resim, video ve kayıtlar da özel mesajla gitsin (en çok 50; 10 MB'tan büyüklerin yalnızca bağlantısı gider)
+ozel-mesaj-dosyalar: true
 puanlama: true
 
 # Bu kadar süre kimse yazmazsa talep kendiliğinden kapanır (3d, 48h; 0 = kapanmaz)

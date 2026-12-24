@@ -37,6 +37,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -102,6 +103,8 @@ final class Desk {
 
     private static Thread thread(Runnable r) {
         Thread t = new Thread(r, "RoseAC-bot-cevap");
+        // Islemci doluysa once oyun
+        t.setPriority(Thread.MIN_PRIORITY + 1);
         t.setDaemon(true);
         return t;
     }
@@ -166,7 +169,7 @@ final class Desk {
         JsonObject player = option(3, "oyuncu", "Oyuncu adı", true, true);
         JsonObject level = option(3, "duzey", "Koruma düzeyi", true, true);
         JsonArray all = Json.array(
-                Json.object("type", 1, "name", "roseac", "description", "RoseAC yönetimi", "options", Json.array(
+                Json.object("type", 1, "name", Look.command(), "description", "RoseAC yönetimi", "options", Json.array(
                         sub("durum", "TPS, eklenti yükü, koruma düzeyi ve bu açılışın sayıları"),
                         sub("oyuncular", "Çevrimiçi oyuncular, en şüpheli en üstte"),
                         sub("profil", "Oyuncunun şu anki durumu", player),
@@ -291,6 +294,7 @@ final class Desk {
         JsonObject options = new JsonObject();
         if (type == 2 || type == 4) {
             action = Json.text(data, "name");
+            action = action.equals(Look.command()) ? "roseac" : action;
             if (action.equals(MENU)) {
                 action = "dosya";
                 Links.Link l = bot.links == null ? null : bot.links.of(Json.text(data, "target_id"));
@@ -393,7 +397,7 @@ final class Desk {
             }
             Who who = who(i);
             if (type == 4) {
-                answer.choices(action.equals("konsol") ? who.console ? list(game(() -> bot.console.complete(Json.text(options, "komut")))) : new JsonArray()
+                answer.choices(action.equals("konsol") ? who.console ? suggest(who.id, Json.text(options, "komut")) : new JsonArray()
                         : who.rank >= VIEW ? choices(action, extra, typing, options) : new JsonArray());
                 return;
             }
@@ -498,6 +502,31 @@ final class Desk {
         return f.get(12, TimeUnit.SECONDS);
     }
 
+    /** Kisinin son yazdigi komut parcasi ve bilinen oneriler. */
+    private final Map<String, String> typing = new ConcurrentHashMap<>();
+    private final Map<String, List<String>> known = new ConcurrentHashMap<>();
+    private volatile long knownSince;
+
+    /** Konsol tamamlamasi. Hizli yazan biri her tusta sunucuyu yormasin: duraksayinca bir kez sorulur, sonuc kisa sure saklanir. */
+    private JsonArray suggest(String user, String typed) throws InterruptedException, ExecutionException, TimeoutException {
+        long now = System.currentTimeMillis();
+        if (now - knownSince > 20_000L || known.size() > 200) {
+            known.clear();
+            knownSince = now;
+        }
+        List<String> all = known.get(typed);
+        if (all == null) {
+            typing.put(user, typed);
+            Thread.sleep(300);
+            if (!typed.equals(typing.get(user))) {
+                return new JsonArray();
+            }
+            all = game(() -> bot.console.complete(typed));
+            known.put(typed, all);
+        }
+        return list(all);
+    }
+
     /** Yetkisine bakilmayan kisi; ozel mesajda uye bilgisi gelmez. */
     private static Who visitor(JsonObject i) {
         JsonObject user = Json.child(Json.child(i, "member"), "user");
@@ -547,8 +576,9 @@ final class Desk {
         w.console = s.console && (w.console || w.top);
         Links.Link l = bot.links == null || w.rank == ADMIN ? null : bot.links.of(w.id);
         if (l != null) {
-            w.rank = Math.max(w.rank, game(() -> plugin.staff().rank(l.player)));
-            w.control = game(() -> plugin.staff().controls(l.player));
+            Object[] may = game(() -> new Object[]{plugin.staff().rank(l.player), plugin.staff().controls(l.player)});
+            w.rank = Math.max(w.rank, (Integer) may[0]);
+            w.control = (Boolean) may[1];
         }
         return w;
     }
@@ -779,7 +809,7 @@ final class Desk {
     }
 
     private JsonObject status() {
-        JsonObject e = Look.embed("Durum", "", Look.RED);
+        JsonObject e = Look.card("durum", "Durum", "", Look.RED);
         Look.field(e, "Koruma düzeyi", Look.plain(level()) + " (" + plugin.activeChecks() + " kontrol)");
         Look.field(e, "TPS", String.format(Locale.ROOT, "%.1f", plugin.health().tps()));
         Look.field(e, "Eklenti yükü", String.format(Locale.ROOT, "%.3f ms/tik", plugin.health().load()));
@@ -831,7 +861,7 @@ final class Desk {
         for (CheckType t : types.subList(0, Math.min(15, types.size()))) {
             b.append("**").append(t.display()).append("** VL ").append(Alerts.number(vl[t.ordinal()])).append(" (").append(d.flags[t.ordinal()]).append(" işaret)\n");
         }
-        JsonObject e = Look.embed(Look.plain(d.name), b.length() == 0 ? "Temiz, hiç işaretlenmedi." : b.toString(), b.length() == 0 ? Look.GREEN : Look.RED);
+        JsonObject e = Look.card("profil", Look.plain(d.name), b.length() == 0 ? "Temiz, hiç işaretlenmedi." : b.toString(), b.length() == 0 ? Look.GREEN : Look.RED);
         Look.head(e, plugin.settings(), d.name, d.id.toString());
         Look.field(e, "Toplam VL", Alerts.number(d.totalVl()));
         Look.field(e, "Ping", d.ping() + " ms (ölçülen " + Math.round(Math.max(0, d.transactionPing)) + ")");
@@ -864,7 +894,7 @@ final class Desk {
         List<Log.Mark> all = marks.get(12, TimeUnit.SECONDS);
         List<Log.Group> checks = groups.get(12, TimeUnit.SECONDS);
         List<Appeals.Appeal> appeals = cases.get(12, TimeUnit.SECONDS);
-        JsonObject e = Look.embed("\uD83D\uDDC2\uFE0F " + Look.plain(name), d == null ? "\u26AB Çevrimdışı" : "\uD83D\uDFE2 Oyunda, VL " + Alerts.number(d.totalVl()) + ", " + d.ping() + " ms", ban != null ? Look.RED : mute != null || !all.isEmpty() ? Look.AMBER : Look.GREEN);
+        JsonObject e = Look.card("dosya", "\uD83D\uDDC2\uFE0F " + Look.plain(name), d == null ? "\u26AB Çevrimdışı" : "\uD83D\uDFE2 Oyunda, VL " + Alerts.number(d.totalVl()) + ", " + d.ping() + " ms", ban != null ? Look.RED : mute != null || !all.isEmpty() ? Look.AMBER : Look.GREEN);
         Look.head(e, plugin.settings(), name, d != null ? d.id.toString() : ban != null && ban.known() ? ban.uuid : "");
         Look.wide(e, "Ban", ban == null ? "Yok" : "\uD83D\uDD28 " + Look.plain(Look.cut(ban.reason, 300)) + " (" + Look.plain(ban.by) + ", " + (ban.until == 0 ? "süresiz" : "bitiş <t:" + ban.until / 1000 + ":R>") + ")");
         Look.wide(e, "Mute", mute == null ? "Yok" : "\uD83D\uDD07 " + Look.plain(Look.cut(mute.reason, 300)) + " (" + (mute.until == 0 ? "süresiz" : "bitiş <t:" + mute.until / 1000 + ":R>") + ")");
@@ -956,9 +986,9 @@ final class Desk {
     /** @param s null: veritabani kapali */
     static JsonObject summary(RoseAC plugin, Log.Summary s) {
         if (s == null) {
-            return Look.embed("Son 24 saat", "Kayıtlar okunamadı.", Look.GRAY);
+            return Look.card("ozet", "Son 24 saat", "Kayıtlar okunamadı.", Look.GRAY);
         }
-        JsonObject e = Look.embed("\uD83D\uDCCA Son 24 saat", s.violations == 0 && s.punishments == 0 ? "Tertemiz bir gün: hiç işaret yok." : "", Look.RED);
+        JsonObject e = Look.card("ozet", "\uD83D\uDCCA Son 24 saat", s.violations == 0 && s.punishments == 0 ? "Tertemiz bir gün: hiç işaret yok." : "", Look.RED);
         Look.field(e, "İşaret", String.valueOf(s.violations));
         Look.field(e, "Şüpheli oyuncu", String.valueOf(s.players));
         Look.field(e, "Ceza", String.valueOf(s.punishments));
@@ -1006,7 +1036,7 @@ final class Desk {
         if (p.count > shown.size()) {
             b.append("ve ").append(p.count - shown.size()).append(" rapor daha\n");
         }
-        JsonObject e = Look.embed("Rapor: " + Look.plain(p.name), b.toString(), color);
+        JsonObject e = Look.card("rapor", "Rapor: " + Look.plain(p.name), b.toString(), color);
         Look.head(e, s, p.name, p.id);
         Look.field(e, "Toplam", p.count + " rapor (" + p.people + " kişi)");
         Look.field(e, "Son konum", Look.plain(p.reports.get(0).place));
@@ -1042,6 +1072,6 @@ final class Desk {
         for (String[] t : TOPICS) {
             options.add(Json.object("label", t[2], "value", t[0], "emoji", Json.object("name", t[1]), "default", t == now));
         }
-        return Look.message(Look.embed(now[1] + " " + now[2], now[3], Look.RED), Look.row(Json.object("type", 3, "custom_id", Look.ID + "yardim|-", "placeholder", "Konu seç", "options", options)));
+        return Look.message(Look.card("yardim", now[1] + " " + now[2], now[3], Look.RED), Look.row(Json.object("type", 3, "custom_id", Look.ID + "yardim|-", "placeholder", "Konu seç", "options", options)));
     }
 }

@@ -13,8 +13,11 @@ import org.jestron.roseac.violation.Tickets;
 import org.jestron.roseac.violation.Tickets.Status;
 import org.jestron.roseac.violation.Tickets.Ticket;
 
+import java.io.File;
 import java.io.IOException;
+import java.io.Writer;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.text.SimpleDateFormat;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
@@ -52,9 +55,9 @@ final class TicketDesk {
     private static final long TALK = VIEW | SEND | EMBED | ATTACH | HISTORY | REACT;
     /** Botlarin yukleyebildigi en buyuk dosya. */
     private static final int FILE = 10 * 1024 * 1024 - 65_536;
-    /** Dokumde en cok ileti ve kayit kanalina tasinan en cok dosya. */
-    private static final int PAGES = 20;
-    private static final int KEPT = 10;
+    /** Dokumde en cok sayfa (100 ileti) ve aktarilan en cok dosya. */
+    private static final int PAGES = 50;
+    private static final int KEPT = 50;
     private static final long SWEEP = 600_000L;
     private static final String PANEL = "destek.panel";
     private static final String PARENT = "destek.kategori";
@@ -291,7 +294,7 @@ final class TicketDesk {
     }
 
     private JsonObject list(TicketRules r) {
-        return Look.message(Look.embed(r.title, r.text, r.color), menu(r));
+        return Look.message(Look.card("destek-liste", r.title, r.text, r.color), menu(r));
     }
 
     private void panel(TicketRules r) throws IOException {
@@ -762,7 +765,7 @@ final class TicketDesk {
 
     /** Kanaldaki ilk ileti. Acan kisi de gorur: ceza bilgisi buraya yazilmaz. */
     private JsonObject card(Ticket t) {
-        JsonObject e = Look.embed(title(t), Look.lines(t.text), rules().color);
+        JsonObject e = Look.card("destek-talep", title(t), Look.lines(t.text), rules().color);
         if (Staff.valid(t.name)) {
             Look.head(e, plugin.settings(), t.name, t.uuid);
         }
@@ -797,7 +800,7 @@ final class TicketDesk {
 
     /** Kanala kisa bilgi. */
     private void note(Ticket t, String text) throws IOException {
-        bot.rest.call("POST", "/channels/" + t.channel + "/messages", Look.message(Look.embed(null, text, Look.GRAY)));
+        bot.rest.call("POST", "/channels/" + t.channel + "/messages", Look.message(Look.card("destek-bilgi", null, text, Look.GRAY)));
     }
 
     private void claim(Answer a, Ticket t, Desk.Who who) throws IOException {
@@ -852,7 +855,7 @@ final class TicketDesk {
         }
         a.text(add ? "Eklendi" : "Çıkarıldı", "<@" + user + ">", Look.GREEN);
         String tag = Json.text(Json.child(known, user), "username"), shown = "<@" + user + ">" + (tag.isEmpty() ? "" : " (" + Look.plain(tag) + ")");
-        JsonObject m = Look.message(Look.embed(null, (add ? "\u2795 " + shown + " talebe eklendi" : "\u2796 " + shown + " talepten çıkarıldı") + " (<@" + who.id + ">)", Look.GRAY));
+        JsonObject m = Look.message(Look.card("destek-bilgi", null, (add ? "\u2795 " + shown + " talebe eklendi" : "\u2796 " + shown + " talepten çıkarıldı") + " (<@" + who.id + ">)", Look.GRAY));
         if (add) {
             m.addProperty("content", "<@" + user + ">");
             m.add("allowed_mentions", Json.object("users", Json.array(user)));
@@ -933,21 +936,26 @@ final class TicketDesk {
         });
     }
 
-    /** Dokumu kaydeder, acana yollar, kanali siler. Yarida kalirsa sonra kaldigi yerden surer. */
+    /**
+     * Dokumu kaydeder, acana yollar, kanali siler. Yarida kalirsa sonra kaldigi yerden surer.
+     * Yazisma sayfa sayfa okunup gecici dosyaya yazilir, ekler indirilirken yuklenir: hicbiri bellekte toplanmaz.
+     */
     private void finish(Ticket t) throws IOException {
         if (!finishing.add(t.id)) {
             return;
         }
+        File dir = new File(plugin.getDataFolder(), "gecici"), paper = new File(dir, "destek-" + t.id + ".txt");
         try {
-            List<JsonObject> said = history(t);
-            if (said == null) {
+            Files.createDirectories(dir.toPath());
+            List<JsonObject> files = new ArrayList<>();
+            if (!transcript(t, paper, files)) {
                 done(t);
                 return;
             }
-            Http.Attachment file = new Http.Attachment("destek-" + t.id + ".txt", transcript(t, said).getBytes(StandardCharsets.UTF_8));
+            Http.Attachment file = new Http.Attachment(paper.getName(), paper);
             String log = rules().log;
             if (!log.isEmpty() && t.log.isEmpty()) {
-                Http.Reply r = bot.rest.call("POST", "/channels/" + log + "/messages", Look.message(closed(t, true)), file);
+                Http.Reply r = bot.rest.call("POST", "/channels/" + log + "/messages", Look.message(closed(t, true, false)), file);
                 if (!r.ok()) {
                     bot.problem = "Destek talebi #" + t.id + " kayıt kanalına yazılamadı, kanalı silinmedi: " + r.error();
                     if (warned.add(t.id)) {
@@ -957,13 +965,22 @@ final class TicketDesk {
                     return;
                 }
                 t.log = log + "/" + Json.text(r.json(), "id");
+                for (JsonObject x : files) {
+                    attach(log, x, "#" + t.id + " ");
+                }
+                // Dosyalar da tasininca yazilir: yarida kalirsa eksik kanit yerine ikinci kopya olsun
                 store().logged(t.id, t.log);
-                keep(t, log, said);
             }
             if (rules().whisper && !t.user.isEmpty() && told.add(t.id)) {
-                JsonObject e = closed(t, false);
-                JsonObject m = rules().rating && !t.closer.isEmpty() ? Look.message(e, stars(t.id)) : Look.message(e);
-                bot.whisper(t.user, m, file);
+                boolean more = rules().whisperFiles && !files.isEmpty();
+                JsonObject e = closed(t, false, more);
+                String room = bot.room(t.user);
+                // Ozel mesajlari kapaliysa dosyalar da gonderilmez
+                if (!room.isEmpty() && bot.rest.call("POST", "/channels/" + room + "/messages", rules().rating && !t.closer.isEmpty() ? Look.message(e, stars(t.id)) : Look.message(e), file).ok() && more) {
+                    for (JsonObject x : files) {
+                        attach(room, x, "");
+                    }
+                }
             }
             Http.Reply r = bot.rest.call("DELETE", "/channels/" + t.channel, null);
             if (r.ok() || r.code == 404) {
@@ -972,33 +989,9 @@ final class TicketDesk {
                 bot.problem = "Destek talebi kanalı silinemedi: " + (r.code == 403 ? "botun Kanalları Yönet izni yok" : r.error());
             }
         } finally {
+            Files.deleteIfExists(paper.toPath());
             finishing.remove(t.id);
         }
-    }
-
-    /** Kanaldaki iletiler eskiden yeniye; kanal yoksa null. */
-    private List<JsonObject> history(Ticket t) throws IOException {
-        List<JsonObject> out = new ArrayList<>();
-        String before = "";
-        for (int i = 0; i < PAGES; i++) {
-            Http.Reply r = bot.rest.call("GET", "/channels/" + t.channel + "/messages?limit=100" + (before.isEmpty() ? "" : "&before=" + before), null);
-            if (r.code == 404) {
-                return null;
-            }
-            JsonElement all = Http.parse(r.body);
-            if (!r.ok() || all == null || !all.isJsonArray()) {
-                break;
-            }
-            for (JsonElement e : all.getAsJsonArray()) {
-                out.add(e.getAsJsonObject());
-                before = Json.text(e.getAsJsonObject(), "id");
-            }
-            if (all.getAsJsonArray().size() < 100) {
-                break;
-            }
-        }
-        Collections.reverse(out);
-        return out;
     }
 
     private static String clock(long ms) {
@@ -1020,7 +1013,43 @@ final class TicketDesk {
         return s;
     }
 
-    private String transcript(Ticket t, Collection<JsonObject> said) {
+    /** @return kanal yoksa false */
+    private boolean transcript(Ticket t, File to, List<JsonObject> files) throws IOException {
+        // Etiketlerdeki numaralarin adi; botun yazdiklarinda iletide gelmez
+        Map<String, String> people = new HashMap<>();
+        people.put(t.user, t.account);
+        people.put(t.ownerId, t.owner);
+        try (Writer w = Files.newBufferedWriter(to.toPath(), StandardCharsets.UTF_8)) {
+            w.write(heading(t));
+            String after = t.channel;
+            for (int i = 0; i < PAGES; i++) {
+                Http.Reply r = bot.rest.call("GET", "/channels/" + t.channel + "/messages?limit=100&after=" + after, null);
+                if (r.code == 404) {
+                    return false;
+                }
+                JsonElement page = Http.parse(r.body);
+                if (!r.ok() || page == null || !page.isJsonArray()) {
+                    break;
+                }
+                JsonArray said = page.getAsJsonArray();
+                for (JsonElement e : said) {
+                    person(people, Json.child(e.getAsJsonObject(), "author"));
+                    Json.list(e.getAsJsonObject(), "mentions").forEach(x -> person(people, x.getAsJsonObject()));
+                }
+                // Sayfa yeniden eskiye gelir
+                for (int k = said.size() - 1; k >= 0; k--) {
+                    line(t, w, said.get(k).getAsJsonObject(), people, files);
+                }
+                if (said.size() < 100) {
+                    break;
+                }
+                after = Json.text(said.get(0).getAsJsonObject(), "id");
+            }
+        }
+        return true;
+    }
+
+    private String heading(Ticket t) {
         Topic x = rules().topics.get(t.topic);
         StringBuilder b = new StringBuilder("\uFEFFDestek talebi #" + t.id + " - " + (x == null ? t.topic : x.name) + "\r\n");
         b.append("Oyuncu   : ").append(t.name).append(t.verified() ? " (doğrulandı)" : " (doğrulanmadı)").append("\r\n");
@@ -1030,52 +1059,47 @@ final class TicketDesk {
         if (!t.target.isEmpty()) {
             b.append("Şikayet  : ").append(t.target).append("\r\n");
         }
-        b.append("Açıldı   : ").append(clock(t.time)).append("\r\nKapandı  : ").append(clock(t.closed)).append(t.closer.isEmpty() ? "" : ", " + t.closer).append("\r\n");
+        b.append("Açıldı   : ").append(clock(t.time)).append("\r\nKapandı  : ").append(clock(t.closed)).append(t.closer.isEmpty() ? "" : ", " + Look.brand(t.closer)).append("\r\n");
         if (!t.reason.isEmpty()) {
             b.append("Sonuç    : ").append(t.reason.replaceAll("\\s+", " ")).append("\r\n");
         }
-        b.append("Açıklama : ").append(t.text.replaceAll("\\R", "\r\n           ")).append("\r\n\r\n");
-        // Botun yazdiklarindaki etiketlerin adi iletide gelmez: yazismadakilerden bulunur
-        Map<String, String> people = new HashMap<>();
-        for (JsonObject m : said) {
-            person(people, Json.child(m, "author"));
-            Json.list(m, "mentions").forEach(e -> person(people, e.getAsJsonObject()));
+        return b.append("Açıklama : ").append(t.text.replaceAll("\\R", "\r\n           ")).append("\r\n\r\n").toString();
+    }
+
+    private void line(Ticket t, Writer w, JsonObject m, Map<String, String> people, List<JsonObject> files) throws IOException {
+        if (Json.text(m, "id").equals(t.card)) {
+            return;
         }
-        people.putIfAbsent(t.user, t.account);
-        people.putIfAbsent(t.ownerId, t.owner);
-        for (JsonObject m : said) {
-            if (Json.text(m, "id").equals(t.card)) {
-                continue;
-            }
-            JsonObject author = Json.child(m, "author");
-            String text = Bridge.names(m, named(people, Json.text(m, "content")));
-            for (JsonElement e : Json.list(m, "embeds")) {
-                String more = Bridge.names(m, named(people, Json.text(e.getAsJsonObject(), "description")));
-                text += text.isEmpty() || more.isEmpty() ? more : "\n" + more;
-            }
-            boolean ours = Json.text(author, "id").equals(bot.self);
-            if (ours) {
-                // Discord bicimlendirmesine karsi konan isaretler
-                text = text.replace("\u200b", "").replaceAll("\\\\([^\\w\\s])", "$1");
-            }
-            String who = ours ? "RoseAC" : Json.text(author, "global_name").isEmpty() ? Json.text(author, "username") : Json.text(author, "global_name");
-            long at;
-            try {
-                at = OffsetDateTime.parse(Json.text(m, "timestamp")).toInstant().toEpochMilli();
-            } catch (DateTimeParseException e) {
-                at = said(Json.text(m, "id"));
-            }
-            b.append('[').append(clock(at)).append("] ").append(who).append(": ").append(Code.mask(text).replaceAll("\\R", "\r\n    ")).append("\r\n");
-            for (JsonElement f : Json.list(m, "attachments")) {
-                b.append("    [dosya] ").append(Json.text(f.getAsJsonObject(), "filename")).append("\r\n");
+        JsonObject author = Json.child(m, "author");
+        String text = Bridge.names(m, named(people, Json.text(m, "content")));
+        for (JsonElement e : Json.list(m, "embeds")) {
+            String more = Bridge.names(m, named(people, Json.text(e.getAsJsonObject(), "description")));
+            text += text.isEmpty() || more.isEmpty() ? more : "\n" + more;
+        }
+        boolean ours = Json.text(author, "id").equals(bot.self);
+        if (ours) {
+            // Discord bicimlendirmesine karsi konan isaretler
+            text = text.replace("\u200b", "").replaceAll("\\\\([^\\w\\s])", "$1");
+        }
+        long at;
+        try {
+            at = OffsetDateTime.parse(Json.text(m, "timestamp")).toInstant().toEpochMilli();
+        } catch (DateTimeParseException e) {
+            at = said(Json.text(m, "id"));
+        }
+        w.append('[').append(clock(at)).append("] ").append(ours ? Look.name() : people.getOrDefault(Json.text(author, "id"), "?")).append(": ").append(Code.mask(text).replaceAll("\\R", "\r\n    ")).append("\r\n");
+        for (JsonElement f : Json.list(m, "attachments")) {
+            JsonObject x = f.getAsJsonObject();
+            w.append("    [dosya] ").append(Json.text(x, "filename")).append("\r\n");
+            if (files.size() < KEPT) {
+                files.add(Json.object("filename", Json.text(x, "filename"), "url", Json.text(x, "url"), "size", Json.number(x, "size", 0)));
             }
         }
-        return b.toString();
     }
 
     /** Kapanan talebin karti. @param staff kayit kanali icin mi */
-    private JsonObject closed(Ticket t, boolean staff) {
-        JsonObject e = Look.embed("\uD83D\uDD12 " + title(t), staff ? Look.lines(Look.cut(t.text, 1500)) : "Talebin kapatıldı. Yazışmanın dökümü ekte.", Look.GRAY);
+    private JsonObject closed(Ticket t, boolean staff, boolean files) {
+        JsonObject e = Look.card(staff ? "destek-kapandi" : "destek-ozel", "\uD83D\uDD12 " + title(t), staff ? Look.lines(Look.cut(t.text, 1500)) : "Talebin kapatıldı. Yazışmanın dökümü ekte" + (files ? ", dosyalar altında." : "."), Look.GRAY);
         if (staff) {
             Look.field(e, "Oyuncu", Look.code(t.name) + (t.verified() ? " \u2705" : ""));
             Look.field(e, "Discord", t.user.isEmpty() ? "Oyundan" : "<@" + t.user + "> " + Look.plain(t.account));
@@ -1096,30 +1120,25 @@ final class TicketDesk {
         return e;
     }
 
-    /** Kanalla birlikte silinecek dosyalari kayit kanalina tasir. */
-    private void keep(Ticket t, String log, List<JsonObject> said) throws IOException {
-        int n = 0;
-        for (JsonObject m : said) {
-            for (JsonElement f : Json.list(m, "attachments")) {
-                if (n++ < KEPT) {
-                    attach(log, f.getAsJsonObject(), "#" + t.id + " ");
-                }
-            }
-        }
-    }
-
-    /** Dosyayi kanala yeniden yukler: formdaki dosyalarin adresi kisa sure sonra gecersiz olur. Buyukse yalniz adresi yazilir. */
+    /** Dosyayi kanala yeniden yukler: eski adresi kisa sure sonra, kanal silinince gecersiz olur. Buyukse yalniz adresi yazilir. */
     private void attach(String channel, JsonObject f, String before) throws IOException {
         String name = Json.text(f, "filename"), url = Json.text(f, "url");
         String safe = name.replaceAll("[^\\p{L}\\p{N}._ -]", "_");
         safe = safe.isEmpty() ? "dosya" : safe.length() > 80 ? safe.substring(safe.length() - 80) : safe;
-        byte[] data = Json.number(f, "size", 0) > FILE ? null : Http.download(url, FILE);
+        int size = Json.number(f, "size", 0);
         JsonObject m = Json.object("content", Look.cut(before + "\uD83D\uDCCE " + Look.code(safe), 300), "allowed_mentions", Json.object("parse", new JsonArray()));
-        if (data != null && bot.rest.call("POST", "/channels/" + channel + "/messages", m, new Http.Attachment(safe, data)).ok()) {
-            return;
+        if (size > 0 && size <= FILE && Http.ours(url)) {
+            try {
+                if (bot.rest.call("POST", "/channels/" + channel + "/messages", m, Http.Attachment.remote(safe, url, size)).ok()) {
+                    return;
+                }
+            } catch (IOException e) {
+                // Aktarma yarida kaldi: baglantisi kalsin
+                bot.problem = "Destek dosyası aktarılamadı: " + Http.why(e, false);
+            }
         }
         if (Http.ours(url)) {
-            m.addProperty("content", Look.cut(before + "\uD83D\uDCCE " + Look.code(safe) + " (büyük dosya, bağlantı bir gün içinde geçersiz olur): " + url, 1990));
+            m.addProperty("content", Look.cut(before + "\uD83D\uDCCE " + Look.code(safe) + (size > FILE ? " (büyük dosya" : " (yüklenemedi") + ", bağlantı kısa süre sonra geçersiz olur): " + url, 1990));
             bot.rest.call("POST", "/channels/" + channel + "/messages", m);
         }
     }
@@ -1151,7 +1170,7 @@ final class TicketDesk {
         }
         a.message(Look.message(Look.embed("Teşekkürler!", "#" + id + " numaralı talep: " + star(n), Look.GREEN)));
         if (!t.log.isEmpty()) {
-            bot.edit(t.log, Look.message(closed(t, true)));
+            bot.edit(t.log, Look.message(closed(t, true, false)));
         }
     }
 

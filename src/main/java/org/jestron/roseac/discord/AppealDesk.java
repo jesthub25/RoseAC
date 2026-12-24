@@ -86,7 +86,7 @@ final class AppealDesk {
     /** Oyuncularin gordugu kalici ileti. */
     JsonObject panel() {
         String invite = plugin.settings().panelAddress;
-        JsonObject e = Look.embed("\u2696\uFE0F Ban itirazı", "Haksız yere yasaklandığını düşünüyorsan buradan itiraz edebilirsin.\n\n"
+        JsonObject e = Look.card("itiraz-liste", "\u2696\uFE0F Ban itirazı", "Haksız yere yasaklandığını düşünüyorsan buradan itiraz edebilirsin.\n\n"
                 + "**1.** Yasaklı hesabınla oyuna girmeyi dene" + (invite.isEmpty() ? "" : " (" + Look.code(invite) + ")") + ". Ekranda **itiraz kodun** yazar.\n"
                 + "**2.** Aşağıdaki **İtiraz et** düğmesine bas, kodu ve açıklamanı yaz.\n"
                 + "**3.** Yetkili inceler, sonucu bot sana özel mesajla yazar. Özel mesajların kapalıysa **İtirazımın durumu** düğmesine bas.\n\n"
@@ -390,7 +390,7 @@ final class AppealDesk {
                 }
             }
         }
-        JsonObject e = Look.embed("\u2696\uFE0F Ban itirazı #" + x.id + ": " + Look.plain(x.name), Look.cut(b.toString(), 3500), x.open() ? Look.AMBER : x.status == Status.KABUL || x.status == Status.KISALTILDI ? Look.GREEN : Look.GRAY);
+        JsonObject e = Look.card("itiraz", "\u2696\uFE0F Ban itirazı #" + x.id + ": " + Look.plain(x.name), Look.cut(b.toString(), 3500), x.open() ? Look.AMBER : x.status == Status.KABUL || x.status == Status.KISALTILDI ? Look.GREEN : Look.GRAY);
         Look.head(e, s, x.name, x.uuid.length() == 36 ? x.uuid : "");
         Look.field(e, "Discord", "<@" + x.user + "> (" + Look.plain(x.account) + ")");
         Look.field(e, "Durum", icon(x.status) + " " + label(x.status) + (x.by.isEmpty() ? "" : " (" + Look.plain(x.by) + ")"));
@@ -455,7 +455,7 @@ final class AppealDesk {
         String text = x.status == Status.KABUL ? "Banın kaldırıldı, oyuna girebilirsin." : x.status == Status.KISALTILDI ? "Banın kısaltıldı, bitiş: <t:" + x.until / 1000 + ":f>"
                 : x.status == Status.RET ? "İtirazın reddedildi." + (plugin.settings().appealAgain > 0 ? " <t:" + (x.closed + plugin.settings().appealAgain) / 1000 + ":R> yeniden itiraz edebilirsin." : "")
                 : "Banın sona erdi, oyuna girebilirsin.";
-        JsonObject e = Look.embed(icon(x.status) + " Ban itirazın sonuçlandı (#" + x.id + ")", text, x.status == Status.RET ? Look.GRAY : Look.GREEN);
+        JsonObject e = Look.card("itiraz-sonuc", icon(x.status) + " Ban itirazın sonuçlandı (#" + x.id + ")", text, x.status == Status.RET ? Look.GRAY : Look.GREEN);
         Look.field(e, "Oyuncu", Look.plain(x.name));
         if (!x.answer.isEmpty() && x.status != Status.KAPANDI) {
             Look.wide(e, "Yetkilinin notu", Look.plain(x.answer));

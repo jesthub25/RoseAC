@@ -71,7 +71,7 @@ final class Alarm {
     }
 
     private JsonObject embed(String title, String text, int color) {
-        JsonObject e = Look.embed(title, text, color);
+        JsonObject e = Look.card("tps", title, text, color);
         Look.field(e, "Oyuncu", String.valueOf(plugin.all().size()));
         Look.field(e, "Bellek", memory());
         Look.field(e, "RoseAC yükü", String.format(Locale.ROOT, "%.2f ms/tik", plugin.health().load()));

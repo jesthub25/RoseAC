@@ -270,9 +270,9 @@ class FakeDiscord {
       this.rooms.delete(m[1]); this.gone.push(room)
       return send(200, {})
     }
-    if ((m = path.match(/^\/channels\/(\d+)\/messages\?limit=100(?:&before=(\d+))?$/)) && req.method === 'GET') {
+    if ((m = path.match(/^\/channels\/(\d+)\/messages\?limit=100(?:&(before|after)=(\d+))?$/)) && req.method === 'GET') {
       if (!this.rooms.has(m[1])) return send(404, { message: 'Unknown Channel', code: 10003 })
-      return send(200, this.messages.filter(x => x.channel === m[1] && (!m[2] || BigInt(x.id) < BigInt(m[2]))).reverse().slice(0, 100).map(x => ({ id: x.id, timestamp: x.at || new Date().toISOString().replace('Z', '000+00:00'), content: x.body.content || '', embeds: x.body.embeds || [], author: x.author || { id: APP, username: 'GulBot', bot: true }, mentions: [], attachments: x.attachments || (x.file ? [this.cdn(x.file.name, x.file.data)] : []) })))
+      return send(200, this.messages.filter(x => x.channel === m[1] && (!m[2] || (m[2] === 'after' ? BigInt(x.id) > BigInt(m[3]) : BigInt(x.id) < BigInt(m[3]))))[m[2] === 'after' ? 'slice' : 'filter'](m[2] === 'after' ? 0 : () => true, 100).reverse().slice(0, 100).map(x => ({ id: x.id, timestamp: x.at || new Date().toISOString().replace('Z', '000+00:00'), content: x.body.content || '', embeds: x.body.embeds || [], author: x.author || { id: APP, username: 'GulBot', bot: true }, mentions: [], attachments: x.attachments || (x.file ? [this.cdn(x.file.name, x.file.data)] : []) })))
     }
     if (path === '/gateway/bot') return send(200, { url: 'ws://127.0.0.1:' + this.port, shards: 1, session_start_limit: { total: 1000, remaining: 999, reset_after: 0, max_concurrency: 1 } })
     if (path === '/users/@me/guilds') return send(200, this.guilds)

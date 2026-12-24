@@ -38,6 +38,7 @@ import org.jestron.roseac.control.Rules;
 import org.jestron.roseac.data.PlayerData;
 import org.jestron.roseac.data.Sessions;
 import org.jestron.roseac.discord.Discord;
+import org.jestron.roseac.discord.Skin;
 import org.jestron.roseac.gui.MenuListener;
 import org.jestron.roseac.listener.ChatListener;
 import org.jestron.roseac.listener.PlayerListener;
@@ -105,6 +106,7 @@ public final class RoseAC extends JavaPlugin {
     private volatile VpnRules vpnRules;
     private volatile TicketRules ticketRules;
     private volatile LimitRules limitRules;
+    private volatile Skin skin;
     private volatile Log log;
     private Discord discord;
     private volatile Health health;
@@ -209,6 +211,7 @@ public final class RoseAC extends JavaPlugin {
             alerts.join(p);
         }
         Sched.timer(this, this::tick, 1, 1);
+        Sched.later(this, discord::start, 20);
         int active = activeChecks();
         Rose.banner(getDescription().getVersion(), active + " kontrol, düzey " + checks.level + (settings.onlyAlert ? ", yalnızca bildirim" : ""));
         getLogger().info("RoseAC etkin: " + active + " kontrol, düzey " + checks.level + ", sunucu " + ClientName.of(ServerVersion.protocol())
@@ -301,6 +304,7 @@ public final class RoseAC extends JavaPlugin {
         VpnRules gate = VpnRules.load(this);
         TicketRules help = TicketRules.load(this);
         LimitRules caps = LimitRules.load(this);
+        Skin look = Skin.load(this);
         Map<String, Checks> all = Checks.loadAll(getDataFolder(), this::getResource);
         Checks k = all.get(s.level);
         if (k == null) {
@@ -324,6 +328,7 @@ public final class RoseAC extends JavaPlugin {
         vpnRules = gate;
         ticketRules = help;
         limitRules = caps;
+        skin = look;
         messages = m;
         punishments = p;
         checks = k;
@@ -661,6 +666,10 @@ public final class RoseAC extends JavaPlugin {
     /** yasak.yml */
     public Limits limits() {
         return limits;
+    }
+
+    public Skin skin() {
+        return skin;
     }
 
     public LimitRules limitRules() {

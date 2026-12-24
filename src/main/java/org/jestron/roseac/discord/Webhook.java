@@ -73,7 +73,7 @@ final class Webhook {
     }
 
     private static JsonObject embed(Violations.Record r, String title, String text, int color) {
-        JsonObject o = Look.embed(Look.plain(r.player) + " | " + Look.plain(title), Look.plain(text) + (r.detail.isEmpty() ? "" : "\n" + Look.code(r.detail)), color);
+        JsonObject o = Look.card("uyari", Look.plain(r.player) + " | " + Look.plain(title), Look.plain(text) + (r.detail.isEmpty() ? "" : "\n" + Look.code(r.detail)), color);
         if (r.place != null) {
             Look.footer(o, String.format(Locale.ROOT, "ping %d ms | TPS %.1f | %s | %s %d %d %d", r.ping, r.tps, ClientName.of(r.protocol), r.world, r.x, r.y, r.z));
         }
@@ -109,7 +109,7 @@ final class Webhook {
             if (s.discordAvatar.isEmpty() && dressed.add(url)) {
                 dress(url);
             }
-            Http.Reply r = Http.send("POST", url, "", body(s, part, loud ? ping : "").toString());
+            Http.Reply r = Http.send("POST", url, "", Look.brand(body(s, part, loud ? ping : "")).toString());
             if (r.code == 429) {
                 pauseUntil = System.currentTimeMillis() + r.retryAfter();
                 back(queue, part);
@@ -149,8 +149,7 @@ final class Webhook {
 
     private static JsonObject body(Settings s, List<JsonObject> embeds, String ping) {
         JsonArray parse = ping.isEmpty() ? new JsonArray() : Json.array("everyone", "roles");
-        String name = s.discordName.trim();
-        JsonObject o = Json.object("username", name.isEmpty() || name.equals("RoseAC") ? Look.NAME : name, "allowed_mentions", Json.object("parse", parse), "embeds", embeds);
+        JsonObject o = Json.object("username", Look.title(), "allowed_mentions", Json.object("parse", parse), "embeds", embeds);
         if (!s.discordAvatar.isEmpty()) {
             o.addProperty("avatar_url", s.discordAvatar);
         }

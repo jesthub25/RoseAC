@@ -18,7 +18,7 @@ final class MuteCards {
     }
 
     static JsonObject given(Settings s, Ban b) {
-        JsonObject e = Look.embed("\uD83D\uDD07 " + Look.plain(b.name) + " susturuldu", "", Look.AMBER);
+        JsonObject e = Look.card("mute", "\uD83D\uDD07 " + Look.plain(b.name) + " susturuldu", "", Look.AMBER);
         Look.head(e, s, b.name, b.uuid);
         Look.wide(e, "Sebep", Look.plain(b.reason));
         Look.field(e, "Süre", length(b));
@@ -33,7 +33,7 @@ final class MuteCards {
     }
 
     static JsonObject lifted(Settings s, Ban b, boolean expired) {
-        JsonObject e = Look.embed(expired ? "\u23F3 " + Look.plain(b.name) + ": susturması doldu" : "\uD83D\uDD0A " + Look.plain(b.name) + " yeniden konuşabilir", "", Look.GREEN);
+        JsonObject e = Look.card("mute-kalkti", expired ? "\u23F3 " + Look.plain(b.name) + ": susturması doldu" : "\uD83D\uDD0A " + Look.plain(b.name) + " yeniden konuşabilir", "", Look.GREEN);
         Look.head(e, s, b.name, b.uuid);
         if (!expired) {
             Look.field(e, "Kaldıran", Look.plain(b.removedBy));

@@ -166,7 +166,7 @@ final class Cards {
         if (!c.notes.isEmpty()) {
             b.append('\n').append(String.join("\n", c.notes));
         }
-        JsonObject embed = Look.embed("Şüpheli: " + Look.plain(r.player), b.toString(), c.punished ? Look.DARK : worst >= 0.7 ? Look.RED : Look.AMBER);
+        JsonObject embed = Look.card("uyari", "Şüpheli: " + Look.plain(r.player), b.toString(), c.punished ? Look.DARK : worst >= 0.7 ? Look.RED : Look.AMBER);
         Look.head(embed, s, r.player, r.uuid);
         Look.facts(embed, r);
         Look.footer(embed, "RoseAC " + plugin.getDescription().getVersion() + " • düzey " + plugin.checks().level);

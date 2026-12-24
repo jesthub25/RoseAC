@@ -1,6 +1,7 @@
 # RoseAC genel ayarları
 # Kontroller: duzeyler/ klasörü | Cezalar: cezalar.yml | Mesajlar: messages.yml | Yardım menüsü: yardim.yml
 # Hile kontrolü (SS): kontrol.yml | Ban sistemi: yasak.yml | Gizlenme: vanish.yml | Sohbet ve mute: sohbet.yml | Ceza menüsü: ceza-menusu.yml | VPN engeli: vpn.yml
+# Botun kart, düğme ve form görünümü: discord-gorunum.yml | Destek talepleri: destek.yml | Yetki sınırı: yetki-siniri.yml
 # Değişiklikten sonra: /roseac yenile
 
 # Koruma düzeyi: basit, orta veya zor. Her birinin bütün ayarları duzeyler/ klasöründeki aynı adlı dosyadadır
@@ -89,8 +90,11 @@ discord:
   cezalar: true
   # Ceza mesajında etiketlenecekler: "@here", "@everyone" veya "<@&ROL_ID>" (boş = etiket yok)
   ceza-etiket: ""
-  # Webhook'un adı (RoseAC yazarsan başına gül gelir)
+  # Discord'daki bütün kartlarda, formlarda ve webhook'ta görünen ad. "Loca" yazarsan /roseac komutu da Discord'da /loca olur.
+  # Botun üye listesindeki adı ve resmi buradan değişmez: Developer Portal > Bot > Username
   isim: "RoseAC"
+  # Adın başındaki simge (boş = yok)
+  simge: "🌹"
   # Webhook profil resmi adresi (boş = Discord'daki; orada da yoksa gül logosu yüklenir)
   resim: ""
 

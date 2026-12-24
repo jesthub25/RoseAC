@@ -40,7 +40,11 @@ final class Console {
 
     private final RoseAC plugin;
     private Tap tap;
-    private final Deque<String> stream = new ArrayDeque<>();
+    /** Yazildigi gibi bekleyen satirlar. */
+    private final Deque<Tap.Line> stream = new ArrayDeque<>();
+    /** Bicimlenmis, siradaki iletiye sigmamis satirlar; yalniz botun is parcaciginda. */
+    private final Deque<String> ready = new ArrayDeque<>();
+    private final SimpleDateFormat clock = new SimpleDateFormat("HH:mm:ss", Locale.ROOT);
     private int skipped;
     private volatile List<Tap.Line> capture;
     /** Ayni anda tek komut. tune() bunu beklemez: Discord'dan "roseac yenile" yazilinca ana is parcacigi kilitlenirdi. */
@@ -77,22 +81,27 @@ final class Console {
                 }
             }
         }
-        Settings s = plugin.settings();
-        if (s.consoleChannel.isEmpty()) {
+        if (plugin.settings().consoleChannel.isEmpty()) {
             return;
         }
+        // Satiri cogu zaman ana is parcacigi yazar: bicimleme ve gizleme botun is parcaciginda
+        synchronized (stream) {
+            if (stream.size() >= BUFFER) {
+                stream.poll();
+                skipped++;
+            }
+            stream.add(l);
+        }
+    }
+
+    private void shape(Tap.Line l) {
+        Settings s = plugin.settings();
         String name = l.logger == null ? "" : l.logger.substring(l.logger.lastIndexOf('.') + 1);
         boolean own = !name.isEmpty() && l.logger.indexOf('.') < 0 && !name.equals("Minecraft") && !l.text.startsWith("[");
-        String text = new SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(new Date(l.time)) + (l.level.equals("INFO") ? " " : " [" + l.level + "] ")
-                + (own ? "[" + name + "] " : "") + Policy.tidy(l.text, s.hideIp, secrets());
-        synchronized (stream) {
-            for (String line : text.split("\n")) {
-                if (stream.size() >= BUFFER) {
-                    stream.poll();
-                    skipped++;
-                }
-                stream.add(Look.cut(line, 600));
-            }
+        String text = clock.format(new Date(l.time)) + (l.level.equals("INFO") ? " " : " [" + l.level + "] ")
+                + (own ? "[" + name + "] " : "") + Policy.tidy(Look.cut(l.text, 6000), s.hideIp, secrets());
+        for (String line : text.split("\n")) {
+            ready.add(Look.cut(line, 600));
         }
     }
 
@@ -104,8 +113,23 @@ final class Console {
                 b.append("... ").append(skipped).append(" satır atlandı\n");
                 skipped = 0;
             }
-            while (!stream.isEmpty() && b.length() + stream.peek().length() < 1900) {
-                b.append(stream.poll()).append('\n');
+        }
+        while (true) {
+            if (ready.isEmpty()) {
+                Tap.Line l;
+                synchronized (stream) {
+                    l = stream.poll();
+                }
+                if (l == null) {
+                    break;
+                }
+                shape(l);
+            }
+            if (!ready.isEmpty()) {
+                if (b.length() + ready.peek().length() >= 1900) {
+                    break;
+                }
+                b.append(ready.poll()).append('\n');
             }
         }
         return b.toString().trim().isEmpty() ? null : Policy.box(b.toString().trim());

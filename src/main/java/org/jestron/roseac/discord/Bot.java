@@ -79,11 +79,13 @@ final class Bot implements Gateway.Watcher {
     volatile String self = "";
     /** Sunucudaki izinleri; bilinmiyorsa hepsi var sayilir. */
     volatile long rights = -1;
+    /** Baglanti acik; kurulum bitmemis olabilir. */
+    private volatile boolean linked;
     volatile String guild = "";
     volatile String guildName = "";
     /** Kanal numarasi -> adi; yazilamayan kanalda hata metni "!" ile baslar. */
     private final Map<String, String> channels = new LinkedHashMap<>();
-    private boolean greeted;
+    private volatile boolean greeted;
     private boolean avatarTried;
     private boolean invited;
     private int summaryDay = -1;
@@ -98,6 +100,8 @@ final class Bot implements Gateway.Watcher {
         return Executors.newSingleThreadScheduledExecutor(r -> {
             Thread t = new Thread(r, name);
             t.setDaemon(true);
+            // Islemci doluysa once oyun; saat gecikmesin, yoksa baglanti kopar
+            t.setPriority(name.endsWith("saat") ? Thread.NORM_PRIORITY : Thread.MIN_PRIORITY + 1);
             return t;
         });
     }
@@ -126,6 +130,7 @@ final class Bot implements Gateway.Watcher {
         Thread t = new Thread(gateway, "RoseAC-bot-baglanti");
         t.setDaemon(true);
         t.start();
+        plugin.getLogger().info("Discord botu bağlanıyor...");
         worker.scheduleWithFixedDelay(this::tick, 1, 1, TimeUnit.SECONDS);
         console.tune(plugin.settings().console);
     }
@@ -182,6 +187,8 @@ final class Bot implements Gateway.Watcher {
     public void up(boolean resumed, JsonObject ready) {
         problem = "";
         drops = 0;
+        linked = true;
+        nextSetup = System.currentTimeMillis() + 20_000;
         if (resumed) {
             state = guild.isEmpty() ? State.NO_GUILD : State.READY;
             return;
@@ -207,11 +214,13 @@ final class Bot implements Gateway.Watcher {
     @Override
     public void down(String why, boolean fatal) {
         state = fatal ? State.FAILED : State.CONNECTING;
+        linked = false;
         if (fatal || !why.startsWith("yeniden") && !why.startsWith("oturum")) {
             problem = why;
             // Tek seferlik kopmalar olagandir; ancak hemen geri baglanamazsa yazilir
-            if (fatal || ++drops == 2 && !closed) {
-                plugin.getLogger().warning("Discord botu: " + why + (fatal ? "" : ". Yeniden bağlanılıyor."));
+            // Hic baglanamadiysa ilkinde soylenir, yoksa bot sessizce calismiyor gorunur
+            if (fatal || ++drops == (greeted ? 2 : 1) && !closed) {
+                plugin.getLogger().warning("Discord botu: " + why + (fatal ? "" : ". Yeniden denenecek; durum: /roseac discord"));
             }
         }
     }
@@ -305,7 +314,7 @@ final class Bot implements Gateway.Watcher {
             Http.Reply r = rest.call("GET", "/users/@me/guilds", null);
             JsonElement list = Http.parse(r.body);
             if (!r.ok() || list == null || !list.isJsonArray()) {
-                problem = "Sunucu listesi alınamadı: " + r.error();
+                unfinished("Sunucu listesi alınamadı: " + r.error());
                 return;
             }
             Map<String, String> in = new LinkedHashMap<>(), granted = new LinkedHashMap<>();
@@ -367,8 +376,16 @@ final class Bot implements Gateway.Watcher {
                 }
             }
         } catch (IOException e) {
-            problem = "Discord'a ulaşılamadı: " + e.getMessage();
+            unfinished(Http.why(e, !greeted));
         }
+    }
+
+    /** Kurulum yarida kaldi: birazdan yeniden denenir, nedeni bir kez yazilir. */
+    private void unfinished(String why) {
+        if (!why.equals(problem)) {
+            plugin.getLogger().warning("Discord botu kurulamadı: " + why + ". 20 saniyede bir yeniden denenecek.");
+        }
+        problem = why;
     }
 
     private void check(String id) throws IOException {
@@ -432,7 +449,7 @@ final class Bot implements Gateway.Watcher {
         try {
             long now = System.currentTimeMillis();
             Settings s = plugin.settings();
-            if (state == State.NO_GUILD && now > nextSetup) {
+            if ((state == State.NO_GUILD || state == State.CONNECTING && linked) && now > nextSetup) {
                 setup();
             }
             if (state != State.READY) {
@@ -552,7 +569,7 @@ final class Bot implements Gateway.Watcher {
 
     private JsonObject presence() {
         String text = status();
-        JsonArray acts = text.trim().isEmpty() || text.equals("null") ? new JsonArray() : Json.array(Json.object("name", "RoseAC", "type", 4, "state", text));
+        JsonArray acts = text.trim().isEmpty() || text.equals("null") ? new JsonArray() : Json.array(Json.object("name", Look.name(), "type", 4, "state", text));
         return Json.object("since", null, "activities", acts, "status", "online", "afk", false);
     }
 
@@ -615,14 +632,20 @@ final class Bot implements Gateway.Watcher {
     }
 
     /** Kisiye ozel mesaj. @return ulasti mi; kisi ozel mesajlarini kapatmis olabilir */
+    /** Kisinin ozel mesaj kanali; acilamazsa bos. */
+    String room(String user) throws IOException {
+        Http.Reply r = rest.call("POST", "/users/@me/channels", Json.object("recipient_id", user));
+        return r.ok() ? Json.text(r.json(), "id") : "";
+    }
+
     boolean whisper(String user, JsonObject message) {
         return whisper(user, message, null);
     }
 
     boolean whisper(String user, JsonObject message, Http.Attachment file) {
         try {
-            Http.Reply r = rest.call("POST", "/users/@me/channels", Json.object("recipient_id", user));
-            return r.ok() && rest.call("POST", "/channels/" + Json.text(r.json(), "id") + "/messages", message, file).ok();
+            String room = room(user);
+            return !room.isEmpty() && rest.call("POST", "/channels/" + room + "/messages", message, file).ok();
         } catch (IOException e) {
             problem = "Özel mesaj gönderilemedi: " + e.getMessage();
             return false;
@@ -714,7 +737,7 @@ final class Bot implements Gateway.Watcher {
     }
 
     void say(boolean punish, String title, String text, int color) {
-        JsonObject e = Look.embed(title, text, color);
+        JsonObject e = Look.card("sunucu", title, text, color);
         Look.time(e, System.currentTimeMillis());
         post(punish, Look.message(e));
     }
@@ -723,7 +746,7 @@ final class Bot implements Gateway.Watcher {
         cards.note(r.player, "\u26A0\uFE0F Ceza: **" + Look.plain(kind) + "** (" + Look.plain(r.check) + ")", true);
         run(() -> {
             Settings s = plugin.settings();
-            JsonObject e = Look.embed((ban ? "\uD83D\uDD28 " : "\uD83D\uDC62 ") + Look.plain(r.player) + ": " + Look.plain(kind), "", Look.RED);
+            JsonObject e = Look.card("ceza", (ban ? "\uD83D\uDD28 " : "\uD83D\uDC62 ") + Look.plain(r.player) + ": " + Look.plain(kind), "", Look.RED);
             Look.head(e, s, r.player, r.uuid);
             Look.field(e, "Sebep", Look.plain(reason));
             if (r.place != null) {

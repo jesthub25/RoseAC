@@ -25,7 +25,7 @@ final class BanCards {
 
     /** @param r otomatik yasakta yakalandigi an; yoksa null */
     static JsonObject given(Settings s, Ban b, Violations.Record r) {
-        JsonObject e = Look.embed("\uD83D\uDD28 " + who(b) + " yasaklandı" + (b.address() ? " (IP)" : ""), "", Look.RED);
+        JsonObject e = Look.card("ban", "\uD83D\uDD28 " + who(b) + " yasaklandı" + (b.address() ? " (IP)" : ""), "", Look.RED);
         head(e, s, b);
         Look.wide(e, "Sebep", Look.plain(b.reason));
         Look.field(e, "Süre", length(b));
@@ -45,7 +45,7 @@ final class BanCards {
 
     /** @param expired suresi doldu */
     static JsonObject lifted(Settings s, Ban b, boolean expired) {
-        JsonObject e = Look.embed(expired ? "\u23F3 " + who(b) + ": yasağının süresi doldu" : "\uD83D\uDD4A\uFE0F " + who(b) + " affedildi" + (b.address() ? " (IP)" : ""), "", Look.GREEN);
+        JsonObject e = Look.card("ban-kalkti", expired ? "\u23F3 " + who(b) + ": yasağının süresi doldu" : "\uD83D\uDD4A\uFE0F " + who(b) + " affedildi" + (b.address() ? " (IP)" : ""), "", Look.GREEN);
         head(e, s, b);
         if (!expired) {
             Look.field(e, "Affeden", Look.plain(b.removedBy));

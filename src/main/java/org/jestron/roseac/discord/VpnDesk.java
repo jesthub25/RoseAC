@@ -54,7 +54,7 @@ final class VpnDesk {
 
     JsonObject card(Settings s, Vpn.Catch c) {
         String kind = kind(c.kind);
-        JsonObject e = Look.embed((c.stopped ? "\u26D4 " : "\uD83D\uDEF0\uFE0F ") + Look.plain(c.name) + (c.stopped ? " giremedi: " : " girdi: ") + kind,
+        JsonObject e = Look.card("vpn", (c.stopped ? "\u26D4 " : "\uD83D\uDEF0\uFE0F ") + Look.plain(c.name) + (c.stopped ? " giremedi: " : " girdi: ") + kind,
                 c.stopped ? "Güvendiğin bir oyuncuysa izin ver, yeniden girebilir." : "Engellenmedi, yalnızca haber veriliyor.", c.stopped ? Look.RED : Look.AMBER);
         Look.head(e, s, c.name, c.uuid);
         Look.field(e, "Tür", kind);

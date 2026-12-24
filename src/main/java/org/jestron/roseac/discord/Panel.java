@@ -55,7 +55,7 @@ final class Panel {
         Settings s = plugin.settings();
         boolean gate = plugin.gate().closed();
         List<String> names = up ? online() : new ArrayList<>();
-        JsonObject e = Look.embed(Look.plain(s.panelName), !up ? "\uD83D\uDD34 **Kapalı**" : gate ? "\uD83D\uDFE0 **Bakımda:** " + Look.plain(plugin.gate().reason()) : "\uD83D\uDFE2 **Açık**",
+        JsonObject e = Look.card("panel", Look.plain(s.panelName), !up ? "\uD83D\uDD34 **Kapalı**" : gate ? "\uD83D\uDFE0 **Bakımda:** " + Look.plain(plugin.gate().reason()) : "\uD83D\uDFE2 **Açık**",
                 !up ? Look.GRAY : gate ? Look.AMBER : Look.GREEN);
         if (!s.panelAddress.isEmpty()) {
             Look.field(e, "Adres", Look.code(s.panelAddress));

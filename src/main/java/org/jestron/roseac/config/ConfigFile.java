@@ -26,7 +26,8 @@ public final class ConfigFile {
     private static final Map<String, List<Long>> SHIPPED = new HashMap<>();
 
     static {
-        SHIPPED.put("config.yml", Arrays.asList(3924764169L, 4001322284L, 2212436067L, 3721986526L, 0x5f8dfc5bL, 172854444L, 1807035785L, 3476672332L, 3435412310L));
+        SHIPPED.put("destek.yml", Collections.singletonList(2580124781L));
+        SHIPPED.put("config.yml", Arrays.asList(3924764169L, 4001322284L, 2212436067L, 3721986526L, 0x5f8dfc5bL, 172854444L, 1807035785L, 3476672332L, 3435412310L, 3232826016L));
         SHIPPED.put("messages.yml", Arrays.asList(1350701959L, 2892821311L, 3952830542L, 3783340648L, 0x810e4309L, 2237266711L, 2261769073L, 2703787595L, 2175279963L, 3561016796L, 434912952L, 3191993821L, 4245176405L, 2417745793L, 4149509015L));
         SHIPPED.put("cezalar.yml", Arrays.asList(1066168258L, 2942075626L, 1298473694L, 3529251211L));
         SHIPPED.put("yardim.yml", Arrays.asList(3173601689L, 1610671581L, 866514177L, 0x101987L, 3345685813L, 860247322L, 819517429L, 3968159229L, 597502360L, 3870976862L, 2209849149L, 3886850715L, 3881582500L, 3271083629L));
@@ -100,6 +101,11 @@ public final class ConfigFile {
     }
 
     public static YamlConfiguration load(JavaPlugin plugin, String name) throws IOException, InvalidConfigurationException {
+        return load(plugin, name, '.');
+    }
+
+    /** @param separator anahtarlarin icinde nokta olabilen dosyada baska bir ayrac */
+    public static YamlConfiguration load(JavaPlugin plugin, String name, char separator) throws IOException, InvalidConfigurationException {
         File f = new File(plugin.getDataFolder(), name);
         if (f.exists() && SHIPPED.getOrDefault(name, Collections.emptyList()).contains(crc(f))) {
             // Sahibi hic degistirmemis: yeni surumun ayar ve metinleri gelsin
@@ -124,6 +130,7 @@ public final class ConfigFile {
             }
         }
         YamlConfiguration y = new YamlConfiguration();
+        y.options().pathSeparator(separator);
         try {
             y.loadFromString(new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8));
         } catch (InvalidConfigurationException e) {

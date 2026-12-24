@@ -77,7 +77,7 @@ final class Gateway implements Runnable {
                 watcher.down(e.getMessage(), true);
                 return;
             } catch (IOException | RuntimeException e) {
-                why = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                why = e instanceof IOException ? Http.why((IOException) e, since == 0) : e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
                 if (!ready) {
                     // Surdurme adresi oluyse bastan baglanilir
                     resumeUrl = null;

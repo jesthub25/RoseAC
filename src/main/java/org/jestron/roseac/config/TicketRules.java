@@ -60,6 +60,8 @@ public final class TicketRules {
     public final int files;
     public final boolean ownerCloses;
     public final boolean whisper;
+    /** Yazismadaki dosyalar da ozel mesajla gitsin. */
+    public final boolean whisperFiles;
     public final boolean rating;
     /** Yazilmazsa kapanma suresi (ms); 0 = kapanmaz. */
     public final long idle;
@@ -87,6 +89,7 @@ public final class TicketRules {
         files = Math.max(0, Math.min(10, y.getInt("en-cok-dosya", 3)));
         ownerCloses = y.getBoolean("oyuncu-kapatabilir", true);
         whisper = y.getBoolean("ozel-mesaj", true);
+        whisperFiles = y.getBoolean("ozel-mesaj-dosyalar", true);
         rating = y.getBoolean("puanlama", true);
         String s = text(y, "hareketsiz", "0");
         long t = Punishments.length(s);

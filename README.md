@@ -172,6 +172,7 @@ Reach, canavar ve end kristali gibi oyuncu olmayan hedeflerde de çalışır. Ü
 - `sohbet.yml`: mute, küfür, reklam, spam, büyük harf, yapay zekâ
 - `ceza-menusu.yml`: `/ceza` menüsündeki sebepler ve basamakları
 - `destek.yml`: destek talebi konuları, görecek roller, kanallar
+- `discord-gorunum.yml`: botun kartları, düğmeleri, renkleri ve yazıları
 - `yetki-siniri.yml`: yetkilinin belli sürede verebileceği ban, mute, atma, af
 - `vpn.yml`: VPN engeli: mod, proxycheck.io anahtarı, izinli adresler
 - `yardim.yml`: `/roseac help` konuları
@@ -231,6 +232,23 @@ Discord botu gerekir. Kurulum, Discord'da yönetici olarak:
 - Adı doğrulanmamış talep kartta ⚠️ ile görünür. İade gibi işlerde doğrulanmasını bekle
 - Dosyalar bot tarafından yeniden yüklenir. 10 MB'tan büyüklerin yalnızca bağlantısı kalır, bir gün içinde geçersiz olur
 - Roller etiketlenince bildirim gitmesi için rolün etiketlenebilir olması gerekir
+
+### Botun adı ve görünümü
+
+- Ad: `config.yml` > `discord` > `isim: "Loca"`. Kartlarda 🌹 Loca yazar, `/roseac` komutu Discord'da `/loca` olur. Simge için altına `simge: "🌹"`. Oyundaki komut `/roseac` kalır
+- Botun üye listesindeki adı ve resmi: Developer Portal > Bot > Username
+- Geri kalan her şey `discord-gorunum.yml` içinde. Örnek:
+
+```yaml
+yazilar:
+  "Yasak geçmişi": "Eski banları"
+kartlar:
+  ban: { baslik: "🔨 {baslik}", metin: "**Sebep:** {Sebep}\n**Süre:** {Süre}", renk: "#ED4245", gizle: ["*"] }
+dugmeler:
+  destek-ustlen: { yazi: "Ben bakıyorum", simge: "👀", renk: mavi }
+```
+
+Kaydedip `/roseac yenile` yaz. Eskiden gönderilmiş kartlar değişmez.
 
 ### Yetki sınırı
 

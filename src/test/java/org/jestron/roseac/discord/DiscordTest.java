@@ -28,6 +28,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 public class DiscordTest {
 
@@ -451,7 +452,33 @@ public class DiscordTest {
         assertTrue(Http.ours("https://cdn.discordapp.com/ephemeral-attachments/1/2/a.png?ex=1"));
         for (String bad : new String[]{"https://cdn.discordapp.com.kotu.example/a", "http://cdn.discordapp.com/a", "https://kotu.example/cdn.discordapp.com/a", "http://127.0.0.1:80/a", "file:///etc/passwd", ""}) {
             assertFalse(bad, Http.ours(bad));
-            assertNull(Http.download(bad, 10));
+            try {
+                Http.fetch(bad, 10);
+                fail(bad);
+            } catch (java.io.IOException expected) {
+                // Discord disindan dosya alinmaz
+            }
         }
+    }
+
+    @Test
+    public void networkReasons() {
+        assertTrue(Http.why(new java.net.UnknownHostException("discord.com"), true).contains("DNS"));
+        assertTrue(Http.why(new java.net.UnknownHostException("discord.com"), true).contains("engel"));
+        assertFalse(Http.why(new java.net.SocketException("Connection reset"), false).contains("engel"));
+        java.io.IOException cert = new javax.net.ssl.SSLHandshakeException("x");
+        cert.initCause(new java.security.cert.CertificateException("No subject alternative DNS name"));
+        assertTrue(Http.why(cert, true).contains("sertifika"));
+        assertEquals("HTTP 500", Http.why(new java.io.IOException("HTTP 500"), true));
+    }
+
+    @Test
+    public void brandCommand() {
+        assertEquals("loca", org.jestron.roseac.config.Settings.command("Loca"));
+        assertEquals("gulisik", org.jestron.roseac.config.Settings.command("G\u00fcl I\u015f\u0131k"));
+        assertEquals("roseac", org.jestron.roseac.config.Settings.command("RoseAC"));
+        assertEquals("roseac", org.jestron.roseac.config.Settings.command("\uD83C\uDF39"));
+        // Botun oteki komutuyla ayni olamaz
+        assertEquals("roseac", org.jestron.roseac.config.Settings.command("Destek"));
     }
 }

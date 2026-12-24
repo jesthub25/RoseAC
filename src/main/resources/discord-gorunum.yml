@@ -1,0 +1,105 @@
+# RoseAC: botun Discord'daki kartları, düğmeleri ve formları nasıl görünsün. Değiştirince: /roseac yenile
+# Yeni gönderilen iletiler değişir; eskiden gönderilmiş kartlar olduğu gibi kalır.
+#
+# Görünen ad ve simge (🌹 RoseAC): config.yml > discord > isim, simge
+# Destek listesinin yazıları ve konuları: destek.yml
+
+# Botun kullandığı renkler. Bir rengi değiştirince onu kullanan bütün kartlar değişir
+renkler:
+  kirmizi: "#FF2E63"
+  turuncu: "#F5A623"
+  koyu: "#8F1239"
+  yesil: "#4CAF50"
+  gri: "#6B7280"
+
+# Kartın üstünde ad satırı olsun (🌹 RoseAC)
+ad-satiri: true
+# Kartın sağ üstünde oyuncu kafası olsun
+oyuncu-kafasi: true
+# Kartın altında tarih olsun
+tarih: true
+# Düğmelerde simge olsun
+dugme-simgesi: true
+# Kartların altındaki küçük yazı. {alt}: kartın kendi yazısı (yoksa boş)
+alt-yazi: "{alt}"
+
+# Discord'da görünen herhangi bir yazıyı değiştir: "eski": "yeni". Kart başlıkları, alan adları, düğmeler ve formlar dahil.
+# Yazının içinde geçtiği yerde de değişir, büyük küçük harf aynı olmalı. Örnek:
+#   "Şüpheli:": "Hile şüphesi:"
+#   "Oyuncu Adı": "Oyundaki adın"
+yazilar: {}
+
+# Kartlar. Her birinde yazabileceklerin:
+#   baslik, metin: {baslik} ve {metin} kartın kendi yazısıdır. Kartta görünen her alan da kullanılabilir: {Sebep}, {Süre}, {Yetkili} gibi
+#   renk:          "#5865F2" (yoksa kendi rengi)
+#   alt-yazi:      alttaki küçük yazı
+#   resim, kucuk-resim: https ile başlayan adres
+#   gizle:         gösterilmeyecek alanlar: ["TPS", "Sürüm"]; hepsi için ["*"]
+#   adlar:         alan adını değiştir: { "Sebep": "Neden" }
+# \n alt satıra geçer. Örnek:
+#   ban:
+#     baslik: "🔨 {baslik}"
+#     metin: "**Sebep:** {Sebep}\n**Süre:** {Süre}"
+#     renk: "#ED4245"
+#     gizle: ["*"]
+kartlar:
+  # Hile uyarısı, atılma, kontrol önerisi
+  uyari: { baslik: "{baslik}", metin: "{metin}" }
+  ceza: { baslik: "{baslik}", metin: "{metin}" }
+  oneri: { baslik: "{baslik}", metin: "{metin}" }
+  # Ban ve mute
+  ban: { baslik: "{baslik}", metin: "{metin}" }
+  ban-kalkti: { baslik: "{baslik}", metin: "{metin}" }
+  mute: { baslik: "{baslik}", metin: "{metin}" }
+  mute-kalkti: { baslik: "{baslik}", metin: "{metin}" }
+  yan-hesap: { baslik: "{baslik}", metin: "{metin}" }
+  # Raporlar ve hile kontrolü
+  rapor: { baslik: "{baslik}", metin: "{metin}" }
+  kontrol: { baslik: "{baslik}", metin: "{metin}" }
+  # Destek: liste, kanaldaki kart, kayıt kanalına düşen, açan kişiye özel mesaj, kanaldaki kısa bilgiler
+  destek-liste: { baslik: "{baslik}", metin: "{metin}" }
+  destek-talep: { baslik: "{baslik}", metin: "{metin}" }
+  destek-kapandi: { baslik: "{baslik}", metin: "{metin}" }
+  destek-ozel: { baslik: "{baslik}", metin: "{metin}" }
+  destek-bilgi: { metin: "{metin}" }
+  # Ban itirazı: düğmeli ileti, yetkili kartı, sonucun özel mesajı
+  itiraz-liste: { baslik: "{baslik}", metin: "{metin}" }
+  itiraz: { baslik: "{baslik}", metin: "{metin}" }
+  itiraz-sonuc: { baslik: "{baslik}", metin: "{metin}" }
+  # Canlı durum paneli, açılış ve kapanış, günlük özet
+  panel: { baslik: "{baslik}", metin: "{metin}" }
+  sunucu: { baslik: "{baslik}", metin: "{metin}" }
+  ozet: { baslik: "{baslik}", metin: "{metin}" }
+  # Sunucu uyarıları
+  tps: { baslik: "{baslik}", metin: "{metin}" }
+  op: { baslik: "{baslik}", metin: "{metin}" }
+  saldiri: { baslik: "{baslik}", metin: "{metin}" }
+  vpn: { baslik: "{baslik}", metin: "{metin}" }
+  yetki-siniri: { baslik: "{baslik}", metin: "{metin}" }
+  # Komut cevapları
+  dosya: { baslik: "{baslik}", metin: "{metin}" }
+  profil: { baslik: "{baslik}", metin: "{metin}" }
+  durum: { baslik: "{baslik}", metin: "{metin}" }
+  yardim: { baslik: "{baslik}", metin: "{metin}" }
+  # Yukarıda olmayan bütün cevaplar
+  cevap: { baslik: "{baslik}", metin: "{metin}" }
+
+# Düğmeler. yazi: {yazi} kendi yazısıdır; simge: emoji ya da "<:ad:123456789012345678>"; renk: mavi, gri, yesil, kirmizi
+dugmeler:
+  profil: { yazi: "{yazi}", simge: "👤", renk: gri }
+  gecmis: { yazi: "{yazi}", simge: "📜", renk: gri }
+  dosya: { yazi: "{yazi}", simge: "🗂️", renk: gri }
+  sicil: { yazi: "{yazi}", simge: "🗂️", renk: gri }
+  envanter: { yazi: "{yazi}", simge: "🎒", renk: gri }
+  dondur: { yazi: "{yazi}", simge: "❄️", renk: mavi }
+  at: { yazi: "{yazi}", simge: "👢", renk: kirmizi }
+  ban: { yazi: "{yazi}", simge: "🔨", renk: kirmizi }
+  af: { yazi: "{yazi}", simge: "🕊️", renk: yesil }
+  unmute: { yazi: "{yazi}", simge: "🔊", renk: yesil }
+  uyar: { yazi: "{yazi}", simge: "⚠️", renk: gri }
+  temiz: { yazi: "{yazi}", simge: "✅", renk: yesil }
+  destek-ustlen: { yazi: "{yazi}", simge: "✋" }
+  destek-kapat: { yazi: "{yazi}", simge: "🔒", renk: kirmizi }
+  destek-puan: { yazi: "{yazi}", simge: "⭐", renk: gri }
+  itiraz-yaz: { yazi: "{yazi}", simge: "⚖️" }
+  itiraz-durum: { yazi: "{yazi}", simge: "🔍", renk: gri }

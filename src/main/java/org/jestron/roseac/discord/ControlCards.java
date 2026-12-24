@@ -56,7 +56,7 @@ final class ControlCards {
     }
 
     void ping(Session s, String text, boolean code) {
-        JsonObject m = Look.message(Look.embed("Kontrol: " + Look.plain(s.name), Look.plain(text), Look.AMBER),
+        JsonObject m = Look.message(Look.card("kontrol", "Kontrol: " + Look.plain(s.name), Look.plain(text), Look.AMBER),
                 code ? Look.row(button(s, Look.GREEN_BUTTON, "Kodu göster", "\uD83D\uDD11", "kodugoster"), reply(s)) : Look.row(reply(s)));
         m.addProperty("content", "<@" + s.remote() + ">");
         m.add("allowed_mentions", Json.object("users", Json.array(s.remote())));
@@ -92,7 +92,7 @@ final class ControlCards {
             boolean dirty, over;
             synchronized (cards) {
                 if (!c.chat.isEmpty()) {
-                    send.add(Look.message(Look.embed("\uD83D\uDCAC " + Look.plain(s.name), String.join("\n", c.chat), Look.DARK), Look.row(reply(s))));
+                    send.add(Look.message(Look.card("kontrol", "\uD83D\uDCAC " + Look.plain(s.name), String.join("\n", c.chat), Look.DARK), Look.row(reply(s))));
                     c.chat.clear();
                 }
                 send.addAll(c.pings);
@@ -153,7 +153,7 @@ final class ControlCards {
         } else {
             state = s.code() == null ? "\uD83D\uDD0E Süre durduruldu, inceleniyor" : "\uD83D\uDD0E Kod geldi, süre durdu, inceleniyor";
         }
-        JsonObject e = Look.embed((s.result() == null ? "Hile kontrolü: " : "Kontrol bitti: ") + Look.plain(s.name), state, color);
+        JsonObject e = Look.card("kontrol", (s.result() == null ? "Hile kontrolü: " : "Kontrol bitti: ") + Look.plain(s.name), state, color);
         Look.head(e, settings, s.name, s.player.toString());
         Look.field(e, "Yetkili", Look.plain(s.staffName) + (s.remote() == null ? "" : " (Discord)"));
         Look.field(e, "Alan", Look.plain(s.area()));
