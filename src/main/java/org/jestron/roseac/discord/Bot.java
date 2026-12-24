@@ -312,13 +312,14 @@ final class Bot implements Gateway.Watcher {
             for (String c : s.botChannels()) {
                 check(c);
             }
-            appealPanel(s);
             if (reading) {
                 readRoles(id);
                 nextRoles = System.currentTimeMillis() + 1_800_000L;
             }
             boolean was = state == State.READY;
             state = State.READY;
+            // Kanallar ancak bagli sayilinca kullanilabilir
+            appealPanel(s);
             if (!was) {
                 plugin.getLogger().info("Discord botu bağlandı: " + name + " -> " + guildName);
             }
