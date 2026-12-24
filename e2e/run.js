@@ -3041,8 +3041,10 @@ async function load (server, connect, configFile) {
   server.send(`fill ${Math.floor(p.x) - 20} ${Math.floor(p.y)} ${Math.floor(p.z) - 20} ${Math.floor(p.x) + 20} ${Math.floor(p.y) + 5} ${Math.floor(p.z) + 20} air`)
   for (let i = 0; i < 150; i++) server.send(`summon minecraft:${['cow', 'zombie', 'sheep'][i % 3]} ${(p.x + Math.random() * 36 - 18).toFixed(1)} ${Math.floor(p.y) + 1} ${(p.z + Math.random() * 36 - 18).toFixed(1)}`)
   server.send('effect give @a minecraft:resistance 100000 10 true')
-  setInterval(() => { const b = all[Math.floor(Math.random() * all.length)]; if (b.entity) b.chat('merhaba ' + Math.floor(Math.random() * 1e6)) }, 700)
-  setInterval(() => { for (let i = 0; i < 10; i++) server.send('list') }, 1000)
+  const jobs = []
+  const every = (f, ms) => jobs.push(setInterval(f, ms))
+  every(() => { const b = all[Math.floor(Math.random() * all.length)]; if (b.entity) b.chat('merhaba ' + Math.floor(Math.random() * 1e6)) }, 700)
+  every(() => { for (let i = 0; i < 10; i++) server.send('list') }, 1000)
   for (const b of all) {
     const step = () => {
       if (!b.entity) return
@@ -3052,7 +3054,7 @@ async function load (server, connect, configFile) {
       b.setControlState('jump', Math.random() < 0.4)
       b.swingArm()
     }
-    setInterval(step, 400 + Math.random() * 300)
+    every(step, 400 + Math.random() * 300)
   }
   for (let i = 0; i < 4; i++) {
     await sleep(25000)
@@ -3061,6 +3063,7 @@ async function load (server, connect, configFile) {
     await sleep(700)
     console.log(`== Yuk, ${crowd} oyuncu: ` + server.lines.slice(from).filter(l => /yükü|olcum|TPS/.test(l)).map(l => l.replace(/^.*?\]: /, '')).join(' | '))
   }
+  jobs.forEach(clearInterval)
   console.log(`== Discord: ${discord.messages.length} ileti, konsol ${discord.messages.filter(m => m.channel === D.CONSOLE).length}`)
   await server.stop()
   await profile()
