@@ -124,6 +124,112 @@ yasak:
     - "&7Yasaklamak için: &f/ban <oyuncu> [süre] [sebep]"
 
 # Ban itirazı (config.yml > discord > itiraz). Ban ekranına eklenir; {kod} oyuncunun itiraz kodu, {davet} Discord adresin
+destek:
+  sonuc:
+    tamam: "{onek}&aTalebin açıldı: &f#{no}&a. Cevap gelince burada görürsün. &7Eklemek için: &f/destek yaz <mesaj>"
+    kapali: "{onek}&cDestek talepleri şu an kapalı."
+    cok: "{onek}&cZaten açık talebin var (en çok {adet}). &7Bak: &f/destek"
+    bekle: "{onek}&c{sure} saniye sonra yeni talep açabilirsin."
+    mesgul: "{onek}&cTalebin zaten açılıyor."
+    veritabani: "{onek}&cTalep kaydedilemedi, birazdan yeniden dene."
+    izin: "{onek}&cTalep açılamadı: Discord botunun izni eksik. Bir yetkiliye haber ver."
+    dolu: "{onek}&cTalep açılamadı: Discord sunucusunda kanal sınırı dolmuş."
+    hata: "{onek}&cTalep açılamadı, birazdan yeniden dene."
+  aciliyor: "{onek}&7Talebin açılıyor..."
+  yaz-hedef: "{onek}&#ffd166{konu}: &fŞikayet ettiğin oyuncunun adını sohbete yaz. &8(vazgeçmek için iptal)"
+  yaz-metin: "{onek}&#ffd166{konu}: &f{soru} &7Sohbete yaz, yalnızca yetkililer görür. &8(vazgeçmek için iptal)"
+  yaz-cevap: "{onek}&7#{no} &f{oyuncu} &7için cevabını sohbete yaz. &8(vazgeçmek için iptal)"
+  vazgecildi: "{onek}&7Vazgeçildi."
+  ad-olmaz: "{onek}&cBu bir oyuncu adı değil."
+  kisa: "{onek}&cBiraz daha açıkla, en az bir cümle yaz."
+  yavas: "{onek}&cÇok hızlı yazıyorsun."
+  gitti: "&8[&#ffd166Destek #{no}&8] &7Sen: &f{mesaj}"
+  gitmedi: "{onek}&cMesajın #{no} numaralı talebe iletilemedi."
+  talebin-yok: "{onek}&cAçık talebin yok. &7Açmak için: &f/destek"
+  bulunamadi: "{onek}&cBöyle açık bir talep yok."
+  kapatildi: "{onek}&a#{no} numaralı talep kapatıldı."
+  kapatilamadi: "{onek}&c#{no} numaralı talep kapatılamadı, başkası kapatmış olabilir."
+  # Talebi açana giden haberler
+  cevap: "&8[&#ffd166Destek #{no}&8] &c{yetkili}: &f{mesaj}"
+  ilgilenen: "{onek}&7Talebinle &f{yetkili} &7ilgileniyor. &8(#{no} {konu})"
+  kapandi: "{onek}&7Talebin kapatıldı: &f#{no} {konu} &8- &7Sonuç: &f{sebep}"
+  girince: "{onek}&#ffd166Sen yokken destek talebinde:"
+  tikla-yaz: "&7Cevap yazmak için tıkla"
+  dogrula: "{onek}&eDiscord'daki &f{hesap} &esenin adınla destek talebi açtı: &f#{no} {konu}&e. Sen değilsen tıklama."
+  dogrula-dugme: "   &a&l[Benim, doğrula]"
+  dogrula-ipucu: "&7Yalnızca bu Discord hesabı seninse tıkla"
+  dogrulandi: "{onek}&aDoğrulandı. Cevapları burada da göreceksin."
+  # Yetkiliye giden haberler
+  yeni: "&8[&#ffd166Destek #{no}&8] &e{konu} &8- &f{oyuncu}&7: {mesaj}"
+  oyuncu-yazdi: "&8[&#ffd166Destek #{no}&8] &f{oyuncu}&7: {mesaj}"
+  bekleyen: "{onek}&#ffd166{adet} destek talebi bekliyor. &7Bakmak için tıkla."
+  tikla-cevap: "&7Cevap yazmak için tıkla"
+  liste-baslik: "{onek}&7Açık talep: &f{adet}"
+  liste-satir: "&8 - &#ffd166#{no} &f{oyuncu} &8({konu}) &7İlgilenen: &f{ilgilenen}"
+  kimse: "&7bekliyor"
+  dogru: "&adoğrulandı"
+  dogru-degil: "&edoğrulanmadı"
+  menu: "{gul} &8Destek talebi"
+  menu-aciklama:
+    - "&7Konunu seç, sorununu sohbete yaz."
+    - "&7Yazdığını yalnızca yetkililer görür."
+  menu-konu: "&#ffd166&l{konu}"
+  menu-konu-aciklama:
+    - "&7{aciklama}"
+    - ""
+    - "&aTalep açmak için tıkla"
+  menu-benim: "&fAçık taleplerin: &#ffd166{adet}"
+  menu-benim-satir:
+    - "&#ffd166#{no} &f{konu} &8- {ilgilenen}"
+  menu-benim-yok:
+    - "&7Açık talebin yok."
+  menu-benim-alt:
+    - ""
+    - "&7Yazmak için: &f/destek yaz <mesaj>"
+    - "&7Kapatmak için: &f/destek kapat <no>"
+  menu-hepsi: "&fAçık destek talepleri: &#ffd166{adet}"
+  menu-hepsi-aciklama:
+    - "&7Talepleri gör, cevapla, kapat."
+    - ""
+    - "&aAçmak için tıkla"
+  menu-liste: "{gul} &8Destek talepleri"
+  menu-bos: "&aBekleyen talep yok"
+  menu-talep: "&#ffd166&l#{no} &f{konu}"
+  menu-talep-aciklama:
+    - "&7Oyuncu: &f{oyuncu} &8({dogru}&8)"
+    - "&7Şikayet edilen: &f{hedef}"
+    - "&7Açıldı: &f{tarih}"
+    - "&7İlgilenen: &f{ilgilenen}"
+  menu-talep-tikla:
+    - ""
+    - "&aSol tık: &7cevap yaz"
+    - "&eSağ tık: &7üstlen ya da bırak"
+    - "&cShift + sağ tık: &7kapat"
+  yardim:
+    - "{onek}&f/destek &7konu seç, talep aç"
+    - "{onek}&f/destek yaz <mesaj> &7talebine yaz"
+    - "{onek}&f/destek kapat [no] &7talebini kapat"
+  yardim-yetkili:
+    - "{onek}&f/destek talepler &7açık talepler"
+    - "{onek}&f/destek cevap <no> <mesaj>"
+    - "{onek}&f/destek kapat <no> [sebep]"
+    - "{onek}&f/destek &7kendi talebini aç"
+# Yetki sınırı (yetki-siniri.yml)
+sinir:
+  ban: "ban"
+  mute: "mute"
+  atma: "atma"
+  af: "af"
+  doldu: "{onek}&cYetki sınırın doldu: son {sure} içinde en çok {adet} {islem}. &7{kalan} sonra yeniden deneyebilirsin."
+  uzun: "{onek}&cBu kadar uzun {islem} veremezsin, en uzun {sure}."
+  hic: "{onek}&cBu işlemi yapamazsın: {islem}."
+  haber: "{onek}&c&lYetki sınırı: &f{yetkili} &7son {sure} içinde &c{adet} {islem} &7yaptı, durduruldu. &8({oyuncular})"
+  sifirlandi: "{onek}&f{yetkili} &aiçin yetki sınırı sıfırlandı. &8({adet} işlem)"
+  sayilan-yok: "{onek}&7{yetkili} için sayılan işlem yok."
+  menu:
+    - "&7Yetki sınırı: &f{sinir}"
+    - "&eShift + tıkla: &7sınırını sıfırla"
+
 itiraz:
   ekran:
     - ""
@@ -405,10 +511,10 @@ cezamenu:
     - "&7Ceza: {ceza}"
     - "&7Sebep: &f{sebep}"
 
-# /karne
+# /yetkilikontrol
 karne:
   bos: "{onek}&7Bu sürede kayıtlı yetkili işlemi yok."
-  baslik: "{onek}&7Yetkili karnesi, son &f{gun} &7gün"
+  baslik: "{onek}&7Yetkili kontrolü, son &f{gun} &7gün"
   satir: "&f{yetkili} &8- &7ban &f{ban}&7, mute &f{mute}&7, uyarı &f{uyari}&7, atma &f{kick}&7, SS &f{kontrol}&7, rapor &f{rapor} &8| &7oyunda &f{sure}&7, aktif &f{aktif}"
   islem-yok: "{onek}&7{yetkili} için kayıtlı işlem yok."
   islem-baslik: "{onek}&f{yetkili} &7son işlemleri"
@@ -417,7 +523,7 @@ karne:
   islem: "&8{tarih} &#ff8fab{tur} &f{oyuncu} &7{sebep}"
   hepsi: "&fbütün kayıtlar"
   son-gun: "&fson {gun} gün"
-  menu-baslik: "{gul} &8Yetkili karnesi"
+  menu-baslik: "{gul} &8Yetkili kontrolü"
   menu-ad: "&#ffd166&l{yetkili}"
   menu-bilgi:
     - "&7Ban: &f{ban} &8| &7Mute: &f{mute} &8| &7Uyarı: &f{uyari}"
@@ -605,7 +711,7 @@ komut:
     - "&f/v &8- &7Gizlen (vanish), tekrar yazınca görün; &f/v ayar &7neler yasak"
     - "&f/mute <oyuncu> [süre] [sebep] &8- &7Sustur; &f/unmute&7, &f/mutesebep&7, &f/muteler"
     - "&f/sohbet &8- &7Sohbeti kilitle, yavaşlat, temizle, filtreleri ayarla"
-    - "&f/ceza <oyuncu> &8- &7Hazır sebeplerle ceza menüsü, &f/karne &7yetkili karnesi"
+    - "&f/ceza <oyuncu> &8- &7Hazır sebeplerle ceza menüsü, &f/yetkilikontrol &7kim ne yaptı"
     - "&f/ys [mesaj] &8- &7Yetkili sohbeti, &f/yetkililer &7oyundaki yetkililer"
     - "&f/roseac uyar <oyuncu> [sebep] &8- &7Ekranında uyar, siciline işle"
     - "&f/roseac sicil <oyuncu> &8- &7Cezaları, uyarıları, notları"
@@ -1229,7 +1335,7 @@ menu:
     - "&7VPN ve proxy ile girenler, izinliler."
     - ""
     - "&eTıkla"
-  karne-ad: "&#ffd166&lYetkili karnesi"
+  karne-ad: "&#ffd166&lYetkili kontrolü"
   karne:
     - "&7Kim kaç ban, mute, SS ve rapor yaptı,"
     - "&7kaç saat oynadı."

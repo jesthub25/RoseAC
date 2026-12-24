@@ -57,7 +57,7 @@ final class BanDesk {
 
     void mute(Answer a, Desk.Who who, String what, String player, JsonObject options) throws IOException, InterruptedException, ExecutionException, TimeoutException {
         Staff staff = plugin.staff();
-        Staff.Actor by = new Staff.Actor(who.name, who.top);
+        Staff.Actor by = desk.actor(who);
         String why = Json.text(options, "sebep").trim();
         switch (what) {
             case "ver": {
@@ -125,9 +125,9 @@ final class BanDesk {
         List<String> lines = new ArrayList<>();
         for (Log.Card c : all.subList(0, Math.min(20, all.size()))) {
             lines.add("**" + Look.plain(c.name.equals("CONSOLE") ? "Konsol" : c.name) + "**: ban " + c.bans + ", mute " + c.mutes + ", uyarı " + c.warnings + ", atma " + c.kicks + ", SS " + c.controls + ", rapor " + c.reports
-                    + (c.minutes == 0 ? "" : "\n\u2003\u21B3 oyunda " + ToolCommand.hours(c.minutes) + ", aktif " + ToolCommand.hours(c.active)));
+                    + (c.minutes == 0 ? "" : "\n\u2003\u21B3 oyunda " + ToolCommand.hours(c.minutes) + ", aktif " + ToolCommand.hours(c.active)) + (plugin.limits().usage(c.name).isEmpty() ? "" : "\n\u2003\u21B3 sınır: " + Look.plain(plugin.limits().usage(c.name))));
         }
-        a.message(Look.message(Look.embed("Yetkili karnesi: " + (days == 0 ? "bütün kayıtlar" : "son " + days + " gün"), String.join("\n", lines), Look.RED)));
+        a.message(Look.message(Look.embed("Yetkili kontrolü: " + (days == 0 ? "bütün kayıtlar" : "son " + days + " gün"), String.join("\n", lines), Look.RED)));
     }
 
     /** @return anlasilmazsa -1 */
@@ -138,7 +138,7 @@ final class BanDesk {
 
     void ban(Answer a, Desk.Who who, String what, String player, JsonObject options) throws IOException, InterruptedException, ExecutionException, TimeoutException {
         Staff staff = plugin.staff();
-        Staff.Actor by = new Staff.Actor(who.name, who.top);
+        Staff.Actor by = desk.actor(who);
         String why = Json.text(options, "sebep");
         switch (what) {
             case "ver":
@@ -204,7 +204,7 @@ final class BanDesk {
 
     void vanish(Answer a, Desk.Who who, String what, String player) throws IOException, InterruptedException, ExecutionException, TimeoutException {
         if (what.equals("ac") || what.equals("kapat")) {
-            Staff.Actor by = new Staff.Actor(who.name, who.top);
+            Staff.Actor by = desk.actor(who);
             desk.result(a, who, desk.game(() -> plugin.staff().vanish(by, player, what.equals("ac"))));
             return;
         }

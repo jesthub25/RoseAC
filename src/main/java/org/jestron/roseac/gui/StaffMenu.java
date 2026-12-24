@@ -6,12 +6,13 @@ import org.bukkit.inventory.ItemStack;
 import org.jestron.roseac.RoseAC;
 import org.jestron.roseac.command.ToolCommand;
 import org.jestron.roseac.compat.Sched;
+import org.jestron.roseac.violation.Limits;
 import org.jestron.roseac.violation.Log;
 
 import java.util.ArrayList;
 import java.util.List;
 
-/** /karne: her yetkilinin yaptiklari ve oyun suresi. */
+/** /yetkilikontrol: her yetkilinin yaptiklari ve oyun suresi. */
 public final class StaffMenu extends Menu {
 
     private static final int[] SPANS = {7, 30, 0};
@@ -44,7 +45,11 @@ public final class StaffMenu extends Menu {
             List<ItemStack> icons = new ArrayList<>();
             for (Log.Card c : rows) {
                 String name = plugin.messages().text("karne.menu-ad", ToolCommand.args(c));
-                List<String> lore = plugin.messages().lines("karne.menu-bilgi", ToolCommand.args(c));
+                List<String> lore = new ArrayList<>(plugin.messages().lines("karne.menu-bilgi", ToolCommand.args(c)));
+                String used = plugin.limits().usage(c.name);
+                if (!used.isEmpty()) {
+                    lore.addAll(plugin.messages().lines("sinir.menu", "sinir", used));
+                }
                 icons.add(c.name.equals("CONSOLE") ? item(Material.COMMAND_BLOCK, name, lore) : MutesMenu.skull(c.uuid, name, lore));
             }
             Sched.player(plugin, viewer, () -> {
@@ -65,7 +70,14 @@ public final class StaffMenu extends Menu {
         frame(6);
         for (int i = 0; i < rows.size(); i++) {
             String name = rows.get(i).name;
-            set(10 + i / 7 * 9 + i % 7, icons.get(i), k -> DeedsMenu.show(plugin, viewer, name));
+            set(10 + i / 7 * 9 + i % 7, icons.get(i), k -> {
+                if (k.isShiftClick() && viewer.hasPermission(Limits.EXEMPT)) {
+                    ToolCommand.reset(plugin, viewer, name);
+                    show(plugin, viewer, days, page);
+                } else {
+                    DeedsMenu.show(plugin, viewer, name);
+                }
+            });
         }
         if (rows.isEmpty()) {
             set(22, item(Material.PAPER, text("karne.bos"), null), null);

@@ -52,16 +52,20 @@ commands:
     usage: /ceza <oyuncu>
     aliases: [cezaver]
     permission: roseac.ceza
-  karne:
+  yetkilikontrol:
     description: Yetkililerin yaptıkları ve oyun süreleri
-    usage: /karne [yetkili]
-    aliases: [yetkilikarne]
+    usage: /yetkilikontrol [yetkili|sifirla]
+    aliases: [ykontrol]
     permission: roseac.karne
   vpn:
     description: VPN engeli
     usage: /vpn [bak|izin|izinkaldir|mod]
     aliases: [vpnengel]
     permission: roseac.vpn
+  destek:
+    description: Destek talebi aç, yaz, kapat
+    usage: /destek [ac|yaz|kapat]
+    aliases: [talep, ticket]
   yetkililer:
     description: Oyundaki yetkililer
     usage: /yetkililer
@@ -88,6 +92,7 @@ permissions:
       roseac.ceza: true
       roseac.karne: true
       roseac.vpn: true
+      roseac.destek.yetkili: true
   roseac.izle:
     description: Profil, geçmiş, ışınlanma ve durum
     default: op
@@ -136,10 +141,19 @@ permissions:
     description: /ceza menüsü; uyarı ve atma. Mute için roseac.mute, ban için roseac.ban da gerekir
     default: op
   roseac.karne:
-    description: Yetkililerin karnesini görür
+    description: Yetkililerin yaptıklarını görür (/yetkilikontrol)
     default: op
   roseac.vpn:
     description: VPN engelini yönetir, izin verir
+    default: op
+  roseac.sinir.muaf:
+    description: Yetki sınırına takılmaz, başkasınınkini sıfırlar, haber alır
+    default: op
+  roseac.destek:
+    description: Oyundan destek talebi açar
+    default: true
+  roseac.destek.yetkili:
+    description: Destek taleplerini görür, cevaplar, kapatır
     default: op
   roseac.vpn.muaf:
     description: VPN denetimine takılmaz

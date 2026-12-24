@@ -7,6 +7,7 @@ import org.jestron.roseac.RoseAC;
 import org.jestron.roseac.check.Category;
 import org.jestron.roseac.check.CheckType;
 import org.jestron.roseac.config.Checks;
+import org.jestron.roseac.server.Support;
 import org.jestron.roseac.server.Vpn;
 import org.jestron.roseac.violation.Staff;
 
@@ -107,6 +108,9 @@ public final class MainMenu extends Menu {
                 plugin.alerts().toggle(viewer);
                 redraw(viewer);
             });
+        }
+        if (viewer.hasPermission(Support.STAFF) && plugin.discord().helping()) {
+            set(42, item(Material.CHEST, text("destek.menu-hepsi", "adet", plugin.support().visible(viewer).size()), lines("destek.menu-hepsi-aciklama")), k -> TicketMenu.list(plugin, viewer, 0));
         }
         set(32, item(Material.KNOWLEDGE_BOOK, text("menu.yardim-ad"), lines("menu.yardim")), k -> HelpMenu.show(plugin, viewer, null));
         set(40, item(Material.BARRIER, text("menu.kapat"), null), k -> viewer.closeInventory());

@@ -10,6 +10,7 @@ import org.jestron.roseac.RoseAC;
 import org.jestron.roseac.compat.Compat;
 import org.jestron.roseac.compat.Sched;
 import org.jestron.roseac.config.BanRules;
+import org.jestron.roseac.config.LimitRules.Kind;
 import org.jestron.roseac.config.Messages;
 import org.jestron.roseac.config.Penalties;
 import org.jestron.roseac.config.Punishments;
@@ -19,9 +20,12 @@ import org.jestron.roseac.server.Countdown;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 
 /** Yetkili islemleri tek yerden: oyun ici komut, menu ve Discord ayni yolu kullanir. Ana (Folia'da genel) is parcaciginda cagrilir. */
@@ -53,9 +57,15 @@ public final class Staff {
         final boolean top;
         /** Eklentinin kendi islemi: duyurusunu kendisi yapar. */
         private boolean quiet;
+        /** Yetki sinirinda sayilan kimlik: oyuncu UUID'si ya da "d" + Discord numarasi. Bossa sayilmaz (konsol, eklentinin kendisi). */
+        final String id;
+        /** Discord yoneticisi. */
+        boolean master;
+        final Set<String> roles = new HashSet<>();
 
         public Actor(CommandSender sender) {
             this.name = sender.getName();
+            this.id = sender instanceof Player ? ((Player) sender).getUniqueId().toString() : "";
             this.sender = sender;
             this.top = !(sender instanceof Player) || sender.hasPermission("roseac.admin");
         }
@@ -71,7 +81,25 @@ public final class Staff {
             return name;
         }
 
+        /**
+         * Discord'dan yapan; yetki sinirina girer.
+         *
+         * @param player eslenmis hesabi; yoksa null
+         * @param master Discord yoneticisi: sinira takilmaz
+         */
+        public static Actor discord(String name, String user, UUID player, boolean top, boolean master, Collection<String> roles) {
+            Actor a = new Actor(name, top, player == null ? "d" + user : player.toString());
+            a.master = master;
+            a.roles.addAll(roles);
+            return a;
+        }
+
         public Actor(String discordName, boolean top) {
+            this(discordName, top, "");
+        }
+
+        private Actor(String discordName, boolean top, String id) {
+            this.id = id;
             String n = discordName.replaceAll("[\\p{Cntrl}\u00a7]+", "").trim();
             this.name = n.isEmpty() ? "?" : n.length() > 32 ? n.substring(0, 32) : n;
             this.sender = null;
@@ -134,6 +162,21 @@ public final class Staff {
         return Bukkit.getOperators().stream().anyMatch(o -> name.equalsIgnoreCase(o.getName()));
     }
 
+    /** Yetki siniri. @return yapabilirse null */
+    private Result over(Actor by, Kind k, long ms) {
+        String no = plugin.limits().check(by, k, ms);
+        return no == null ? null : new Result(false, no);
+    }
+
+    /** Hile kontrolunu yapanin ban karari; kendiliginden verilen banlar buraya gelmez. @return yapabilirse null */
+    public Result control(Actor by, String name, long ms) {
+        Result no = over(by, Kind.BAN, ms);
+        if (no == null) {
+            plugin.limits().note(by, Kind.BAN, name);
+        }
+        return no;
+    }
+
     // ------------------------------------------------------------------ atma ve ban
 
     public Result kick(Actor by, String name, String why) {
@@ -145,6 +188,11 @@ public final class Staff {
         if (p == null) {
             return fail("komut.oyuncu-yok", "oyuncu", name);
         }
+        Result cap = over(by, Kind.ATMA, -1);
+        if (cap != null) {
+            return cap;
+        }
+        plugin.limits().note(by, Kind.ATMA, p.getName());
         String reason = reason(why);
         List<String> commands = plugin.punishments().kickCommands;
         if (commands.isEmpty()) {
@@ -171,6 +219,11 @@ public final class Staff {
         }
         String name = p == null ? wanted : p.getName(), reason = reason(why), duration = Punishments.format(ms);
         UUID id = p == null ? Compat.cachedId(wanted) : p.getUniqueId();
+        Result cap = over(by, Kind.BAN, ms);
+        if (cap != null) {
+            return cap;
+        }
+        plugin.limits().note(by, Kind.BAN, name);
         plugin.controls().banned(name, by.name);
         Ban b = new Ban(id == null ? null : id.toString(), name, keepAddress(p), reason, by.name, source(by), System.currentTimeMillis(), ms);
         if (foreign()) {
@@ -219,6 +272,11 @@ public final class Staff {
                 return fail("komut.korumali", "oyuncu", o.getName());
             }
         }
+        Result cap = over(by, Kind.BAN, ms);
+        if (cap != null) {
+            return cap;
+        }
+        plugin.limits().note(by, Kind.BAN, p == null ? "IP" : p.getName());
         String reason = reason(why), duration = Punishments.format(ms);
         Ban b = new Ban(Ban.ADDRESS, p == null ? "" : p.getName(), ip, reason, by.name, source(by), System.currentTimeMillis(), ms);
         plugin.bans().place(b, "");
@@ -241,6 +299,10 @@ public final class Staff {
             return fail("komut.gecersiz", "deger", what);
         }
         String reason = why == null || why.trim().isEmpty() ? "" : reason(why);
+        Result cap = over(by, Kind.AF, -1);
+        if (cap != null) {
+            return cap;
+        }
         boolean waiting = plugin.punisher().forget(what);
         List<Ban> ended = plugin.bans().remove(what, by.name, reason);
         boolean listed = !number && Bans.pardon(what, ip);
@@ -260,6 +322,7 @@ public final class Staff {
             b.removedReason = reason;
             ended = Collections.singletonList(b);
         }
+        plugin.limits().note(by, Kind.AF, what);
         for (Ban b : ended) {
             plugin.log().punishment(new Violations.Record(b.name.isEmpty() ? b.shown() : b.name, b.uuid, by.name, ""), "af", reason.isEmpty() ? "Yasağı kaldırıldı" : reason);
             plugin.discord().unban(b, false);
@@ -293,6 +356,11 @@ public final class Staff {
         }
         String name = p == null ? wanted : p.getName(), reason = reason(why), duration = Punishments.format(ms);
         UUID id = p == null ? Compat.cachedId(wanted) : p.getUniqueId();
+        Result cap = over(by, Kind.MUTE, ms);
+        if (cap != null) {
+            return cap;
+        }
+        plugin.limits().note(by, Kind.MUTE, name);
         boolean again = plugin.mutes().of(name) != null;
         Ban b = new Ban(id == null ? null : id.toString(), name, "", reason, by.name, source(by), System.currentTimeMillis(), ms);
         plugin.mutes().place(b);
@@ -333,10 +401,15 @@ public final class Staff {
             return fail("komut.kendin");
         }
         String reason = why == null || why.trim().isEmpty() ? "" : reason(why);
+        Result cap = over(by, Kind.AF, -1);
+        if (cap != null) {
+            return cap;
+        }
         List<Ban> ended = plugin.mutes().remove(what, by.name, reason);
         if (ended.isEmpty()) {
             return fail("mute.susturulu-degil", "oyuncu", what);
         }
+        plugin.limits().note(by, Kind.AF, ended.get(0).name);
         for (Ban b : ended) {
             plugin.log().punishment(new Violations.Record(b.name, b.uuid, by.name, ""), "unmute", reason.isEmpty() ? "Susturması kaldırıldı" : reason);
             plugin.discord().unmute(b, false);

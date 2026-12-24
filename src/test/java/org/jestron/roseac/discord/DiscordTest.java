@@ -431,4 +431,27 @@ public class DiscordTest {
         assertEquals(0, Json.child(m, "allowed_mentions").getAsJsonArray("parse").size());
         assertTrue(m.toString().contains("rac|ban|Ali"));
     }
+
+    @Test
+    public void ticketEmoji() {
+        for (String ok : new String[]{"\uD83D\uDCAC", "\uD83D\uDEE1\uFE0F", "\u26A0\uFE0F", "1\uFE0F\u20E3", "\uD83C\uDDF9\uD83C\uDDF7"}) {
+            assertEquals(ok, Json.text(TicketDesk.emoji(ok), "name"));
+        }
+        assertEquals("123456789012345678", Json.text(TicketDesk.emoji("<a:gul:123456789012345678>"), "id"));
+        // Yazi emoji diye yollanirsa Discord listenin tamamini reddeder
+        for (String bad : new String[]{"", "kutu", ":box:", "5", "\u0130ade", "#"}) {
+            assertNull(bad, TicketDesk.emoji(bad));
+        }
+        assertEquals(1462015105796L, TicketDesk.said("175928847299117063"));
+        assertEquals(0, TicketDesk.said(""));
+    }
+
+    @Test
+    public void onlyDiscordFiles() {
+        assertTrue(Http.ours("https://cdn.discordapp.com/ephemeral-attachments/1/2/a.png?ex=1"));
+        for (String bad : new String[]{"https://cdn.discordapp.com.kotu.example/a", "http://cdn.discordapp.com/a", "https://kotu.example/cdn.discordapp.com/a", "http://127.0.0.1:80/a", "file:///etc/passwd", ""}) {
+            assertFalse(bad, Http.ours(bad));
+            assertNull(Http.download(bad, 10));
+        }
+    }
 }

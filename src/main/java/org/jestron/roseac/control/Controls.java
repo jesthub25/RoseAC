@@ -586,6 +586,11 @@ public final class Controls {
 
     private void end(Caller by, String name, End how, long ms, String why) {
         ours(by, name, s -> {
+            Staff.Result cap = how == End.HILE ? plugin.staff().control(by.actor, s.name, ms) : null;
+            if (cap != null) {
+                by.refuse(cap.text);
+                return;
+            }
             Player me = officer(s), asker = by.player();
             finish(s, how, by.name, ms, why);
             by.reply(plugin, "kontrol.bitti", "yetkili", by.name, "oyuncu", s.name, "sonuc", s.result);

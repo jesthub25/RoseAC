@@ -14,6 +14,7 @@ import org.jestron.roseac.gui.PenaltyMenu;
 import org.jestron.roseac.gui.StaffMenu;
 import org.jestron.roseac.server.Duty;
 import org.jestron.roseac.violation.Bans;
+import org.jestron.roseac.violation.Limits;
 import org.jestron.roseac.violation.Log;
 import org.jestron.roseac.violation.Staff;
 
@@ -22,7 +23,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
-/** /sohbet, /ceza ve /karne. */
+/** /sohbet, /ceza ve /yetkilikontrol. */
 public final class ToolCommand implements TabExecutor {
 
     private final RoseAC plugin;
@@ -37,13 +38,37 @@ public final class ToolCommand implements TabExecutor {
         return true;
     }
 
+    /** Izin adi komuttan eski: verilmis izinler bozulmasin. */
+    private static String permission(String what) {
+        return "roseac." + (what.equals("yetkilikontrol") ? "karne" : what);
+    }
+
+    /** Yetki sinirini sifirlar; yalniz sinira takilmayanlar yapabilir. */
+    public static void reset(RoseAC plugin, CommandSender s, String who) {
+        if (!s.hasPermission(Limits.EXEMPT)) {
+            plugin.messages().send(s, "komut.izin-yok");
+        } else if (who.isEmpty()) {
+            plugin.messages().send(s, "komut.kullanim", "kullanim", "/yetkilikontrol sifirla <yetkili>");
+        } else {
+            int n = plugin.limits().reset(who);
+            plugin.messages().send(s, n > 0 ? "sinir.sifirlandi" : "sinir.sayilan-yok", "yetkili", who, "adet", n);
+            if (n > 0 && s instanceof Player) {
+                plugin.getLogger().info(s.getName() + ": " + who + " yetki sınırını sıfırladı (" + n + ")");
+            }
+        }
+    }
+
     void run(CommandSender s, String what, String[] a) {
-        if (!s.hasPermission("roseac." + what)) {
+        if (!s.hasPermission(permission(what))) {
             plugin.messages().send(s, "komut.izin-yok");
         } else if (what.equals("sohbet")) {
             chat(s, a);
-        } else if (what.equals("karne")) {
-            card(s, a.length == 0 ? "" : a[0]);
+        } else if (what.equals("yetkilikontrol")) {
+            if (a.length > 0 && a[0].toLowerCase(Locale.ROOT).replace('ı', 'i').equals("sifirla")) {
+                reset(plugin, s, String.join(" ", Arrays.copyOfRange(a, 1, a.length)));
+            } else {
+                card(s, a.length == 0 ? "" : a[0]);
+            }
         } else if (a.length == 0) {
             plugin.messages().send(s, "komut.kullanim", "kullanim", "/ceza <oyuncu>");
         } else if (!(s instanceof Player)) {
@@ -141,7 +166,7 @@ public final class ToolCommand implements TabExecutor {
 
     List<String> complete(CommandSender s, String what, String[] a) {
         List<String> out = new ArrayList<>();
-        if (!s.hasPermission("roseac." + what) || a.length == 0) {
+        if (!s.hasPermission(permission(what)) || a.length == 0) {
             return out;
         }
         if (what.equals("sohbet")) {
@@ -150,7 +175,10 @@ public final class ToolCommand implements TabExecutor {
             } else if (a.length == 2 && a[0].toLowerCase(Locale.ROOT).startsWith("yava")) {
                 out.addAll(Arrays.asList("3", "5", "10", "30", "kapat"));
             }
-        } else if (a.length == 1) {
+        } else if (a.length == 1 || a.length == 2 && what.equals("yetkilikontrol") && a[0].equalsIgnoreCase("sifirla")) {
+            if (a.length == 1 && what.equals("yetkilikontrol") && s.hasPermission(Limits.EXEMPT)) {
+                out.add("sifirla");
+            }
             for (Player p : Bukkit.getOnlinePlayers()) {
                 if (plugin.vanish().sees(s, p) && (what.equals("ceza") || Duty.staff(p))) {
                     out.add(p.getName());

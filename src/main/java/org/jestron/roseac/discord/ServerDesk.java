@@ -89,7 +89,7 @@ final class ServerDesk {
     boolean act(Answer a, Desk.Who who, String action, String player, String extra, JsonObject options)
             throws IOException, InterruptedException, ExecutionException, TimeoutException {
         Staff staff = plugin.staff();
-        Staff.Actor by = new Staff.Actor(who.name, who.top);
+        Staff.Actor by = desk.actor(who);
         switch (action) {
             case "onayla": {
                 Pending p = pending.get(player);
@@ -169,7 +169,16 @@ final class ServerDesk {
             case "unmute":
                 desk.result(a, who, desk.game(() -> staff.unmute(by, player, "")));
                 return true;
-            case "karne":
+            case "sinir":
+                // Sinira takilan yetkili kendi sinirini sifirlamasin
+                if (!who.top) {
+                    a.text("Yetkin yok", "Yetki sınırını yalnızca Discord yöneticileri sıfırlayabilir. Oyunda: `/yetkilikontrol sifirla`", Look.GRAY);
+                } else {
+                    int n = plugin.limits().reset(player);
+                    a.text(n > 0 ? "\u2705 Sınır sıfırlandı: " + Look.plain(player) : "Sayılan işlemi yok", n > 0 ? n + " işlem silindi, yeniden ceza verebilir." : "", n > 0 ? Look.GREEN : Look.GRAY);
+                }
+                return true;
+            case "yetkilikontrol":
                 bans.cards(a, who, options);
                 return true;
             case "sohbet": {

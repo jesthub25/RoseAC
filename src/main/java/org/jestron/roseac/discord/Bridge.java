@@ -220,8 +220,8 @@ final class Bridge {
     }
 
     /** Etiketler ada, ozel emojiler :ad: yazisina doner; ekler belirtilir. */
-    static String readable(JsonObject m) {
-        String text = Json.text(m, "content");
+    /** Etiketlerin yerine adlari. */
+    static String names(JsonObject m, String text) {
         Matcher t = TAG.matcher(text);
         StringBuffer b = new StringBuffer();
         while (t.find()) {
@@ -235,7 +235,11 @@ final class Bridge {
             t.appendReplacement(b, Matcher.quoteReplacement(to));
         }
         t.appendTail(b);
-        text = EMOJI.matcher(b.toString()).replaceAll("$1").replaceAll("[\\p{Cntrl}\u00a7]+", " ").replaceAll(" {2,}", " ").trim();
+        return EMOJI.matcher(b.toString()).replaceAll("$1");
+    }
+
+    static String readable(JsonObject m) {
+        String text = names(m, Json.text(m, "content")).replaceAll("[\\p{Cntrl}\u00a7]+", " ").replaceAll(" {2,}", " ").trim();
         int files = Json.list(m, "attachments").size();
         if (files > 0) {
             text = (text + " [" + (files == 1 ? "dosya" : files + " dosya") + "]").trim();

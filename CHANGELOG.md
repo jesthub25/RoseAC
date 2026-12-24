@@ -1,5 +1,25 @@
 # Değişiklikler
 
+## 1.11.0
+
+### Destek talepleri (yeni)
+- Discord'da listeden konu seçilir (Genel, Hile Şikayeti, İade, Sohbet Şikayeti, Şikayet, Bug ve Açık, Reklam / İşbirliği), form açılır: oyuncu adı, açıklama, dosya. Yalnızca açanın ve yetkili rollerin gördüğü bir kanal açılır
+- Kurulum Discord'dan: `/destek panel`, `/destek rol`, `/destek kanal`. Konuya özel rol verilebilir
+- Oyundan `/destek`: menüden konu seç, sohbete yaz. Yetkilinin cevabı oyunda görünür, çevrimdışıysa girince gösterilir. Susturulmuş oyuncu da açabilir
+- Discord'dan yazılan oyuncu adı oyunda tek tıkla doğrulanır
+- Yetkili: Üstlen, Kapat, oyuncu dosyası, `/destek ekle`, `cikar`, `liste`, `puan`; oyunda `/destek talepler`
+- Kapanınca döküm ve kanıt dosyaları kayıt kanalına, döküm açana özel mesajla gider; açan kişi 1-5 yıldız verir. Döküm kaydedilemezse kanal silinmez
+- Ayarlar: `destek.yml`. Bot **Kanalları Yönet** ve **Rolleri Yönet** izni ister: `/roseac discord` içindeki bağlantıyla yeniden ekle
+
+### Yetki sınırı (yeni)
+- Bir yetkili belli sürede en çok kaç ban, mute, atma ve af yapabilir. Dolunca işlem durur, yöneticilere oyunda ve Discord'da haber gider
+- Oyun, menüler, `/kontrol ban` ve Discord botu birlikte sayılır. Rütbeye göre ayrı sınır ve en uzun ceza süresi yazılabilir
+- **Varsayılan açık**: 1 saatte 10 ban, 20 mute, 20 atma, 15 af. OP, konsol ve Discord yöneticileri takılmaz. Ayarlar: `yetki-siniri.yml`
+
+### Değişen
+- `/karne` artık `/yetkilikontrol` (Discord'da `/yonet yetkilikontrol`); yetkilinin sınır durumunu da gösterir. `roseac.karne` izni aynı kaldı
+- Oyuncu dosyasında, günlük özette ve `/yonet bot` içinde destek talepleri
+
 ## 1.10.1
 - Bot ayarları doluyken açılan sunucuda Discord'daki **İtiraz et** düğmesi ancak `/roseac yenile` yazınca geliyordu; artık açılışta gelir
 

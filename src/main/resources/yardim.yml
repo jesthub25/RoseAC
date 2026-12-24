@@ -372,12 +372,59 @@ konular:
           - "&7Aynı suçu tekrarladıkça ceza artar."
           - "&7Sebepler: &fceza-menusu.yml"
         komut: "/ceza "
-      - ad: "&fYetkili karnesi"
+      - ad: "&fYetkili kontrolü"
         simge: WRITTEN_BOOK
         metin:
           - "&7Kim kaç ban, mute, SS, rapor yaptı,"
           - "&7kaç saat oynadı."
-        komut: "/karne"
+        komut: "/yetkilikontrol"
+      - ad: "&fYetki sınırı"
+        simge: IRON_BARS
+        metin:
+          - "&7Bir yetkili belli sürede en çok kaç ban,"
+          - "&7mute, atma ve af yapabilir. Aşınca durur,"
+          - "&7sana haber gelir. Ayar: &fyetki-siniri.yml"
+          - "&7Sıfırla: &f/yetkilikontrol sifirla <yetkili>"
+        komut: "/yetkilikontrol sifirla "
+
+  - kimlik: destek
+    ad: "&#ffd166&lDestek talepleri"
+    simge: CHEST
+    renk: ORANGE
+    ozet:
+      - "&7Oyuncular Discord'dan ya da oyundan"
+      - "&7destek istesin, sen cevapla."
+    adimlar:
+      - ad: "&fKur"
+        simge: REPEATER
+        metin:
+          - "&7Discord'da oyuncuların göreceği kanala yaz:"
+          - "&f/destek panel"
+          - "&7Görecek roller: &f/destek rol"
+          - "&7Döküm kanalı: &f/destek kanal"
+      - ad: "&fOyuncu nasıl açar"
+        simge: WRITABLE_BOOK
+        metin:
+          - "&7Discord'da listeden konu seçer, formu doldurur."
+          - "&7Oyunda /destek yazıp konuya tıklar."
+        komut: "/destek"
+      - ad: "&fCevapla"
+        simge: PAPER
+        metin:
+          - "&7Kanala yazdığın oyuncuya oyunda da gider."
+          - "&7Oyundan: listeden tıkla, sohbete yaz."
+        komut: "/destek talepler"
+      - ad: "&fKapat"
+        simge: IRON_DOOR
+        metin:
+          - "&7Döküm kayıt kanalına ve oyuncuya gider,"
+          - "&7talep kanalı silinir."
+        komut: "/destek kapat "
+      - ad: "&fKonular"
+        simge: BOOK
+        metin:
+          - "&7Ekle, sil, yalnız bir rol görsün:"
+          - "&fdestek.yml"
 
   - kimlik: vpn
     ad: "&#8ecae6&lVPN engeli"
@@ -756,10 +803,10 @@ konular:
       - { ad: "&f/roseac at <oyuncu> [sebep]", simge: LEATHER_BOOTS, metin: ["&7Sunucudan at"], komut: "/roseac at " }
       - { ad: "&f/ban, /unban, /banlar", simge: IRON_AXE, metin: ["&7Yasakla, affet, yasaklılara bak"], ac: ban }
       - { ad: "&f/v", simge: ENDER_EYE, metin: ["&7Gizlen, tekrar yazınca görün"], ac: vanish }
-      - { ad: "&f/mute, /sohbet, /ceza, /karne, /vpn", simge: FEATHER, metin: ["&7Susturma, sohbet kontrolü, ceza", "&7menüsü, yetkili karnesi, VPN engeli"], ac: mute }
+      - { ad: "&f/mute, /sohbet, /ceza, /vpn, /destek", simge: FEATHER, metin: ["&7Susturma, sohbet kontrolü, ceza", "&7menüsü, VPN engeli, destek talebi"], ac: mute }
       - { ad: "&f/ys [mesaj]", simge: GOLDEN_HELMET, metin: ["&7Yalnızca yetkililerin gördüğü sohbet.", "&7Kısa yol: mesajın başına &f#", "&7Mesajsız &f/ys&7: hep oraya yaz, tekrar yazınca kapat", "&7Oyundaki yetkililer: &f/yetkililer"], komut: "/ys " }
       - { ad: "&f/roseac uyar <oyuncu> [sebep]", simge: BLAZE_POWDER, metin: ["&7Ekranında uyar, siciline işle"], komut: "/roseac uyar " }
-      - { ad: "&f/roseac sicil <oyuncu>", simge: WRITTEN_BOOK, metin: ["&7Cezaları, uyarıları, notları", "&7Not ekle: /roseac not <oyuncu> <metin>"], komut: "/roseac sicil " }
+      - { ad: "&f/roseac sicil, /yetkilikontrol", simge: WRITTEN_BOOK, metin: ["&7Cezaları, uyarıları, notları", "&7Not ekle: /roseac not <oyuncu> <metin>", "&7Yetkililer ne yaptı: &f/yetkilikontrol"], komut: "/roseac sicil " }
       - { ad: "&f/rapormenu", simge: PAPER, metin: ["&7En çok raporlanan oyuncular", "&7ve bütün sebepleri"], ac: kontrol }
       - { ad: "&f/roseac muaf <oyuncu> <süre>", simge: MILK_BUCKET, metin: ["&7Geçici muafiyet: 10m, 1h, kapat"], komut: "/roseac muaf " }
       - { ad: "&f/roseac sifirla <oyuncu>", simge: SPONGE, metin: ["&7Puanlarını sil"], komut: "/roseac sifirla " }
@@ -812,7 +859,7 @@ konular:
         simge: FEATHER
         metin:
           - "&froseac.mute&7: susturur. &froseac.sohbet&7: sohbeti yönetir."
-          - "&froseac.ceza&7: ceza menüsü. &froseac.karne&7: karne."
+          - "&froseac.ceza&7: ceza menüsü. &froseac.karne&7: /yetkilikontrol."
           - "&froseac.sohbet.muaf&7: filtreye takılmaz."
       - ad: "&froseac.vpn"
         simge: ENDER_PEARL

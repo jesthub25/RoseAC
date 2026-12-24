@@ -15,6 +15,7 @@ import org.jestron.roseac.command.ControlCommand;
 import org.jestron.roseac.command.ReportCommand;
 import org.jestron.roseac.command.RoseCommand;
 import org.jestron.roseac.command.ToolCommand;
+import org.jestron.roseac.command.TicketCommand;
 import org.jestron.roseac.command.VpnCommand;
 import org.jestron.roseac.compat.ClientName;
 import org.jestron.roseac.compat.Compat;
@@ -28,6 +29,8 @@ import org.jestron.roseac.config.Messages;
 import org.jestron.roseac.config.Punishments;
 import org.jestron.roseac.config.Penalties;
 import org.jestron.roseac.config.Settings;
+import org.jestron.roseac.config.LimitRules;
+import org.jestron.roseac.config.TicketRules;
 import org.jestron.roseac.config.VpnRules;
 import org.jestron.roseac.config.YamlEditor;
 import org.jestron.roseac.control.Controls;
@@ -49,12 +52,14 @@ import org.jestron.roseac.server.Duty;
 import org.jestron.roseac.server.Reports;
 import org.jestron.roseac.server.State;
 import org.jestron.roseac.server.StaffChat;
+import org.jestron.roseac.server.Support;
 import org.jestron.roseac.server.Vpn;
 import org.jestron.roseac.vanish.Vanish;
 import org.jestron.roseac.vanish.VanishOption;
 import org.jestron.roseac.vanish.VanishRules;
 import org.jestron.roseac.violation.Alerts;
 import org.jestron.roseac.violation.Bans;
+import org.jestron.roseac.violation.Limits;
 import org.jestron.roseac.violation.Log;
 import org.jestron.roseac.violation.Mutes;
 import org.jestron.roseac.violation.Punisher;
@@ -98,6 +103,8 @@ public final class RoseAC extends JavaPlugin {
     private volatile ChatRules chatRules;
     private volatile Penalties penalties;
     private volatile VpnRules vpnRules;
+    private volatile TicketRules ticketRules;
+    private volatile LimitRules limitRules;
     private volatile Log log;
     private Discord discord;
     private volatile Health health;
@@ -122,6 +129,8 @@ public final class RoseAC extends JavaPlugin {
     private ChatGuard chatGuard;
     private Duty duty;
     private Vpn vpn;
+    private Support support;
+    private Limits limits;
 
     private final List<Connection> pinged = new ArrayList<>();
     private long lastError;
@@ -157,11 +166,13 @@ public final class RoseAC extends JavaPlugin {
         watch = new Watch(this);
         stats = new Stats(new File(getDataFolder(), "istatistik.csv"));
         state = new State(new File(getDataFolder(), "durum.yml"), getLogger());
+        limits = new Limits(this);
         gate = new Gate(this);
         countdown = new Countdown(this);
         opWatch = new OpWatch(this);
         reports = new Reports(this);
         vpn = new Vpn(this);
+        support = new Support(this);
         discord = new Discord(this);
         bans = new Bans(this);
         listenChat();
@@ -173,6 +184,7 @@ public final class RoseAC extends JavaPlugin {
         duty = new Duty(this);
 
         getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
+        getServer().getPluginManager().registerEvents(support, this);
         getServer().getPluginManager().registerEvents(new WorldListener(this), this);
         getServer().getPluginManager().registerEvents(new MenuListener(this), this);
         getServer().getPluginManager().registerEvents(new ServerListener(this), this);
@@ -181,8 +193,9 @@ public final class RoseAC extends JavaPlugin {
         command(new ControlCommand(this), "kontrol", "itiraf", "temiz");
         command(new AreaCommand(this), "kontrolalani");
         command(staffChat, "yetkilisohbet", "yetkililer");
-        command(new ToolCommand(this), "sohbet", "ceza", "karne");
+        command(new ToolCommand(this), "sohbet", "ceza", "yetkilikontrol");
         command(new VpnCommand(this), "vpn");
+        command(new TicketCommand(this), "destek");
         commands = new Commands(this);
         commands.register();
         if (!staff.foreign()) {
@@ -286,6 +299,8 @@ public final class RoseAC extends JavaPlugin {
         ChatRules c = ChatRules.load(this);
         Penalties menu = Penalties.load(this);
         VpnRules gate = VpnRules.load(this);
+        TicketRules help = TicketRules.load(this);
+        LimitRules caps = LimitRules.load(this);
         Map<String, Checks> all = Checks.loadAll(getDataFolder(), this::getResource);
         Checks k = all.get(s.level);
         if (k == null) {
@@ -307,6 +322,8 @@ public final class RoseAC extends JavaPlugin {
         chatRules = c;
         penalties = menu;
         vpnRules = gate;
+        ticketRules = help;
+        limitRules = caps;
         messages = m;
         punishments = p;
         checks = k;
@@ -344,6 +361,21 @@ public final class RoseAC extends JavaPlugin {
             vpnRules = VpnRules.load(this);
         } catch (IOException | InvalidConfigurationException | RuntimeException e) {
             getLogger().warning("vpn.yml yazılamadı, eski ayarlar geçerli: " + e.getMessage());
+            return false;
+        }
+        return true;
+    }
+
+    /** Destek ayarini destek.yml dosyasina yazar. @param topic ust seviye ayarsa null. @return basarili mi */
+    public synchronized boolean saveTicket(String topic, String key, String value) {
+        Path f = new File(getDataFolder(), "destek.yml").toPath();
+        try {
+            // Dosya elle bozulduysa uzerine yazilmaz
+            TicketRules.load(this);
+            Files.write(f, TicketRules.write(Files.readAllLines(f, StandardCharsets.UTF_8), topic, key, value), StandardCharsets.UTF_8);
+            ticketRules = TicketRules.load(this);
+        } catch (IOException | InvalidConfigurationException | RuntimeException e) {
+            getLogger().warning("destek.yml yazılamadı, eski ayarlar geçerli: " + e.getMessage());
             return false;
         }
         return true;
@@ -627,6 +659,22 @@ public final class RoseAC extends JavaPlugin {
     }
 
     /** yasak.yml */
+    public Limits limits() {
+        return limits;
+    }
+
+    public LimitRules limitRules() {
+        return limitRules;
+    }
+
+    public Support support() {
+        return support;
+    }
+
+    public TicketRules ticketRules() {
+        return ticketRules;
+    }
+
     public VpnRules vpnRules() {
         return vpnRules;
     }

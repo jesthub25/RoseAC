@@ -20,7 +20,11 @@ const CONSOLE_ROLE = '900000000000000015'
 const STAFF = '900000000000000016'
 const APPEAL = '900000000000000017'
 const APPEAL_ROOM = '900000000000000018'
-const NAMES = { [APPEAL]: 'itirazlar', [APPEAL_ROOM]: 'ban-itiraz', [STAFF]: 'yetkili-sohbet', [ALERTS]: 'uyarilar', [PUNISH]: 'cezalar', [CONSOLE]: 'konsol', [CHAT]: 'sohbet', [PANEL]: 'durum', [REPORT]: 'raporlar' }
+const HELP = '900000000000000019'
+const HELP_LOG = '900000000000000020'
+const HELP_ROLE = '900000000000000021'
+const BOSS_ROLE = '900000000000000022'
+const NAMES = { [HELP]: 'destek', [HELP_LOG]: 'destek-kayit', [APPEAL]: 'itirazlar', [APPEAL_ROOM]: 'ban-itiraz', [STAFF]: 'yetkili-sohbet', [ALERTS]: 'uyarilar', [PUNISH]: 'cezalar', [CONSOLE]: 'konsol', [CHAT]: 'sohbet', [PANEL]: 'durum', [REPORT]: 'raporlar' }
 
 class FakeDiscord {
   constructor (port) {
@@ -41,6 +45,9 @@ class FakeDiscord {
     this.intents = -1
     this.replies = new Map() // etkilesim -> [cevaplar]
     this.limited = false
+    this.rooms = new Map() // botun actigi kanallar
+    this.gone = [] // silinen kanallar
+    this.files = new Map() // /cdn altindaki dosyalar
     this.dmClosed = new Set() // ozel mesajlari kapali kisiler
     this.nextId = 910000000000000000n
     this.seq = 0
@@ -95,12 +102,24 @@ class FakeDiscord {
 
   // ------------------------------------------------------------------ govde denetimi
 
+  /** Yeni bicim pencere alani: etiket + tek oge. */
+  label (c) {
+    const x = c.component
+    if (!c.label || c.label.length > 45 || (c.description !== undefined && (!c.description || c.description.length > 100)) || !x || !x.custom_id || x.label !== undefined) return this.bad('etiket ' + JSON.stringify(c))
+    if (x.type === 4) {
+      if (![1, 2].includes(x.style) || (x.placeholder || '').length > 100 || (x.value || '').length > (x.max_length || 4000) || (x.value !== undefined && x.value.length < (x.min_length || 0)) || x.max_length > 4000) this.bad('yazi alani ' + JSON.stringify(x))
+    } else if (x.type === 19) {
+      if (x.max_values < 1 || x.max_values > 10 || x.min_values < 0 || x.min_values > x.max_values || (x.required !== false && x.min_values === 0)) this.bad('dosya alani ' + JSON.stringify(x))
+    } else this.bad('etiket icinde ' + x.type)
+  }
+
   component (c, modal) {
+    if (modal && c.type === 18) return this.label(c)
     if (c.type !== 1 || !c.components.length || c.components.length > 5) return this.bad('satir ' + JSON.stringify(c))
     const ids = new Set()
     if (!modal && c.components[0].type === 3) {
       const l = c.components[0]
-      if (c.components.length !== 1 || !l.custom_id || !l.options.length || l.options.length > 25 || l.options.some(o => !o.label || o.label.length > 100 || !o.value) || (l.placeholder || '').length > 150 || l.options.filter(o => o.default).length > 1) this.bad('liste ' + JSON.stringify(l))
+      if (c.components.length !== 1 || !l.custom_id || !l.options.length || l.options.length > 25 || l.options.some(o => !o.label || o.label.length > 100 || !o.value) || (l.placeholder || '').length > 150 || l.options.some(o => (o.description !== undefined && (!o.description || o.description.length > 100)) || (o.emoji && !o.emoji.name) || !l.options.every(y => y === o || y.value !== o.value)) || l.options.filter(o => o.default).length > 1) this.bad('liste ' + JSON.stringify(l))
       return
     }
     for (const b of c.components) {
@@ -172,13 +191,14 @@ class FakeDiscord {
       const find = n => parts.find(p => p.includes(`name="${n}"`))
       if (!parts[parts.length - 1].startsWith('--') || !find('payload_json') || !find('files[0]')) this.bad('bozuk multipart ' + path)
       const data = find('files[0]')
-      file = { name: data.match(/filename="([^"]+)"/)[1], data: Buffer.from(data.slice(data.indexOf('\r\n\r\n') + 4, -2), 'latin1') }
+      file = { name: Buffer.from(data.match(/filename="([^"]+)"/)[1], 'latin1').toString(), data: Buffer.from(data.slice(data.indexOf('\r\n\r\n') + 4, -2), 'latin1') }
       raw = Buffer.from(find('payload_json').split('\r\n\r\n')[1].replace(/\r\n$/, ''), 'latin1')
       if (JSON.stringify(raw.toString()).includes('attachment://') && !raw.toString().includes('attachment://' + file.name)) this.bad('resim adi uyusmuyor')
     }
     raw = raw.toString()
     try { body = raw ? JSON.parse(raw) : null } catch (e) { this.bad('JSON degil ' + path); return send(400, { message: 'json' }) }
     if (!/^DiscordBot \(https:\/\/.+, .+\)$/.test(req.headers['user-agent'] || '')) this.bad('user-agent ' + req.headers['user-agent'])
+    if (path.startsWith('/cdn/')) return this.files.has(path) ? (res.writeHead(200, { 'Content-Type': 'application/octet-stream' }), res.end(this.files.get(path))) : send(404, {})
     let m
     if ((m = path.match(/^\/interactions\/(\d+)\/([^/]+)\/callback$/)) && req.method === 'POST') {
       if (req.headers.authorization) this.bad('etkilesimde belirtec yollandi')
@@ -187,6 +207,7 @@ class FakeDiscord {
       if (body.type === 4 || body.type === 7) this.message(body.data)
       if (body.type === 9) {
         if (!body.data.title || body.data.title.length > 45 || !body.data.custom_id) this.bad('pencere ' + raw)
+        if (body.data.components.length < 1 || body.data.components.length > 5) this.bad('pencere alan sayisi')
         body.data.components.forEach(c => this.component(c, true))
       }
       if (file) body.file = file
@@ -217,7 +238,41 @@ class FakeDiscord {
     if ((m = path.match(/^\/channels\/(\d+)\/messages\/(\d+)\/reactions\/([^/]+)\/@me$/)) && req.method === 'PUT') { this.reactions.push([m[2], decodeURIComponent(m[3])]); return send(204) }
     if (path === '/guilds/' + GUILD) {
       return send(200, { id: GUILD, owner_id: '1004', roles: [{ id: GUILD, color: 0, position: 0, permissions: '0' }, { id: ADMIN_ROLE, color: 0xff2e63, position: 3, permissions: '0' },
-        { id: VIEW_ROLE, color: 0x00ff00, position: 1, permissions: '0' }, { id: CONSOLE_ROLE, color: 0, position: 5, permissions: '0' }] })
+        { id: HELP_ROLE, color: 0, position: 2, permissions: '0' }, { id: BOSS_ROLE, color: 0, position: 4, permissions: '0' }, { id: VIEW_ROLE, color: 0x00ff00, position: 1, permissions: '0' }, { id: CONSOLE_ROLE, color: 0, position: 5, permissions: '0' }] })
+    }
+    if (path === `/guilds/${GUILD}/channels` && req.method === 'POST') {
+      const may = BigInt((this.guilds[0] || {}).permissions || '8')
+      const top = (may & 8n) !== 0n
+      if (!top && !(may & 16n)) return send(403, { message: 'Missing Permissions', code: 50013 })
+      if (this.full) return send(400, { message: 'Maximum number of guild channels reached (500)', code: 30013 })
+      if (!body.name || body.name.length > 100 || ![0, 4].includes(body.type) || (body.topic || '').length > 1024 || (body.type === 0 && !/^[a-z0-9_-]+$/.test(body.name))) this.bad('kanal ' + raw)
+      const parent = body.parent_id && this.rooms.get(body.parent_id)
+      if (body.parent_id && (!parent || parent.type !== 4)) return send(400, { message: 'Invalid Form Body', code: 50035, errors: { parent_id: 1 } })
+      if (parent && [...this.rooms.values()].filter(x => x.parent === body.parent_id).length >= 50) return send(400, { message: 'Invalid Form Body', code: 50035, errors: { parent_id: 'CHANNEL_PARENT_MAX_CHANNELS' } })
+      for (const o of body.permission_overwrites || []) {
+        if (typeof o.id !== 'string' || ![0, 1].includes(o.type) || !/^\d+$/.test(o.allow) || !/^\d+$/.test(o.deny)) this.bad('izin ' + JSON.stringify(o))
+        if (!top && (BigInt(o.allow) & ~may)) return send(403, { message: 'Missing Permissions', code: 50013 })
+        if (o.type === 0 && ![GUILD, ADMIN_ROLE, VIEW_ROLE, CONSOLE_ROLE, HELP_ROLE, BOSS_ROLE].includes(o.id)) return send(400, { message: 'Unknown overwrite', code: 10009 })
+      }
+      const room = { id: this.id(), type: body.type, name: body.name, topic: body.topic, parent: body.parent_id, doors: new Map((body.permission_overwrites || []).map(o => [o.id, o])) }
+      this.rooms.set(room.id, room)
+      return send(201, { id: room.id, type: room.type, name: room.name })
+    }
+    if ((m = path.match(/^\/channels\/(\d+)\/permissions\/(\d+)$/))) {
+      const room = this.rooms.get(m[1])
+      if (!room) return send(404, { message: 'Unknown Channel', code: 10003 })
+      if (req.method === 'DELETE') room.doors.delete(m[2]); else { if (![0, 1].includes(body.type)) this.bad('izin turu'); room.doors.set(m[2], { id: m[2], ...body }) }
+      return send(204)
+    }
+    if ((m = path.match(/^\/channels\/(\d+)$/)) && req.method === 'DELETE') {
+      const room = this.rooms.get(m[1])
+      if (!room) return send(404, { message: 'Unknown Channel', code: 10003 })
+      this.rooms.delete(m[1]); this.gone.push(room)
+      return send(200, {})
+    }
+    if ((m = path.match(/^\/channels\/(\d+)\/messages\?limit=100(?:&before=(\d+))?$/)) && req.method === 'GET') {
+      if (!this.rooms.has(m[1])) return send(404, { message: 'Unknown Channel', code: 10003 })
+      return send(200, this.messages.filter(x => x.channel === m[1] && (!m[2] || BigInt(x.id) < BigInt(m[2]))).reverse().slice(0, 100).map(x => ({ id: x.id, timestamp: x.at || new Date().toISOString().replace('Z', '000+00:00'), content: x.body.content || '', embeds: x.body.embeds || [], author: x.author || { id: APP, username: 'GulBot', bot: true }, mentions: [], attachments: x.attachments || (x.file ? [this.cdn(x.file.name, x.file.data)] : []) })))
     }
     if (path === '/gateway/bot') return send(200, { url: 'ws://127.0.0.1:' + this.port, shards: 1, session_start_limit: { total: 1000, remaining: 999, reset_after: 0, max_concurrency: 1 } })
     if (path === '/users/@me/guilds') return send(200, this.guilds)
@@ -230,6 +285,8 @@ class FakeDiscord {
     if ((m = path.match(new RegExp(`^/guilds/${GUILD}/members/(\\d+)/roles/(\\d+)$`)))) { this.roles.push([req.method, m[1], m[2]]); return send(204) }
     if ((m = path.match(/^\/channels\/(\d+)$/)) && req.method === 'GET') {
       if (m[1] === CLOSED) return send(403, { message: 'Missing Access', code: 50001 })
+      const room = this.rooms.get(m[1])
+      if (room) return send(200, { id: m[1], type: room.type, name: room.name, guild_id: GUILD, last_message_id: (this.messages.filter(x => x.channel === m[1]).pop() || { id: null }).id })
       return NAMES[m[1]] ? send(200, { id: m[1], type: 0, name: NAMES[m[1]], guild_id: GUILD }) : send(404, { message: 'Unknown Channel', code: 10003 })
     }
     if (path === '/users/@me/channels' && req.method === 'POST') return /^\d+$/.test(body.recipient_id) ? send(200, { id: '5' + body.recipient_id, type: 1 }) : send(400, { message: 'recipient' })
@@ -242,6 +299,8 @@ class FakeDiscord {
         this.messages.splice(i, 1)
         return send(204)
       }
+      if (!NAMES[m[1]] && !this.rooms.has(m[1]) && !m[1].startsWith('5')) return send(404, { message: 'Unknown Channel', code: 10003 })
+      if (req.method === 'POST' && this.closedRooms && this.closedRooms.has(m[1])) return send(403, { message: 'Missing Access', code: 50001 })
       this.message(body)
       if (req.method === 'POST') {
         const x = { id: this.id(), channel: m[1], body, edits: 0, file }
@@ -285,12 +344,12 @@ class FakeDiscord {
 
   command (user, sub, options = {}, extra) {
     const list = Object.entries(options).map(([name, value]) => ({ name, type: typeof value === 'number' ? 4 : typeof value === 'boolean' ? 5 : 3, value }))
-    return this.interact(user, 2, ['bagla', 'konsol', 'sunucu', 'itirazlar'].includes(sub) ? { id: '1', name: sub, type: 1, options: list } : /^(yonet|kontrol|rapor|yasak|vanish|mute|vpn|itiraz) /.test(sub) ? { id: '1', name: sub.split(' ')[0], type: 1, options: [{ name: sub.split(' ')[1], type: 1, options: list }] } : { id: '1', name: 'roseac', type: 1, options: [{ name: sub, type: 1, options: list }] }, extra)
+    return this.interact(user, 2, ['bagla', 'konsol', 'sunucu', 'itirazlar'].includes(sub) ? { id: '1', name: sub, type: 1, options: list } : /^(yonet|kontrol|rapor|yasak|vanish|mute|vpn|itiraz|destek) /.test(sub) ? { id: '1', name: sub.split(' ')[0], type: 1, options: [{ name: sub.split(' ')[1], type: 1, options: list }], ...(options.kisi ? { resolved: { users: { [options.kisi]: { id: options.kisi, username: 'kisi' + options.kisi.slice(0, 4) } } } } : {}) } : { id: '1', name: 'roseac', type: 1, options: [{ name: sub, type: 1, options: list }] }, extra)
   }
 
   complete (user, sub, name, value) {
     if (sub === 'konsol') return this.interact(user, 4, { id: '1', name: 'konsol', type: 1, options: [{ name, type: 3, value, focused: true }] })
-    const [group, inner] = /^(kontrol|rapor|yasak|vanish|mute|vpn) /.test(sub) ? sub.split(' ') : ['roseac', sub]
+    const [group, inner] = /^(kontrol|rapor|yasak|vanish|mute|vpn|destek) /.test(sub) ? sub.split(' ') : ['roseac', sub]
     return this.interact(user, 4, { id: '1', name: group, type: 1, options: [{ name: inner, type: 1, options: [{ name, type: 3, value, focused: true }] }] })
   }
 
@@ -319,6 +378,28 @@ class FakeDiscord {
     return this.interact(user, 5, { custom_id: id, components: Object.entries(values).map(([k, value]) => ({ type: 1, components: [{ type: 4, custom_id: k, value }] })) }, extra)
   }
 
+  cdn (name, data) {
+    const path = '/cdn/' + this.id() + '/' + encodeURIComponent(name)
+    this.files.set(path, data)
+    return { id: this.id(), filename: name, size: data.length, content_type: 'application/octet-stream', url: `http://127.0.0.1:${this.port}/api/v10${path}` }
+  }
+
+  /** Etiketli pencere: alanlar Label icinde, dosyalar resolved.attachments icinde gelir. */
+  form (user, id, values, files = []) {
+    const sent = files.map(f => this.cdn(f.name, f.data))
+    const components = Object.entries(values).map(([k, value], n) => ({ type: 18, id: n + 1, component: { type: 4, id: n + 50, custom_id: k, value } }))
+    components.push({ type: 18, id: 40, component: { type: 19, id: 41, custom_id: 'ek', values: sent.map(f => f.id) } })
+    return this.interact(user, 5, { custom_id: id, components, resolved: { attachments: Object.fromEntries(sent.map(f => [f.id, f])) } })
+  }
+
+  /** Kanala yazar ve kanalin gecmisine isler. */
+  talk (user, channel, content, files = []) {
+    const attachments = files.map(f => this.cdn(f.name, f.data))
+    const id = this.write(user, channel, content, { attachments })
+    this.messages.push({ id, channel, body: { content }, edits: 0, attachments, author: { id: user.id, username: user.name, global_name: user.shown || null } })
+    return id
+  }
+
   /** Iletideki dugmenin kimligi. */
   static button (message, label) {
     for (const row of message.components || []) for (const b of row.components) if (b.label === label) return b.custom_id
@@ -328,4 +409,4 @@ class FakeDiscord {
   close () { this.wss.close(); this.server.close() }
 }
 
-module.exports = { FakeDiscord, TOKEN, APP, GUILD, ALERTS, PUNISH, CLOSED, LINK_ROLE, ADMIN_ROLE, VIEW_ROLE, CONSOLE, CHAT, PANEL, REPORT, STAFF, CONSOLE_ROLE, APPEAL, APPEAL_ROOM }
+module.exports = { FakeDiscord, TOKEN, APP, GUILD, ALERTS, PUNISH, CLOSED, LINK_ROLE, ADMIN_ROLE, VIEW_ROLE, CONSOLE, CHAT, PANEL, REPORT, STAFF, CONSOLE_ROLE, APPEAL, APPEAL_ROOM, HELP, HELP_LOG, HELP_ROLE, BOSS_ROLE }

@@ -1,0 +1,117 @@
+# RoseAC destek talepleri (Discord botu gerekir: config.yml > discord > bot). Değiştirince: /roseac yenile
+#
+# Oyuncu Discord'daki listeden konu seçer; ad, açıklama ve dosya alanı olan form açılır. Gönderince yalnızca kendisinin ve
+# yetkili rollerin gördüğü bir kanal açılır. Oyundan da /destek ile talep açılıp yazışılabilir.
+#
+# Kurulumu Discord'dan da yapabilirsin (Discord yöneticisi olmalısın):
+#   /destek panel                 bulunduğun kanala listeli iletiyi koyar
+#   /destek rol @rol              talepleri görecek rolü ekler, çıkarır; istersen yalnızca bir konu için
+#   /destek kanal                 taleplerin açılacağı kategori ve dökümlerin gideceği kanal
+#
+# Botun Discord'da "Kanalları Yönet" ve "Rolleri Yönet" izni olmalı. Eksikse /yonet bot söyler.
+# Yazışmaların okunması için Developer Portal > Bot > Message Content Intent açık olmalı.
+
+aktif: true
+
+# Listenin duracağı, oyuncuların gördüğü kanal ID'si
+panel-kanal: ""
+
+# Talep kanallarının açılacağı kategori ID'si (boş = bot "Destek Talepleri" adlı gizli bir kategori açar)
+kategori: ""
+
+# Kapanan taleplerin özeti ve yazışma dökümünün gideceği, yalnızca yetkililerin gördüğü kanal ID'si (boş = saklanmaz)
+kayit-kanal: ""
+
+# Talepleri görecek ve cevaplayacak rollerin ID'leri: ["111111111111111111", "222222222222222222"]
+# Boş = config.yml'deki yetkili-roller. Discord yöneticileri her zaman görür
+gorecek-roller: []
+
+# Yeni talepte bu roller etiketlensin mi
+etiketle: true
+
+# Listeli iletinin yazıları
+panel-baslik: "Destek"
+panel-metin: "Destek talebi oluşturmak için aşağıdaki listeden konunu seç."
+panel-yazi: "Destek talebi oluştur"
+panel-renk: "#F5A623"
+
+# Bir kişinin aynı anda kaç açık talebi olabilir, iki talep arasında kaç saniye beklemeli
+kisi-basina: 2
+bekleme: 30
+
+# Forma en çok kaç dosya eklenebilir (0 = dosya alanı çıkmaz, en çok 10)
+en-cok-dosya: 3
+
+# Talebi açan kişi kendisi kapatabilsin mi
+oyuncu-kapatabilir: true
+
+# Kapanınca açana özel mesajla sonuç ve yazışma dökümü gitsin mi, yetkiliyi puanlayabilsin mi
+ozel-mesaj: true
+puanlama: true
+
+# Bu kadar süre kimse yazmazsa talep kendiliğinden kapanır (3d, 48h; 0 = kapanmaz)
+hareketsiz: 0
+
+# Konular, en çok 25. Yenisini ekleyebilir, istemediğini silebilirsin.
+#   simge:      emoji ya da sunucunun kendi emojisi: "<:ad:123456789012345678>"
+#   soru:       formdaki açıklama kutusunun içinde silik yazan ipucu
+#   hedef-sor:  "Şikayet ettiğin oyuncu" kutusu da çıksın mı
+#   roller:     doluysa bu konuyu YALNIZCA bu roller görür (örnek: yetkili şikayetini yalnızca yöneticiler görsün)
+#   esya:       oyundaki /destek menüsünde görünecek eşya
+konular:
+  genel:
+    ad: "Genel"
+    simge: "💬"
+    aciklama: "Genel soru ve destek"
+    soru: "Nasıl yardımcı olabiliriz?"
+    hedef-sor: false
+    roller: []
+    esya: BOOK
+  hile:
+    ad: "Hile Şikayeti"
+    simge: "🛡️"
+    aciklama: "Hile kullanan bir oyuncuyu bildir"
+    soru: "Ne yaptı, ne zaman, nerede oldu?"
+    hedef-sor: true
+    roller: []
+    esya: SHIELD
+  iade:
+    ad: "İade"
+    simge: "📦"
+    aciklama: "Kaybettiğin eşyaların iadesi"
+    soru: "Ne kaybettin, ne zaman, nasıl oldu?"
+    hedef-sor: false
+    roller: []
+    esya: CHEST
+  sohbet:
+    ad: "Sohbet Şikayeti"
+    simge: "🔇"
+    aciklama: "Sohbette kural dışı yazanı bildir (mute)"
+    soru: "Ne yazdı, ne zaman yazdı?"
+    hedef-sor: true
+    roller: []
+    esya: FEATHER
+  sikayet:
+    ad: "Şikayet"
+    simge: "⚠️"
+    aciklama: "Bir oyuncu veya yetkili hakkında şikayet"
+    soru: "Kimden, neden şikayetçisin?"
+    hedef-sor: true
+    roller: []
+    esya: BELL
+  bug:
+    ad: "Bug ve Açık"
+    simge: "🐛"
+    aciklama: "Oyundaki bir hatayı veya açığı bildir"
+    soru: "Hata ne, nasıl tekrar ediliyor?"
+    hedef-sor: false
+    roller: []
+    esya: SPIDER_EYE
+  reklam:
+    ad: "Reklam / İşbirliği"
+    simge: "🤝"
+    aciklama: "Reklam ve işbirliği teklifleri"
+    soru: "Teklifini anlat"
+    hedef-sor: false
+    roller: []
+    esya: EMERALD

@@ -42,7 +42,7 @@ import java.util.Locale;
 /** /roseac */
 public final class RoseCommand implements TabExecutor {
 
-    private static final List<String> SUBS = Arrays.asList("help", "menu", "duzey", "bildirim", "ayrinti", "profil", "gecmis", "git", "izle", "dondur", "at", "ban", "af", "banlar", "bansorgu", "vanish", "mute", "unmute", "mutesebep", "muteler", "sohbet", "ceza", "karne", "vpn",
+    private static final List<String> SUBS = Arrays.asList("help", "menu", "duzey", "bildirim", "ayrinti", "profil", "gecmis", "git", "izle", "dondur", "at", "ban", "af", "banlar", "bansorgu", "vanish", "mute", "unmute", "mutesebep", "muteler", "sohbet", "ceza", "yetkilikontrol", "vpn",
             "uyar", "not", "sicil", "raporlar", "temiz", "muaf", "sifirla", "kontrol", "durum", "kayit", "yenile", "bakim", "kapat", "discord", "bagla", "webhook", "bandalgasi",
             "hakkinda", "komutlar");
     private static final List<String> MUTES = Arrays.asList("mute", "unmute", "mutesebep", "muteler");
@@ -180,7 +180,7 @@ public final class RoseCommand implements TabExecutor {
         }
         String sub = a.length == 0 ? "help" : name(a[0]);
         boolean needsAdmin = SUBS.contains(sub) && !WATCH.contains(sub);
-        String need = Arrays.asList("ban", "af", "banlar", "bansorgu").contains(sub) ? "roseac.ban" : MUTES.contains(sub) ? "roseac.mute" : Arrays.asList("vanish", "sohbet", "ceza", "karne", "vpn").contains(sub) ? "roseac." + sub : needsAdmin ? "roseac.admin" : sub.equals("bildirim") || sub.equals("ayrinti") ? "roseac.bildirim" : "roseac.izle";
+        String need = sub.equals("yetkilikontrol") ? "roseac.karne" : Arrays.asList("ban", "af", "banlar", "bansorgu").contains(sub) ? "roseac.ban" : MUTES.contains(sub) ? "roseac.mute" : Arrays.asList("vanish", "sohbet", "ceza", "yetkilikontrol", "vpn").contains(sub) ? "roseac." + sub : needsAdmin ? "roseac.admin" : sub.equals("bildirim") || sub.equals("ayrinti") ? "roseac.bildirim" : "roseac.izle";
         if (!SUBS.contains(sub)) {
             sub = "komutlar";
         }
@@ -252,7 +252,7 @@ public final class RoseCommand implements TabExecutor {
                 break;
             case "sohbet":
             case "ceza":
-            case "karne":
+            case "yetkilikontrol":
                 tools.run(s, sub, Arrays.copyOfRange(a, 1, a.length));
                 break;
             case "vpn":
@@ -775,7 +775,7 @@ public final class RoseCommand implements TabExecutor {
                 return bans.complete(s, sub.equals("af") ? "unban" : sub, Arrays.copyOfRange(a, 1, a.length));
             } else if (MUTES.contains(sub)) {
                 return mutes.complete(s, sub, Arrays.copyOfRange(a, 1, a.length));
-            } else if (Arrays.asList("sohbet", "ceza", "karne").contains(sub)) {
+            } else if (Arrays.asList("sohbet", "ceza", "yetkilikontrol").contains(sub)) {
                 return tools.complete(s, sub, Arrays.copyOfRange(a, 1, a.length));
             } else if (sub.equals("vpn")) {
                 return vpn.complete(s, Arrays.copyOfRange(a, 1, a.length));

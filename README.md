@@ -104,7 +104,10 @@ Reach, canavar ve end kristali gibi oyuncu olmayan hedeflerde de çalışır. Ü
 | `/muteler [oyuncu]` | Susturulanların menüsü ya da oyuncunun bütün geçmişi |
 | `/sohbet` | Sohbet menüsü. Kısası: `kilitle`, `ac`, `temizle`, `yavas <saniye>` |
 | `/ceza <oyuncu>` | Hazır sebeplerle ceza menüsü; aynı suç tekrarlandıkça ceza artar |
-| `/karne [yetkili]` | Yetkililerin ban, mute, uyarı, SS ve rapor sayıları, oyun süreleri |
+| `/yetkilikontrol [yetkili]` | Yetkililerin ban, mute, uyarı, SS ve rapor sayıları, oyun süreleri, yetki sınırı |
+| `/yetkilikontrol sifirla <yetkili>` | Yetki sınırını sıfırla |
+| `/destek` | Oyuncu: konu seç, talep aç. `yaz <mesaj>`, `kapat [no]` |
+| `/destek talepler` | Yetkili: açık talepler; tıkla, sohbete cevabını yaz. `cevap <no> <mesaj>`, `kapat <no> [sebep]` |
 
 | VPN engeli | |
 |---|---|
@@ -147,7 +150,10 @@ Reach, canavar ve end kristali gibi oyuncu olmayan hedeflerde de çalışır. Ü
 | `roseac.sohbet` | op | Sohbeti kilitler, yavaşlatır, temizler, filtreleri ayarlar |
 | `roseac.sohbet.muaf` | op | Filtreye, kilide ve yavaş moda takılmaz |
 | `roseac.ceza` | op | `/ceza` menüsü, uyarı ve atma. Mute için `roseac.mute`, ban için `roseac.ban` da gerekir |
-| `roseac.karne` | op | Yetkili karnesini görür |
+| `roseac.karne` | op | `/yetkilikontrol` |
+| `roseac.sinir.muaf` | op | Yetki sınırına takılmaz, başkasınınkini sıfırlar, haber alır |
+| `roseac.destek` | herkes | Oyundan destek talebi açar |
+| `roseac.destek.yetkili` | op | Destek taleplerini görür, cevaplar, kapatır |
 | `roseac.vpn` | op | VPN engelini yönetir, izin verir |
 | `roseac.vpn.muaf` | kimse | VPN denetimine takılmaz |
 | `roseac.yetkilisohbet` | op | Yetkili sohbetini görür ve yazar, `/yetkililer` |
@@ -165,6 +171,8 @@ Reach, canavar ve end kristali gibi oyuncu olmayan hedeflerde de çalışır. Ü
 - `vanish.yml`: gizliyken uçuş, eşya, sandık, sohbet
 - `sohbet.yml`: mute, küfür, reklam, spam, büyük harf, yapay zekâ
 - `ceza-menusu.yml`: `/ceza` menüsündeki sebepler ve basamakları
+- `destek.yml`: destek talebi konuları, görecek roller, kanallar
+- `yetki-siniri.yml`: yetkilinin belli sürede verebileceği ban, mute, atma, af
 - `vpn.yml`: VPN engeli: mod, proxycheck.io anahtarı, izinli adresler
 - `yardim.yml`: `/roseac help` konuları
 
@@ -208,6 +216,25 @@ Discord botu gerekir. Yasaklının ban ekranında bir itiraz kodu yazar; Discord
 - Aynı itiraza yalnızca bir karar verilir; ban oyundan kaldırılırsa kart kendiliğinden kapanır
 - Kanallar, bekleme süresi ve itiraz sayısı: `config.yml` > `discord` > `itiraz`
 - Banları LiteBans gibi başka bir eklenti tutuyorsa çalışmaz
+
+### Destek talepleri
+
+Discord botu gerekir. Kurulum, Discord'da yönetici olarak:
+
+1. Botu `/roseac discord` içindeki bağlantıyla ekle (eskiden eklediysen yeniden: **Kanalları Yönet** ve **Rolleri Yönet** izinleri yeni)
+2. Developer Portal > Bot > **Message Content Intent** aç
+3. Oyuncuların gördüğü kanalda `/destek panel` yaz
+4. `/destek rol rol:@Destek` ile talepleri görecek rolü ekle. `konu:` yazarsan o konuyu yalnızca o rol görür
+5. `/destek kanal kayit:#destek-kayit` ile dökümlerin gideceği yetkili kanalını seç
+
+- Yetkilinin kanala yazdığı, adı doğrulanmış oyuncuya oyunda da gider. Oyundan açılan talepte `//` ile başlayan yazı iletilmez
+- Adı doğrulanmamış talep kartta ⚠️ ile görünür. İade gibi işlerde doğrulanmasını bekle
+- Dosyalar bot tarafından yeniden yüklenir. 10 MB'tan büyüklerin yalnızca bağlantısı kalır, bir gün içinde geçersiz olur
+- Roller etiketlenince bildirim gitmesi için rolün etiketlenebilir olması gerekir
+
+### Yetki sınırı
+
+Yetkisini kötüye kullanan ya da hesabı çalınan yetkili sunucuyu boşaltamasın diye: `yetki-siniri.yml` içinde `ban: ["10/1h", "30/1d"]` son 1 saatte 10, son 1 günde 30 demektir. Dolunca işlem yapılmaz, `roseac.sinir.muaf` izni olanlara ve Discord uyarı kanalına haber gider. Konsoldan verilen komutlar sayılmaz: botun konsol rolünü yalnızca güvendiğin kişilere ver.
 
 ### Ban sistemi
 
@@ -322,7 +349,8 @@ Token şifre gibidir: kimseyle paylaşma, sızarsa **Reset Token** ile yenile. B
 | Canlı panel | Açık/kapalı, oyuncular, TPS, son 24 saat; her dakika kendini günceller |
 | `/kontrol` | baslat, liste, mesaj, kod, sure, izin, temiz, ban, iptal, istatistik, alan |
 | `/rapor` | liste, goster, ekle, ustlen, hakli, asilsiz |
-| `/yonet` | bilgi, bakim, kapat (geri sayımlı), kapatma-iptal, beyazliste, banlar, yenihesap, sohbet, karne |
+| `/yonet` | bilgi, bakim, kapat (geri sayımlı), kapatma-iptal, beyazliste, banlar, yenihesap, sohbet, yetkilikontrol |
+| `/destek` | ac, kapat, liste, ekle, cikar, puan, panel, rol, kanal |
 | `/sunucu` | Herkes için: sunucu açık mı, kimler oyunda, adres |
 | Raporlar | Raporlanan her oyuncu için tek kart, altında bütün sebepler: Üstlen, Haklı, Asılsız, Kontrole al. Raporlayanlara sonuç bildirilir. Her hile kontrolü için canlı kart düşer |
 | Uyarılar | Birine OP verilince (geri alma düğmesiyle), TPS uzun süre düşünce, kısa sürede çok sayıda yeni hesap girince |

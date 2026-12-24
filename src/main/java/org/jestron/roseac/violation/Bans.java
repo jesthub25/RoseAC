@@ -31,11 +31,14 @@ public final class Bans extends Ledger {
 
     /** Ban itirazlari, yasaklarla ayni veritabaninda. */
     public final Appeals appeals;
+    /** Destek talepleri. */
+    public final Tickets tickets;
     private final Map<String, Long> tries = Collections.synchronizedMap(new LinkedHashMap<>());
 
     public Bans(RoseAC plugin) {
         super(plugin, BanTable.NAME, "Yasak");
         this.appeals = new Appeals(this);
+        this.tickets = new Tickets(this);
         start();
     }
 

@@ -34,7 +34,7 @@ import java.util.concurrent.TimeoutException;
 final class ControlDesk {
 
     /** Bu cevaplar isin olmadigini soyler. */
-    private static final List<String> REFUSALS = Arrays.asList("komut.oyuncu-yok", "komut.kendin", "komut.gecersiz", "komut.hata", "kontrol.degil", "kontrol.zaten-yapiyorsun",
+    private static final List<String> REFUSALS = Arrays.asList("sinir", "komut.oyuncu-yok", "komut.kendin", "komut.gecersiz", "komut.hata", "kontrol.degil", "kontrol.zaten-yapiyorsun",
             "kontrol.yetkili-cekilemez", "kontrol.olu", "kontrol.alan-yok", "kontrol.alan-dolu", "kontrol.baskasinda", "kontrol.sure-yok", "kontrol.kod-yok", "kontrol.kod-gizli");
 
     private static final class Said {
@@ -211,7 +211,7 @@ final class ControlDesk {
     }
 
     private Caller caller(Desk.Who who, Player me, CompletableFuture<Said> f) {
-        return Caller.discord(name(who), who.id, me, (key, text) -> f.complete(new Said(key, text)));
+        return Caller.discord(name(who), who.id, me, desk.actor(who), (key, text) -> f.complete(new Said(key, text)));
     }
 
     void list(Answer a) throws IOException {

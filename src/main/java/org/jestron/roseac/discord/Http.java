@@ -102,6 +102,46 @@ final class Http {
         return send(method, url, token, b.toByteArray(), "multipart/form-data; boundary=" + line);
     }
 
+    /** Adres Discord'un kendi dosya sunucusunda mi. */
+    static boolean ours(String url) {
+        return url.matches("https://(cdn\\.discordapp\\.com|media\\.discordapp\\.net)/\\S+") || url.startsWith("http://127.0.0.1:") && Bot.API.startsWith("http://127.0.0.1:");
+    }
+
+    /** @return icerik; indirilemediyse ya da max bayttan buyukse null */
+    static byte[] download(String url, int max) {
+        if (!ours(url)) {
+            return null;
+        }
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+            c.setConnectTimeout(TIMEOUT);
+            c.setReadTimeout(TIMEOUT);
+            c.setInstanceFollowRedirects(false);
+            c.setRequestProperty("User-Agent", AGENT);
+            try {
+                if (c.getResponseCode() != 200 || c.getContentLength() > max) {
+                    return null;
+                }
+                try (InputStream in = c.getInputStream()) {
+                    ByteArrayOutputStream b = new ByteArrayOutputStream(Math.max(4096, c.getContentLength()));
+                    byte[] part = new byte[16384];
+                    int n;
+                    while ((n = in.read(part)) > 0) {
+                        if (b.size() + n > max) {
+                            return null;
+                        }
+                        b.write(part, 0, n);
+                    }
+                    return b.toByteArray();
+                }
+            } finally {
+                c.disconnect();
+            }
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
     private static Reply send(String method, String url, String token, byte[] data, String type) throws IOException {
         if (method.equals("PATCH")) {
             return raw(method, url, token, data == null ? new byte[0] : data, type);

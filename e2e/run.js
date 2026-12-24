@@ -1032,7 +1032,7 @@ async function main () {
         await menu('/roseac help', 'Yardım')
         await sleep(700)
         const names = () => bot.currentWindow.slots.slice(0, 54).map(i => i ? i.name : '-')
-        ok(names()[10] === 'nether_star' && names().slice(9, 36).filter(n => n !== '-').length === 17, 'yardim konulari geldi')
+        ok(names()[10] === 'nether_star' && names().slice(9, 36).filter(n => n !== '-').length === 18, 'yardim konulari geldi')
         await click(10)
         await sleep(1700)
         ok(names().slice(18, 27).filter(n => n !== '-').length === 5, 'konunun adimlari sirayla acildi')
@@ -1548,7 +1548,7 @@ function listener () {
   }
 }
 
-/** Susturma, sohbet filtresi, sohbet kontrolu, ceza menusu ve karne. */
+/** Susturma, sohbet filtresi, sohbet kontrolu, ceza menusu ve yetkili kontrolu. */
 async function chatTests ({ server, run, connect, target }) {
   console.log('== Susturma ve sohbet')
   const { listen, mark, said, silent } = listener()
@@ -1654,9 +1654,9 @@ async function chatTests ({ server, run, connect, target }) {
     ok(silent(target, /sicili|ihlal geçmişi/, from), 'mute sekmesi; sohbete yazilmiyor')
     target.closeWindow(target.currentWindow)
   })
-  await part('karne', async () => {
-    await menu('/karne', /karnesi/)
-    ok(names(target.currentWindow).some(n => /Hedef/.test(n) && /Mute: /.test(n)), 'karnede yetkilinin sayilari')
+  await part('yetkili kontrolu', async () => {
+    await menu('/yetkilikontrol', /Yetkili kontrol/)
+    ok(names(target.currentWindow).some(n => /Hedef/.test(n) && /Mute: /.test(n)), 'yetkili kontrolunde yetkilinin sayilari')
     target.closeWindow(target.currentWindow)
   })
   run('unmute Kaba')
@@ -2840,7 +2840,7 @@ async function botTests ({ server, run, connect, target, tp, F, configFile, hook
   discord.guilds = [{ id: D.GUILD, name: 'Gül Bahçesi' }]
   await set({ kanal: `"${D.ALERTS}"`, 'ceza-kanal': `"${D.PUNISH}"`, 'yetkili-roller': `["${D.ADMIN_ROLE}"]`, 'izleyici-roller': `["${D.VIEW_ROLE}"]`, 'eslesen-rol': `"${D.LINK_ROLE}"` })
   const up = await status(/bağlı.*Gül Bahçesi[\s\S]*#uyarilar[\s\S]*#cezalar/)
-  ok(up.length > 0 && discord.commands && discord.commands.length === 14, 'bot baglandi, komutlar yuklendi, kanallar bulundu')
+  ok(up.length > 0 && discord.commands && discord.commands.length === 15, 'bot baglandi, komutlar yuklendi, kanallar bulundu')
   await until('selam', () => discord.messages.some(m => m.channel === D.ALERTS && /Bot bağlandı/.test(text(m))))
   await until('gul resmi', () => discord.avatar === 'gul')
   ok(true, 'baglanti haberi ve gul resmi')

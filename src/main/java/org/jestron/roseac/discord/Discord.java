@@ -6,22 +6,27 @@ import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.entity.Player;
 import org.jestron.roseac.RoseAC;
 import org.jestron.roseac.config.Settings;
+import org.jestron.roseac.config.TicketRules;
 import org.jestron.roseac.control.Session;
 import org.jestron.roseac.server.Reports;
 import org.jestron.roseac.server.Vpn;
 import org.jestron.roseac.violation.Ban;
 import org.jestron.roseac.violation.Mutes;
 import org.jestron.roseac.violation.ReportTable.Suspect;
+import org.jestron.roseac.violation.Tickets;
 import org.jestron.roseac.violation.Violations;
 
 import java.io.File;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 
 /**
  * Discord'un tek kapisi: bot ve webhook. Botun kanali calisiyorsa kayitlar oraya, bot yoksa ya da yazamiyorsa webhook'a gider;
@@ -229,6 +234,62 @@ public final class Discord {
         return b != null && plugin.settings().appeals && b.state != Bot.State.FAILED && !b.guild.isEmpty() && !plugin.staff().foreign();
     }
 
+    // ------------------------------------------------------------------ destek talepleri
+
+    /** Oyundan talep acilabiliyor mu. */
+    public boolean helping() {
+        Bot b = bot;
+        return b != null && b.tickets().working();
+    }
+
+    /** Acik talepler, eskiden yeniye. */
+    public List<Tickets.Ticket> tickets() {
+        Bot b = bot;
+        return b == null ? new ArrayList<>() : b.tickets().all();
+    }
+
+    /** @param result sonucun adi (messages.yml destek.sonuc) ve beklenecek saniye; arka planda gelir */
+    public void ticket(Tickets.Ticket t, TicketRules.Topic topic, BiConsumer<String, Long> result) {
+        Bot b = bot;
+        if (b == null) {
+            result.accept("kapali", 0L);
+        } else {
+            b.tickets().fromGame(t, topic, o -> result.accept(o.why.name().toLowerCase(Locale.ENGLISH), o.seconds));
+        }
+    }
+
+    public void ticketSay(Tickets.Ticket t, String name, boolean staff, String text, Consumer<Boolean> result) {
+        Bot b = bot;
+        if (b == null) {
+            result.accept(false);
+        } else {
+            b.tickets().say(t, name, staff, text, result);
+        }
+    }
+
+    public void ticketClose(Tickets.Ticket t, String by, String reason, Consumer<Boolean> result) {
+        Bot b = bot;
+        if (b == null) {
+            result.accept(false);
+        } else {
+            b.tickets().close(t, by, reason, result);
+        }
+    }
+
+    public void ticketClaim(Tickets.Ticket t, String name) {
+        Bot b = bot;
+        if (b != null) {
+            b.tickets().claim(t, name);
+        }
+    }
+
+    public void ticketVerified(Tickets.Ticket t) {
+        Bot b = bot;
+        if (b != null) {
+            b.tickets().verified(t);
+        }
+    }
+
     /** Ban yenisiyle degisti ya da baska sunucudan kaldirildi. */
     public void banGone(Ban b, String how) {
         end(b, how, how.startsWith("Yerine"));
@@ -248,6 +309,16 @@ public final class Discord {
         Look.time(e, System.currentTimeMillis());
         warn(e, Look.row(Look.button(Look.RED_BUTTON, "Kontrole al", "\uD83D\uDD0E", "kontrol|" + name + "|baslat"), Look.button(Look.GRAY_BUTTON, "Profil", "\uD83D\uDC64", "profil|" + name),
                 Look.button(Look.GRAY_BUTTON, "Geçmiş", "\uD83D\uDCDC", "gecmis|" + name)));
+    }
+
+    /** Yetkili belli surede yapabilecegi ceza sayisini doldurdu. @param last son ceza verdikleri */
+    public void limit(String staff, String what, int count, String span, List<String> last) {
+        JsonObject e = Look.embed("\u26D4 Yetki sınırı: " + Look.plain(staff), "Son **" + span + "** içinde **" + count + " " + what + "** yaptı, yenisi durduruldu. Yetkisini kötüye kullanıyor ya da hesabı çalınmış olabilir.", Look.RED);
+        if (!last.isEmpty()) {
+            Look.wide(e, "Son işlemleri", Look.plain(String.join(", ", last)));
+        }
+        Look.time(e, System.currentTimeMillis());
+        warn(e, Look.row(Look.button(Look.GRAY_BUTTON, "Sınırı sıfırla", "\uD83D\uDD04", "sinir|" + staff.replace("|", ""))));
     }
 
     /** Yasakli bir oyuncuyla ayni adresten baska hesap girdi. */
@@ -447,6 +518,7 @@ public final class Discord {
             if (s.appeals && !s.appealChannel.equals(s.banChannel)) {
                 out.add(text("satir", "ad", "Ban itirazı", "durum", channel(b, s.appealChannel)));
             }
+            out.add(text("satir", "ad", "Destek talebi", "durum", !plugin.ticketRules().ready() ? text("kapali") : channel(b, plugin.ticketRules().panel)));
             out.add(text("satir", "ad", "Sohbet", "durum", s.chatChannel.isEmpty() ? text("kapali") : channel(b, s.chatChannel)));
             out.add(text("satir", "ad", "Yetkili sohbeti", "durum", s.staffChannel.isEmpty() ? text("kapali") : channel(b, s.staffChannel)));
             out.add(text("satir", "ad", "Panel", "durum", s.panelChannel.isEmpty() ? text("kapali") : channel(b, s.panelChannel)));
