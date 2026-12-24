@@ -29,11 +29,20 @@ import java.util.concurrent.atomic.AtomicBoolean;
 /** RoseAC'nin kendi yasak sistemi. */
 public final class Bans extends Ledger {
 
+    /** Ban itirazlari, yasaklarla ayni veritabaninda. */
+    public final Appeals appeals;
     private final Map<String, Long> tries = Collections.synchronizedMap(new LinkedHashMap<>());
 
     public Bans(RoseAC plugin) {
         super(plugin, BanTable.NAME, "Yasak");
+        this.appeals = new Appeals(this);
         start();
+    }
+
+    /** Veritabani acildi (ya da degisti): ilk ban ekraninda da itiraz kodu hazir olsun. */
+    @Override
+    void opened(BanTable t) {
+        appeals.prime(true);
     }
 
     @Override
@@ -44,6 +53,11 @@ public final class Bans extends Ledger {
     @Override
     void lapsed(Ban b) {
         plugin.discord().unban(b, true);
+    }
+
+    @Override
+    void gone(Ban b, String how) {
+        plugin.discord().banGone(b, how);
     }
 
     // ------------------------------------------------------------------ degistirme
@@ -62,7 +76,7 @@ public final class Bans extends Ledger {
      * Sunucunun kendi agi: oyuncularin gercek adresi iletilmeyen vekil (BungeeCord) arkasinda herkes ayni adresten gorunur.
      * Boyle bir adres yasaklanmaz ve yan hesap sayilmaz.
      */
-    static boolean local(String ip) {
+    public static boolean local(String ip) {
         if (!numeric(ip)) {
             return true;
         }
@@ -148,9 +162,16 @@ public final class Bans extends Ledger {
     public String screen(Ban b, String check) {
         long now = System.currentTimeMillis();
         String none = plugin.messages().text("yasak.suresiz");
-        return plugin.messages().text(b.address() ? "yasak.ekran-ip" : "ban.mesaj", "sebep", b.reason, "sure", b.until == 0 ? none : Punishments.format(b.length()),
+        String text = plugin.messages().text(b.address() ? "yasak.ekran-ip" : "ban.mesaj", "sebep", b.reason, "sure", b.until == 0 ? none : Punishments.format(b.length()),
                 "kalan", b.until == 0 ? none : Punishments.format(Math.max(60_000L, b.left(now))), "bitis", b.until == 0 ? none : date(b.until), "tarih", date(b.time),
                 "yetkili", b.by, "no", b.id == 0 ? "-" : b.id, "kontrol", check, "oyuncu", b.name);
+        // Sahibinin degistirdigi ekranda {itiraz} varsa oraya, yoksa en alta
+        String appeal = plugin.discord().appealing() ? appeals.code(b) : "";
+        if (!appeal.isEmpty()) {
+            String where = plugin.settings().appealInvite;
+            appeal = plugin.messages().text(where.isEmpty() ? "itiraz.ekran-davetsiz" : "itiraz.ekran", "kod", appeal, "davet", where);
+        }
+        return text.contains("{itiraz}") ? text.replace("{itiraz}", appeal) : appeal.isEmpty() ? text : text + "\n" + appeal;
     }
 
     public static String date(long time) {

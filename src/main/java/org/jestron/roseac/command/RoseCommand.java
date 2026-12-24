@@ -42,7 +42,7 @@ import java.util.Locale;
 /** /roseac */
 public final class RoseCommand implements TabExecutor {
 
-    private static final List<String> SUBS = Arrays.asList("help", "menu", "duzey", "bildirim", "ayrinti", "profil", "gecmis", "git", "izle", "dondur", "at", "ban", "af", "banlar", "bansorgu", "vanish", "mute", "unmute", "mutesebep", "muteler", "sohbet", "ceza", "karne",
+    private static final List<String> SUBS = Arrays.asList("help", "menu", "duzey", "bildirim", "ayrinti", "profil", "gecmis", "git", "izle", "dondur", "at", "ban", "af", "banlar", "bansorgu", "vanish", "mute", "unmute", "mutesebep", "muteler", "sohbet", "ceza", "karne", "vpn",
             "uyar", "not", "sicil", "raporlar", "temiz", "muaf", "sifirla", "kontrol", "durum", "kayit", "yenile", "bakim", "kapat", "discord", "bagla", "webhook", "bandalgasi",
             "hakkinda", "komutlar");
     private static final List<String> MUTES = Arrays.asList("mute", "unmute", "mutesebep", "muteler");
@@ -54,6 +54,7 @@ public final class RoseCommand implements TabExecutor {
     private final VanishCommand vanish;
     private final MuteCommand mutes;
     private final ToolCommand tools;
+    private final VpnCommand vpn;
 
     public RoseCommand(RoseAC plugin) {
         this.plugin = plugin;
@@ -61,6 +62,7 @@ public final class RoseCommand implements TabExecutor {
         this.vanish = new VanishCommand(plugin);
         this.mutes = new MuteCommand(plugin);
         this.tools = new ToolCommand(plugin);
+        this.vpn = new VpnCommand(plugin);
     }
 
     /** Ingilizce ve Turkce karakterli yazimlar. */
@@ -172,13 +174,13 @@ public final class RoseCommand implements TabExecutor {
     @Override
     public boolean onCommand(CommandSender s, Command command, String label, String[] a) {
         if (!s.hasPermission("roseac.izle") && !s.hasPermission("roseac.bildirim") && !s.hasPermission("roseac.ban") && !s.hasPermission("roseac.vanish")
-                && !s.hasPermission("roseac.mute") && !s.hasPermission("roseac.sohbet") && !s.hasPermission("roseac.ceza") && !s.hasPermission("roseac.karne")) {
+                && !s.hasPermission("roseac.mute") && !s.hasPermission("roseac.sohbet") && !s.hasPermission("roseac.ceza") && !s.hasPermission("roseac.karne") && !s.hasPermission("roseac.vpn")) {
             say(s, "komut.izin-yok");
             return true;
         }
         String sub = a.length == 0 ? "help" : name(a[0]);
         boolean needsAdmin = SUBS.contains(sub) && !WATCH.contains(sub);
-        String need = Arrays.asList("ban", "af", "banlar", "bansorgu").contains(sub) ? "roseac.ban" : MUTES.contains(sub) ? "roseac.mute" : Arrays.asList("vanish", "sohbet", "ceza", "karne").contains(sub) ? "roseac." + sub : needsAdmin ? "roseac.admin" : sub.equals("bildirim") || sub.equals("ayrinti") ? "roseac.bildirim" : "roseac.izle";
+        String need = Arrays.asList("ban", "af", "banlar", "bansorgu").contains(sub) ? "roseac.ban" : MUTES.contains(sub) ? "roseac.mute" : Arrays.asList("vanish", "sohbet", "ceza", "karne", "vpn").contains(sub) ? "roseac." + sub : needsAdmin ? "roseac.admin" : sub.equals("bildirim") || sub.equals("ayrinti") ? "roseac.bildirim" : "roseac.izle";
         if (!SUBS.contains(sub)) {
             sub = "komutlar";
         }
@@ -252,6 +254,9 @@ public final class RoseCommand implements TabExecutor {
             case "ceza":
             case "karne":
                 tools.run(s, sub, Arrays.copyOfRange(a, 1, a.length));
+                break;
+            case "vpn":
+                vpn.run(s, Arrays.copyOfRange(a, 1, a.length));
                 break;
             case "vanish":
                 vanish.onCommand(s, command, label, Arrays.copyOfRange(a, 1, a.length));
@@ -772,6 +777,8 @@ public final class RoseCommand implements TabExecutor {
                 return mutes.complete(s, sub, Arrays.copyOfRange(a, 1, a.length));
             } else if (Arrays.asList("sohbet", "ceza", "karne").contains(sub)) {
                 return tools.complete(s, sub, Arrays.copyOfRange(a, 1, a.length));
+            } else if (sub.equals("vpn")) {
+                return vpn.complete(s, Arrays.copyOfRange(a, 1, a.length));
             } else if (sub.equals("vanish")) {
                 return vanish.onTabComplete(s, command, alias, Arrays.copyOfRange(a, 1, a.length));
             } else if (a.length == 3 && sub.equals("muaf")) {

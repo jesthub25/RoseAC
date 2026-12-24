@@ -7,6 +7,7 @@ import org.jestron.roseac.RoseAC;
 import org.jestron.roseac.check.Category;
 import org.jestron.roseac.check.CheckType;
 import org.jestron.roseac.config.Checks;
+import org.jestron.roseac.server.Vpn;
 import org.jestron.roseac.violation.Staff;
 
 import java.util.ArrayList;
@@ -82,6 +83,9 @@ public final class MainMenu extends Menu {
         }
         if (viewer.hasPermission("roseac.karne")) {
             set(23, item(Material.WRITTEN_BOOK, text("menu.karne-ad"), lines("menu.karne")), k -> StaffMenu.show(plugin, viewer, 30, 0));
+        }
+        if (viewer.hasPermission(Vpn.PERMISSION)) {
+            set(25, item(Material.ENDER_EYE, text("menu.vpn-ad", "durum", text("vpn.modlar." + plugin.vpnRules().mode.name().toLowerCase(Locale.ENGLISH))), lines("menu.vpn")), k -> VpnMenu.show(plugin, viewer));
         }
         if (viewer.hasPermission("roseac.ban")) {
             set(28, item(Material.IRON_BARS, text("menu.banlar-ad", "adet", plugin.bans().list().size()), lines("menu.banlar")), k -> BansMenu.show(plugin, viewer, 0));

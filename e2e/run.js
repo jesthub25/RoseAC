@@ -611,10 +611,11 @@ async function main () {
     })
     await legitSuite(bot, '')
     if (only) { console.log('== Yalnizca secili testler: ' + process.env.SADECE) }
-    if (['vanish', 'yetkili', 'sohbet'].includes(process.env.SADECE)) {
+    if (['vanish', 'yetkili', 'sohbet', 'itiraz'].includes(process.env.SADECE)) {
       // Kisa yol: yalniz vanish, yetkili sohbeti ya da susturma
       if (process.env.SADECE === 'vanish') await vanishTests({ server, run, connect, target, tp, F, discord: null }).catch(x => ok(false, 'Vanish: ' + (x.stack || x.message)))
       else if (process.env.SADECE === 'sohbet') await chatTests({ server, run, connect, target }).catch(x => ok(false, 'Sohbet: ' + (x.stack || x.message)))
+      else if (process.env.SADECE === 'itiraz') await appealTests({ server, run, connect, target, configFile }).catch(x => ok(false, 'Itiraz: ' + (x.stack || x.message)))
       else await staffTests({ server, run, connect, target, configFile }).catch(x => ok(false, 'Yetkili sohbeti: ' + (x.stack || x.message)))
       const bad = server.lines.filter(l => /Beklenmeyen hata|Could not pass event|RoseAC.*Exception/.test(l))
       ok(!bad.length, 'konsolda eklenti hatasi yok' + (bad.length ? ': ' + bad[0] : ''))
@@ -1031,7 +1032,7 @@ async function main () {
         await menu('/roseac help', 'Yardım')
         await sleep(700)
         const names = () => bot.currentWindow.slots.slice(0, 54).map(i => i ? i.name : '-')
-        ok(names()[10] === 'nether_star' && names().slice(9, 36).filter(n => n !== '-').length === 16, 'yardim konulari geldi')
+        ok(names()[10] === 'nether_star' && names().slice(9, 36).filter(n => n !== '-').length === 17, 'yardim konulari geldi')
         await click(10)
         await sleep(1700)
         ok(names().slice(18, 27).filter(n => n !== '-').length === 5, 'konunun adimlari sirayla acildi')
@@ -1666,6 +1667,65 @@ async function chatTests ({ server, run, connect, target }) {
 }
 
 /** /ys, isaret, acik mod, vanish ile birlikte, Discord kanali. Kendi sahte Discord'unu acar. */
+/** Ban itirazi ve VPN engeli. Botlar yerel agdan baglanir: engelleme yolu birim testlerde ve sahte sunucuda denenir. */
+async function appealTests ({ server, run, connect, target, configFile }) {
+  console.log('== Ban itirazi')
+  const { listen, mark, said } = listener()
+  const discord = new D.FakeDiscord(8198)
+  discord.guilds = [{ id: D.GUILD, name: 'Gül Bahçesi' }]
+  const put = (text, section, key, value) => {
+    const at = text.search(new RegExp('^  ' + section + ':$', 'm')), line = new RegExp('^    ' + key + ': .*$', 'm')
+    if (at < 0 || !line.test(text.slice(at))) throw new Error('ayar yok: ' + section + '.' + key)
+    return text.slice(0, at) + text.slice(at).replace(line, '    ' + key + ': ' + value)
+  }
+  let c = fs.readFileSync(configFile, 'utf8')
+  ok(/^ {2}itiraz:$/m.test(c), 'eski config.yml itiraz bolumunu aldi')
+  for (const [a, b, v] of [['bot', 'aktif', 'true'], ['bot', 'token', `"${D.TOKEN}"`], ['bot', 'kanal', `"${D.ALERTS}"`], ['bot', 'yetkili-roller', `["${D.ADMIN_ROLE}"]`], ['itiraz', 'yetkili-kanal', `"${D.APPEAL}"`], ['itiraz', 'oyuncu-kanal', `"${D.APPEAL_ROOM}"`]]) c = put(c, a, b, v)
+  fs.writeFileSync(configFile, c)
+  await server.ask('roseac yenile', /Ayarlar yenilendi/)
+  const text = m => JSON.stringify(m.body), room = (channel, r) => discord.messages.find(m => m.channel === channel && r.test(text(m))), button = D.FakeDiscord.button
+  const panel = await until('itiraz iletisi', () => room(D.APPEAL_ROOM, /Ban itirazı/))
+  const admin = { id: '1001', name: 'gulyetkili', shown: 'Gül Yetkili', roles: [D.ADMIN_ROLE] }, guest = { id: '2001', name: 'itirazci', roles: [] }
+  run('op Hedef')
+  listen(target)
+  const bad = await connect('Itirazci', 25565)
+  await sleep(1000)
+  run('ban Itirazci 7d Deneme bani')
+  await until('atilma', () => bad.wasKicked || bad.gone)
+  const back = async () => { try { const b = await connect('Itirazci', 25565); return b } catch (e) { return connect.last } }
+  let again = await back()
+  await until('kapida', () => again.wasKicked)
+  const code = (again.wasKicked.replace(/§./g, '').match(/İtiraz kodun: .*?([A-Z2-9]{7})/) || [])[1]
+  ok(!!code, 'ban ekraninda kod: ' + again.wasKicked.slice(-200))
+  const from = mark(target)
+  let r = await discord.press(guest, button(panel.body, 'İtiraz et'))
+  r = await discord.submit(guest, r.data.custom_id, { kod: code, metin: 'Haksiz yere atildim', ek: '' })
+  ok(/İtirazın alındı/.test(r.text), 'itiraz alindi')
+  const card = await until('kart', () => room(D.APPEAL, /Ban itirazı #1: Itirazci/))
+  await said(target, /Ban itirazı #1: Itirazci/, from)
+  r = await discord.submit(admin, button(card.body, 'Kabul et'), { not: 'Tamam' })
+  ok(/ban kalktı/.test(r.text), 'kabul edildi')
+  await sleep(1000)
+  again = await back()
+  ok(!again.wasKicked && !!again.entity, 'kabul edilince girdi')
+  r = await discord.command(admin, 'dosya', { oyuncu: 'Itirazci' })
+  ok(/Oyunda/.test(r.text) && /1 ban/.test(r.text) && /kabul edildi/.test(r.text), 'oyuncu dosyasi')
+  console.log('== VPN engeli')
+  let at = mark(target)
+  target.chat('/vpn bak Itirazci')
+  await said(target, /Itirazci: ev ya da mobil/, at)
+  at = mark(target)
+  target.chat('/vpn mod uyar')
+  await said(target, /VPN engeli: yalnızca uyar/, at)
+  const windowOpen = once(target, 'windowOpen')
+  target.chat('/vpn')
+  await Promise.race([windowOpen, sleep(8000)])
+  ok(target.currentWindow && /VPN engeli/.test(JSON.stringify(target.currentWindow.title)), 'VPN menusu acildi')
+  if (target.currentWindow) target.closeWindow(target.currentWindow)
+  ok(discord.errors.length === 0, 'Discord kurallarina aykiri istek yok ' + discord.errors.slice(0, 3).join(' | '))
+  discord.close()
+}
+
 async function staffTests ({ server, run, connect, target, configFile }) {
   console.log('== Yetkili sohbeti')
   const { listen, mark, said, silent } = listener()
@@ -2767,7 +2827,7 @@ async function botTests ({ server, run, connect, target, tp, F, configFile, hook
   discord.guilds = [{ id: D.GUILD, name: 'Gül Bahçesi' }]
   await set({ kanal: `"${D.ALERTS}"`, 'ceza-kanal': `"${D.PUNISH}"`, 'yetkili-roller': `["${D.ADMIN_ROLE}"]`, 'izleyici-roller': `["${D.VIEW_ROLE}"]`, 'eslesen-rol': `"${D.LINK_ROLE}"` })
   const up = await status(/bağlı.*Gül Bahçesi[\s\S]*#uyarilar[\s\S]*#cezalar/)
-  ok(up.length > 0 && discord.commands && discord.commands.length === 10, 'bot baglandi, komutlar yuklendi, kanallar bulundu')
+  ok(up.length > 0 && discord.commands && discord.commands.length === 14, 'bot baglandi, komutlar yuklendi, kanallar bulundu')
   await until('selam', () => discord.messages.some(m => m.channel === D.ALERTS && /Bot bağlandı/.test(text(m))))
   await until('gul resmi', () => discord.avatar === 'gul')
   ok(true, 'baglanti haberi ve gul resmi')
@@ -2851,10 +2911,10 @@ async function botTests ({ server, run, connect, target, tp, F, configFile, hook
   await sleep(1500)
   ok(/Suclu/.test((await discord.command(viewer, 'oyuncular')).text), '/roseac oyuncular')
   ok(/İstemci/.test((await discord.command(viewer, 'profil', { oyuncu: 'hedef' })).text), '/roseac profil')
-  ok(/çevrimiçi değil/.test((await discord.command(viewer, 'profil', { oyuncu: 'Yok' })).text), 'cikmis oyuncunun profili')
+  ok(/Çevrimdışı/.test((await discord.command(viewer, 'profil', { oyuncu: 'Yok' })).text), 'cikmis oyuncunun profili')
   ok(/Sayfa 2/.test((await discord.command(viewer, 'gecmis', { oyuncu: 'Suclu_1', sayfa: 2 })).text), '/roseac gecmis')
   ok(/En çok işaretlenen/.test((await discord.command(viewer, 'ozet')).text), '/roseac ozet')
-  ok(/bagla/.test((await discord.command(viewer, 'yardim')).text), '/roseac yardim')
+  ok(/Konu seç/.test((await discord.command(viewer, 'yardim')).text), '/roseac yardim')
   r = await discord.command(admin, 'muaf', { oyuncu: 'Suclu_1', sure: '1h' })
   ok(/1 saat/.test(r.text) && !r.hidden, '/roseac muaf')
   ok(/sıfırlandı/.test((await discord.command(admin, 'sifirla', { oyuncu: 'Suclu_1' })).text), '/roseac sifirla')

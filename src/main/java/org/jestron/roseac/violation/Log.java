@@ -3,6 +3,7 @@ package org.jestron.roseac.violation;
 import org.jestron.roseac.RoseAC;
 import org.jestron.roseac.config.Settings;
 import org.jestron.roseac.server.Duty;
+import org.jestron.roseac.server.Vpn;
 
 import java.io.BufferedWriter;
 import java.io.File;
@@ -609,6 +610,48 @@ public final class Log {
                 store.duty(day, all);
             } catch (SQLException | ClassNotFoundException | IOException e) {
                 error(e);
+            }
+        });
+    }
+
+    /** Sicile yetkili notu; duyurulmaz. */
+    public void remark(String player, String uuid, String by, String text) {
+        punishment(new Violations.Record(player, uuid, by, ""), "not", text);
+    }
+
+    /** VPN engelinin hatirladigi adresler; veritabani yoksa hic cagrilmaz. */
+    public void addresses(long since, Consumer<List<Vpn.Verdict>> result) {
+        submit(() -> {
+            if (usable) {
+                try {
+                    result.accept(store.addresses(since));
+                } catch (SQLException | ClassNotFoundException | IOException e) {
+                    error(e);
+                }
+            }
+        });
+    }
+
+    public void address(Vpn.Verdict v) {
+        submit(() -> {
+            if (usable) {
+                try {
+                    store.address(v);
+                } catch (SQLException | ClassNotFoundException | IOException e) {
+                    error(e);
+                }
+            }
+        });
+    }
+
+    public void forgetAddresses() {
+        submit(() -> {
+            if (usable) {
+                try {
+                    store.forgetAddresses();
+                } catch (SQLException | ClassNotFoundException | IOException e) {
+                    error(e);
+                }
             }
         });
     }

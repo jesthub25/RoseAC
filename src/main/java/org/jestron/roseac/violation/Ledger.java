@@ -7,6 +7,7 @@ import org.jestron.roseac.config.Settings;
 
 import java.io.File;
 import java.io.IOException;
+import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -65,6 +66,25 @@ abstract class Ledger {
         });
     }
 
+    /** Ayni veritabaninda baska bir is. */
+    interface Work<T> {
+        T run(Connection c, boolean mysql) throws SQLException;
+    }
+
+    /** Bekleyenler yazildiktan sonra calisir; ulasilamazsa sonuc null. Sonuc yasak is parcaciginda gelir. */
+    final <T> void query(Work<T> w, Consumer<T> result) {
+        submit(() -> {
+            save();
+            T out = null;
+            try {
+                out = w.run(store.connect(), store.shared());
+            } catch (SQLException | ClassNotFoundException | IOException e) {
+                error(e);
+            }
+            result.accept(out);
+        });
+    }
+
     /** Alt sinif kurulduktan sonra cagrilir. */
     final void start() {
         use(plugin.settings());
@@ -82,6 +102,10 @@ abstract class Ledger {
 
     /** Bu sunucunun belleginde suresi doldu; ortak veritabaninda her sunucuda cagrilir. */
     void ended(Ban b) {
+    }
+
+    /** Yerine yenisi verildi ya da baska sunucu kaldirdi. */
+    void gone(Ban b, String how) {
     }
 
     /** Suresi doldu ve kapatildi; ortak veritabaninda yalniz bir sunucuda cagrilir. */
@@ -239,6 +263,7 @@ abstract class Ledger {
         for (Ban b : book.all()) {
             if (b.id != 0 && !ids.remove(b.id) && !dirty.containsKey(b)) {
                 book.remove(b);
+                gone(b, "Yasak kaldırıldı");
             }
         }
         for (long id : ids) {
@@ -345,6 +370,7 @@ abstract class Ledger {
         Ban old = b.address() ? book.address(b.ip, now) : book.player(b.known() ? b.uuid : null, b.name, now);
         if (old != null) {
             end(old, b.by, "Yerine yenisi verildi");
+            gone(old, "Yerine yeni yasak verildi");
         }
         dirty.put(b, saved);
         book.add(b);

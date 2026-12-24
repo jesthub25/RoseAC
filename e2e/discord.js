@@ -18,7 +18,9 @@ const PANEL = '900000000000000013'
 const REPORT = '900000000000000014'
 const CONSOLE_ROLE = '900000000000000015'
 const STAFF = '900000000000000016'
-const NAMES = { [STAFF]: 'yetkili-sohbet', [ALERTS]: 'uyarilar', [PUNISH]: 'cezalar', [CONSOLE]: 'konsol', [CHAT]: 'sohbet', [PANEL]: 'durum', [REPORT]: 'raporlar' }
+const APPEAL = '900000000000000017'
+const APPEAL_ROOM = '900000000000000018'
+const NAMES = { [APPEAL]: 'itirazlar', [APPEAL_ROOM]: 'ban-itiraz', [STAFF]: 'yetkili-sohbet', [ALERTS]: 'uyarilar', [PUNISH]: 'cezalar', [CONSOLE]: 'konsol', [CHAT]: 'sohbet', [PANEL]: 'durum', [REPORT]: 'raporlar' }
 
 class FakeDiscord {
   constructor (port) {
@@ -39,6 +41,7 @@ class FakeDiscord {
     this.intents = -1
     this.replies = new Map() // etkilesim -> [cevaplar]
     this.limited = false
+    this.dmClosed = new Set() // ozel mesajlari kapali kisiler
     this.nextId = 910000000000000000n
     this.seq = 0
     this.server = http.createServer((req, res) => {
@@ -95,10 +98,15 @@ class FakeDiscord {
   component (c, modal) {
     if (c.type !== 1 || !c.components.length || c.components.length > 5) return this.bad('satir ' + JSON.stringify(c))
     const ids = new Set()
+    if (!modal && c.components[0].type === 3) {
+      const l = c.components[0]
+      if (c.components.length !== 1 || !l.custom_id || !l.options.length || l.options.length > 25 || l.options.some(o => !o.label || o.label.length > 100 || !o.value) || (l.placeholder || '').length > 150 || l.options.filter(o => o.default).length > 1) this.bad('liste ' + JSON.stringify(l))
+      return
+    }
     for (const b of c.components) {
       if (!b.custom_id || b.custom_id.length > 100 || ids.has(b.custom_id)) this.bad('custom_id ' + b.custom_id)
       ids.add(b.custom_id)
-      if (modal ? b.type !== 4 || !b.label || b.label.length > 45 || ![1, 2].includes(b.style) || (b.value || '').length > (b.max_length || 4000)
+      if (modal ? b.type !== 4 || !b.label || b.label.length > 45 || ![1, 2].includes(b.style) || (b.value || '').length > (b.max_length || 4000) || (b.placeholder || '').length > 100
         : b.type !== 2 || !b.label || b.label.length > 80 || ![1, 2, 3, 4].includes(b.style) || !b.emoji.name) this.bad('oge ' + JSON.stringify(b))
     }
   }
@@ -139,6 +147,7 @@ class FakeDiscord {
     const size = o => (o.name || '').length + (o.description || '').length + (o.options || []).reduce((n, x) => n + size(x), 0) + (o.choices || []).reduce((n, x) => n + x.name.length + String(x.value).length, 0)
     const names = new Set()
     for (const c of commands) {
+      if (c.type === 2) { if (c.description || c.options || !c.name || c.name.length > 32) this.bad('sag tik komutu ' + JSON.stringify(c)); continue }
       if (c.type !== 1 || names.has(c.name)) this.bad('komut turu ' + c.name)
       names.add(c.name)
       if (size(c) > 8000) this.bad('komut cok buyuk ' + c.name + ' ' + size(c))
@@ -223,6 +232,8 @@ class FakeDiscord {
       if (m[1] === CLOSED) return send(403, { message: 'Missing Access', code: 50001 })
       return NAMES[m[1]] ? send(200, { id: m[1], type: 0, name: NAMES[m[1]], guild_id: GUILD }) : send(404, { message: 'Unknown Channel', code: 10003 })
     }
+    if (path === '/users/@me/channels' && req.method === 'POST') return /^\d+$/.test(body.recipient_id) ? send(200, { id: '5' + body.recipient_id, type: 1 }) : send(400, { message: 'recipient' })
+    if ((m = path.match(/^\/channels\/5(\d+)\/messages$/)) && this.dmClosed.has(m[1])) return send(403, { message: 'Cannot send messages to this user', code: 50007 })
     if ((m = path.match(/^\/channels\/(\d+)\/messages(?:\/(\d+))?$/))) {
       if (!this.limited) { this.limited = true; return send(429, { message: 'You are being rate limited.', retry_after: 0.4, global: false }, { 'Retry-After': '1' }) }
       if (req.method === 'DELETE') {
@@ -274,12 +285,12 @@ class FakeDiscord {
 
   command (user, sub, options = {}, extra) {
     const list = Object.entries(options).map(([name, value]) => ({ name, type: typeof value === 'number' ? 4 : typeof value === 'boolean' ? 5 : 3, value }))
-    return this.interact(user, 2, ['bagla', 'konsol', 'sunucu'].includes(sub) ? { id: '1', name: sub, type: 1, options: list } : /^(yonet|kontrol|rapor|yasak|vanish|mute) /.test(sub) ? { id: '1', name: sub.split(' ')[0], type: 1, options: [{ name: sub.split(' ')[1], type: 1, options: list }] } : { id: '1', name: 'roseac', type: 1, options: [{ name: sub, type: 1, options: list }] }, extra)
+    return this.interact(user, 2, ['bagla', 'konsol', 'sunucu', 'itirazlar'].includes(sub) ? { id: '1', name: sub, type: 1, options: list } : /^(yonet|kontrol|rapor|yasak|vanish|mute|vpn|itiraz) /.test(sub) ? { id: '1', name: sub.split(' ')[0], type: 1, options: [{ name: sub.split(' ')[1], type: 1, options: list }] } : { id: '1', name: 'roseac', type: 1, options: [{ name: sub, type: 1, options: list }] }, extra)
   }
 
   complete (user, sub, name, value) {
     if (sub === 'konsol') return this.interact(user, 4, { id: '1', name: 'konsol', type: 1, options: [{ name, type: 3, value, focused: true }] })
-    const [group, inner] = /^(kontrol|rapor|yasak|vanish|mute) /.test(sub) ? sub.split(' ') : ['roseac', sub]
+    const [group, inner] = /^(kontrol|rapor|yasak|vanish|mute|vpn) /.test(sub) ? sub.split(' ') : ['roseac', sub]
     return this.interact(user, 4, { id: '1', name: group, type: 1, options: [{ name: inner, type: 1, options: [{ name, type: 3, value, focused: true }] }] })
   }
 
@@ -291,10 +302,21 @@ class FakeDiscord {
     return id
   }
 
-  press (user, id) { return this.interact(user, 3, { custom_id: id, component_type: 2 }) }
+  /** Listeden secim. */
+  choose (user, id, value) { return this.interact(user, 3, { custom_id: id, component_type: 3, values: [value] }) }
 
-  submit (user, id, values) {
-    return this.interact(user, 5, { custom_id: id, components: Object.entries(values).map(([k, value]) => ({ type: 1, components: [{ type: 4, custom_id: k, value }] })) })
+  /** Kisiye sag tik > Uygulamalar. */
+  menu (user, name, target) { return this.interact(user, 2, { id: '1', name, type: 2, target_id: target }) }
+
+  /** Ozel mesajdaki dugme ya da pencere: sunucu ve uye bilgisi gelmez. */
+  static direct (user) { return { guild_id: undefined, member: undefined, user: { id: user.id, username: user.name } } }
+
+  press (user, id, extra) { return extra ? this.interact(user, 3, { custom_id: id, component_type: 2 }, extra) : this.tap(user, id) }
+
+  tap (user, id) { return this.interact(user, 3, { custom_id: id, component_type: 2 }) }
+
+  submit (user, id, values, extra) {
+    return this.interact(user, 5, { custom_id: id, components: Object.entries(values).map(([k, value]) => ({ type: 1, components: [{ type: 4, custom_id: k, value }] })) }, extra)
   }
 
   /** Iletideki dugmenin kimligi. */
@@ -306,4 +328,4 @@ class FakeDiscord {
   close () { this.wss.close(); this.server.close() }
 }
 
-module.exports = { FakeDiscord, TOKEN, APP, GUILD, ALERTS, PUNISH, CLOSED, LINK_ROLE, ADMIN_ROLE, VIEW_ROLE, CONSOLE, CHAT, PANEL, REPORT, STAFF, CONSOLE_ROLE }
+module.exports = { FakeDiscord, TOKEN, APP, GUILD, ALERTS, PUNISH, CLOSED, LINK_ROLE, ADMIN_ROLE, VIEW_ROLE, CONSOLE, CHAT, PANEL, REPORT, STAFF, CONSOLE_ROLE, APPEAL, APPEAL_ROOM }

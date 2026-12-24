@@ -13,6 +13,7 @@ import org.jestron.roseac.config.BanRules;
 import org.jestron.roseac.config.Messages;
 import org.jestron.roseac.config.Penalties;
 import org.jestron.roseac.config.Punishments;
+import org.jestron.roseac.config.VpnRules;
 import org.jestron.roseac.data.PlayerData;
 import org.jestron.roseac.server.Countdown;
 
@@ -20,6 +21,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 /** Yetkili islemleri tek yerden: oyun ici komut, menu ve Discord ayni yolu kullanir. Ana (Folia'da genel) is parcaciginda cagrilir. */
@@ -263,6 +265,21 @@ public final class Staff {
             plugin.discord().unban(b, false);
         }
         return done(by, "komut.affedildi", "oyuncu", number || ip ? ended.get(0).shown() : ended.get(0).name);
+    }
+
+    // ------------------------------------------------------------------ VPN
+
+    /** VPN ile giris izni. */
+    public Result vpn(Actor by, String name, boolean on) {
+        if (!valid(name)) {
+            return fail("komut.gecersiz", "deger", name);
+        }
+        return plugin.vpn().allow(name, on) ? done(by, on ? "vpn.izin-verildi" : "vpn.izin-kalkti", "oyuncu", name) : fail(on ? "vpn.zaten-izinli" : "vpn.izinli-degil", "oyuncu", name);
+    }
+
+    public Result vpnMode(Actor by, VpnRules.Mode mode) {
+        String text = plugin.messages().text("vpn.modlar." + mode.name().toLowerCase(Locale.ENGLISH));
+        return plugin.vpnMode(mode) ? done(by, "vpn.mod-degisti", "mod", text) : fail("vpn.yazilamadi");
     }
 
     // ------------------------------------------------------------------ susturma

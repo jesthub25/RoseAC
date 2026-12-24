@@ -106,6 +106,13 @@ Reach, canavar ve end kristali gibi oyuncu olmayan hedeflerde de çalışır. Ü
 | `/ceza <oyuncu>` | Hazır sebeplerle ceza menüsü; aynı suç tekrarlandıkça ceza artar |
 | `/karne [yetkili]` | Yetkililerin ban, mute, uyarı, SS ve rapor sayıları, oyun süreleri |
 
+| VPN engeli | |
+|---|---|
+| `/vpn` | Menü: mod, son yakalananlar, tıklayınca izin ver |
+| `/vpn bak <oyuncu>` | Bağlantısının türü, sağlayıcısı, ülkesi |
+| `/vpn izin <oyuncu>`, `izinkaldir` | VPN ile girebilsin ya da izni geri al |
+| `/vpn mod <engelle\|uyar\|kapali>` | Modu değiştir |
+
 | Yetkili sohbeti | |
 |---|---|
 | `/ys <mesaj>` | Yalnızca yetkililerin gördüğü sohbet. Kısa yolu: mesajın başına `#` |
@@ -141,6 +148,8 @@ Reach, canavar ve end kristali gibi oyuncu olmayan hedeflerde de çalışır. Ü
 | `roseac.sohbet.muaf` | op | Filtreye, kilide ve yavaş moda takılmaz |
 | `roseac.ceza` | op | `/ceza` menüsü, uyarı ve atma. Mute için `roseac.mute`, ban için `roseac.ban` da gerekir |
 | `roseac.karne` | op | Yetkili karnesini görür |
+| `roseac.vpn` | op | VPN engelini yönetir, izin verir |
+| `roseac.vpn.muaf` | kimse | VPN denetimine takılmaz |
 | `roseac.yetkilisohbet` | op | Yetkili sohbetini görür ve yazar, `/yetkililer` |
 | `roseac.rapor` | herkes | `/rapor` kullanabilir |
 | `roseac.muaf` | kimse | Hiç kontrol edilmez. `*` izni verilenlerde de geçerli olur |
@@ -156,6 +165,7 @@ Reach, canavar ve end kristali gibi oyuncu olmayan hedeflerde de çalışır. Ü
 - `vanish.yml`: gizliyken uçuş, eşya, sandık, sohbet
 - `sohbet.yml`: mute, küfür, reklam, spam, büyük harf, yapay zekâ
 - `ceza-menusu.yml`: `/ceza` menüsündeki sebepler ve basamakları
+- `vpn.yml`: VPN engeli: mod, proxycheck.io anahtarı, izinli adresler
 - `yardim.yml`: `/roseac help` konuları
 
 Ceza değiştirme örneği (`duzeyler/orta.yml`): Reach A yakalanınca 7 gün ban.
@@ -180,6 +190,24 @@ yetkili:
   ban-komutlari: ["ban {oyuncu} {sure-kisa} {sebep}"]
   af-komutlari: ["unban {oyuncu}"]
 ```
+
+### VPN engeli
+
+Yeni oyuncu girerken adresi [proxycheck.io](https://proxycheck.io)'ya sorulur: VPN, proxy ya da Tor ise giremez, veri merkezi ise yetkiliye haber verilir. İlk girişinin üstünden 7 gün geçmiş oyuncular ve yetkililer sorulmaz.
+
+- Anahtarsız günde 100, ücretsiz anahtarla 1000 adres. Anahtarı `vpn.yml` içine yaz. Aynı adres 7 gün yeniden sorulmaz
+- Servis cevap vermezse oyuncu en çok 3 saniye bekler ve girer; cevap sonradan gelirse yine uygulanır
+- Sunucunun önünde IP iletmeyen bir vekil varsa (herkes aynı adresten görünür) bunu tanır, oyuncuları engellemez ve konsola yazar
+- Oyuncuların IP adresi bu servise gider; istemiyorsan `mod: kapali` yap
+
+### Ban itirazı
+
+Discord botu gerekir. Yasaklının ban ekranında bir itiraz kodu yazar; Discord'da `/itiraz` ile ya da itiraz kanalındaki düğmeyle kodu girip formu doldurur. Yetkili kanalına kart düşer: **Kabul et** (ban kalkar), **Süreyi kısalt**, **Reddet**, **Soru sor**. Sonuç özel mesajla gider, özel mesajları kapalıysa `/itiraz durum` gösterir.
+
+- Kod yalnızca yasaklı hesapla girmeye çalışana görünür: başkası onun yerine itiraz edemez
+- Aynı itiraza yalnızca bir karar verilir; ban oyundan kaldırılırsa kart kendiliğinden kapanır
+- Kanallar, bekleme süresi ve itiraz sayısı: `config.yml` > `discord` > `itiraz`
+- Banları LiteBans gibi başka bir eklenti tutuyorsa çalışmaz
 
 ### Ban sistemi
 

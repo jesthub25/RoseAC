@@ -38,6 +38,12 @@ public final class ServerListener implements Listener {
         String no = plugin.gate().check(e.getUniqueId());
         if (no != null) {
             e.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, no);
+            return;
+        }
+        // En sona kalir: giremeyecek olan icin gunluk sorgu hakki harcanmaz
+        String vpn = plugin.vpn().check(e.getUniqueId(), e.getName(), e.getAddress().getHostAddress(), plugin.gate().allowed(e.getUniqueId()));
+        if (vpn != null) {
+            e.disallow(AsyncPlayerPreLoginEvent.Result.KICK_OTHER, vpn);
         }
     }
 
@@ -57,6 +63,7 @@ public final class ServerListener implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent e) {
         plugin.gate().joined(e.getPlayer());
+        plugin.vpn().joined(e.getPlayer());
         plugin.controls().join(e.getPlayer());
         plugin.reports().joined(e.getPlayer());
         if (shown(e.getJoinMessage())) {

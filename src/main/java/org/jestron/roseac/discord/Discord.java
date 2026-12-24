@@ -8,6 +8,7 @@ import org.jestron.roseac.RoseAC;
 import org.jestron.roseac.config.Settings;
 import org.jestron.roseac.control.Session;
 import org.jestron.roseac.server.Reports;
+import org.jestron.roseac.server.Vpn;
 import org.jestron.roseac.violation.Ban;
 import org.jestron.roseac.violation.Mutes;
 import org.jestron.roseac.violation.ReportTable.Suspect;
@@ -133,6 +134,7 @@ public final class Discord {
 
     /** @param expired suresi doldu; degilse biri kaldirdi */
     public void unban(Ban ban, boolean expired) {
+        end(ban, expired ? "Süresi doldu" : "Yasağı kaldıran: " + ban.removedBy, false);
         Settings s = plugin.settings();
         Bot b = bot;
         if (b != null && !ban.name.isEmpty()) {
@@ -203,6 +205,39 @@ public final class Discord {
             webhook.mute(embed);
         } else if (!own) {
             bans(embed, buttons, b, "");
+        }
+    }
+
+    /** VPN ile girmeye calisan. */
+    public void vpn(Vpn.Catch c) {
+        Bot b = bot;
+        if (b != null) {
+            warn(b.vpn().card(plugin.settings(), c), VpnDesk.buttons(c));
+        } else {
+            JsonObject e = Look.embed((c.stopped ? "\u26D4 VPN ile giremedi: " : "\uD83D\uDEF0\uFE0F VPN ile girdi: ") + Look.plain(c.name), "", c.stopped ? Look.RED : Look.AMBER);
+            Look.field(e, "Tür", ChatColor.stripColor(plugin.vpn().kind(c.kind)));
+            Look.field(e, "Sağlayıcı", Look.plain(c.provider.isEmpty() ? "?" : c.provider));
+            Look.field(e, "Ülke", VpnDesk.flag(c.country));
+            Look.time(e, c.time);
+            webhook.text(false, e);
+        }
+    }
+
+    /** Ban ekraninda itiraz kodu yazilsin mi: bot calisiyor ve banlar RoseAC'de tutuluyor. */
+    public boolean appealing() {
+        Bot b = bot;
+        return b != null && plugin.settings().appeals && b.state != Bot.State.FAILED && !b.guild.isEmpty() && !plugin.staff().foreign();
+    }
+
+    /** Ban yenisiyle degisti ya da baska sunucudan kaldirildi. */
+    public void banGone(Ban b, String how) {
+        end(b, how, how.startsWith("Yerine"));
+    }
+
+    private void end(Ban b, String how, boolean replaced) {
+        Bot x = bot;
+        if (x != null && b.number() != 0 && plugin.settings().appeals) {
+            x.appeals().ended(b, how, replaced);
         }
     }
 
@@ -408,6 +443,9 @@ public final class Discord {
             }
             if (s.reports && !s.reportChannel.equals(s.botAlertChannel)) {
                 out.add(text("satir", "ad", "Rapor kanalı", "durum", channel(b, s.reportChannel)));
+            }
+            if (s.appeals && !s.appealChannel.equals(s.banChannel)) {
+                out.add(text("satir", "ad", "Ban itirazı", "durum", channel(b, s.appealChannel)));
             }
             out.add(text("satir", "ad", "Sohbet", "durum", s.chatChannel.isEmpty() ? text("kapali") : channel(b, s.chatChannel)));
             out.add(text("satir", "ad", "Yetkili sohbeti", "durum", s.staffChannel.isEmpty() ? text("kapali") : channel(b, s.staffChannel)));

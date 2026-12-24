@@ -25,7 +25,7 @@ import java.util.stream.Collectors;
 public final class Settings {
 
     /** discord altindaki bolumler. */
-    static final List<String> SECTIONS = Arrays.asList("ban", "mute", "bot", "konsol", "sohbet", "yetkili-sohbet", "panel", "rapor", "izleme");
+    static final List<String> SECTIONS = Arrays.asList("ban", "mute", "bot", "konsol", "sohbet", "yetkili-sohbet", "panel", "rapor", "izleme", "itiraz");
 
     /** duzeyler/ icindeki kullanilan dosyanin adi. */
     public final String level;
@@ -142,6 +142,19 @@ public final class Settings {
     /** Raporlarin omru (ms); 0 = silinmez. */
     public final long keepReports;
 
+    /** Ban itirazlari; kanal bossa banlarin gittigi kanal. */
+    public final boolean appeals;
+    public final String appealChannel;
+    /** Oyuncularin itiraz dugmesini gordugu kanal; bossa yalniz /itiraz. */
+    public final String appealRoom;
+    public final String appealInvite;
+    public final String appealPing;
+    /** Yasaktan ve redden sonra beklenecek sureler (ms). */
+    public final long appealWait;
+    public final long appealAgain;
+    /** Ayni yasaga en cok kac itiraz; 0 = sinirsiz. */
+    public final int appealLimit;
+
     public final double lowTps;
     public final boolean opWatch;
     public final int joinFlood;
@@ -257,6 +270,20 @@ public final class Settings {
         reportWait = Math.max(0, y.getInt("discord.rapor.bekleme"));
         reportRepeat = keep(y, "discord.rapor.ayni-oyuncu", 6 * 3_600_000L, log);
         keepReports = keep(y, "discord.rapor.saklama", 0, log);
+        appeals = y.getBoolean("discord.itiraz.aktif");
+        String desk = id(y, "discord.itiraz.yetkili-kanal", log);
+        appealChannel = desk.isEmpty() ? banChannel : desk;
+        String open = id(y, "discord.itiraz.oyuncu-kanal", log);
+        if (!open.isEmpty() && open.equals(appealChannel)) {
+            log.warning("config.yml: discord.itiraz.oyuncu-kanal ile yetkili-kanal aynı olamaz; itirazları oyuncular da görürdü. Düğme iletisi kapatıldı, ayrı bir kanal yaz.");
+            open = "";
+        }
+        appealRoom = open;
+        appealInvite = String.valueOf(y.getString("discord.itiraz.davet", "")).trim();
+        appealPing = String.valueOf(y.getString("discord.itiraz.etiket", "")).trim();
+        appealWait = keep(y, "discord.itiraz.bekleme", 0, log);
+        appealAgain = keep(y, "discord.itiraz.yeniden", 7 * 86_400_000L, log);
+        appealLimit = Math.max(0, y.getInt("discord.itiraz.en-cok"));
         lowTps = y.getDouble("discord.izleme.dusuk-tps");
         opWatch = y.getBoolean("discord.izleme.op-bekcisi");
         joinFlood = y.getInt("discord.izleme.giris-saldirisi");
@@ -369,7 +396,8 @@ public final class Settings {
 
     /** Botun yazacagi butun kanallar. */
     public Set<String> botChannels() {
-        Set<String> out = new LinkedHashSet<>(Arrays.asList(botAlertChannel, botPunishChannel, banPosts ? banChannel : "", mutePosts ? muteChannel : "", reports ? reportChannel : "", consoleChannel, chatChannel, staffChannel, panelChannel));
+        Set<String> out = new LinkedHashSet<>(Arrays.asList(botAlertChannel, botPunishChannel, banPosts ? banChannel : "", mutePosts ? muteChannel : "", reports ? reportChannel : "", consoleChannel, chatChannel, staffChannel, panelChannel,
+                appeals ? appealChannel : "", appeals ? appealRoom : ""));
         out.remove("");
         return out;
     }

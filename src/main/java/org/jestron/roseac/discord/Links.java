@@ -108,6 +108,16 @@ public final class Links {
         return null;
     }
 
+    /** Oyuncu adiyla; cevrimdisi oyuncu icin. */
+    synchronized Link named(String player) {
+        for (Link l : links.values()) {
+            if (l.name.equalsIgnoreCase(player)) {
+                return l;
+            }
+        }
+        return null;
+    }
+
     /** Oyuncunun yeni kodu; eskisi gecersiz olur. */
     synchronized String code(UUID player, String name) {
         long now = System.currentTimeMillis();

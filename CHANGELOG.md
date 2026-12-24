@@ -1,5 +1,26 @@
 # Değişiklikler
 
+## 1.10.0
+
+### VPN engeli (yeni)
+- Yeni oyuncu girerken adresi sorulur: VPN, proxy ve Tor giremez, veri merkezi için yetkiliye haber verilir. Eski oyuncular ve yetkililer sorulmaz
+- `/vpn` menüsü: mod, son yakalananlar, tıklayınca izin ver. `/vpn bak`, `izin`, `izinkaldir`, `mod`
+- Discord'da kart ve **VPN izni ver** düğmesi; kartta IP yazmaz
+- Servis çökerse kimse dışarıda kalmaz. IP iletmeyen vekil arkasındaki sunucu tanınır
+- Ayarlar: `vpn.yml`. Oyuncu IP'leri proxycheck.io'ya gider, `mod: kapali` ile kapanır
+
+### Ban itirazı (yeni)
+- Ban ekranında kişiye özel itiraz kodu yazar; Discord'da `/itiraz` ya da düğmeyle form doldurulur
+- Yetkili kartı: Kabul et, Süreyi kısalt, Reddet, Soru sor. Sonuç ve sorular özel mesajla gider, cevap karta düşer
+- `/itirazlar` bekleyenleri listeler; günlük özette de yazar. Ayarlar: `config.yml` > `discord` > `itiraz`
+
+### Discord botu
+- `/roseac dosya`: ban, mute, sicil, ihlal, VPN ve itirazlar tek kartta, çevrimdışı oyuncuda da. Kişiye sağ tık > Uygulamalar > Oyuncu dosyası
+- `/yonet bot`: her kanalın durumu, gecikme, kopmalar ve sorunlar
+- `/roseac yardim` konulara ayrıldı, listeden seçilir
+- Aynı anda çok sayıda istek gelince "uygulama yanıt vermedi" hatası giderildi
+- Discord yoğunken kaybolan cevaplar yeniden gönderilir, reddedilenin nedeni yazılır
+
 ## 1.9.2
 
 ### Düzeltilen hatalar

@@ -1,6 +1,6 @@
 # RoseAC genel ayarları
 # Kontroller: duzeyler/ klasörü | Cezalar: cezalar.yml | Mesajlar: messages.yml | Yardım menüsü: yardim.yml
-# Hile kontrolü (SS): kontrol.yml | Ban sistemi: yasak.yml | Gizlenme: vanish.yml | Sohbet ve mute: sohbet.yml | Ceza menüsü: ceza-menusu.yml
+# Hile kontrolü (SS): kontrol.yml | Ban sistemi: yasak.yml | Gizlenme: vanish.yml | Sohbet ve mute: sohbet.yml | Ceza menüsü: ceza-menusu.yml | VPN engeli: vpn.yml
 # Değişiklikten sonra: /roseac yenile
 
 # Koruma düzeyi: basit, orta veya zor. Her birinin bütün ayarları duzeyler/ klasöründeki aynı adlı dosyadadır
@@ -120,6 +120,25 @@ discord:
     otomatik: true
     kaldirilanlar: true
     sure-bitince: false
+
+  # Ban itirazı (bot gerekir): yasaklı oyuncunun ban ekranında bir itiraz kodu yazar. Discord'da /itiraz ile ya da düğmeyle kodu girip formu doldurur;
+  # yetkili kanalına kart düşer: Kabul et (ban kalkar), Süreyi kısalt, Reddet, Soru sor. Sonuç oyuncuya özel mesajla gider.
+  # Kod yalnızca yasaklı hesapla girmeye çalışana görünür, başkası onun yerine itiraz edemez
+  itiraz:
+    aktif: true
+    # İtirazların düşeceği, yalnızca yetkililerin gördüğü kanal ID'si (boş = banların gittiği kanal)
+    yetkili-kanal: ""
+    # Oyuncuların "İtiraz et" düğmesini göreceği herkese açık kanal ID'si (boş = düğme iletisi yok, /itiraz yazarlar)
+    oyuncu-kanal: ""
+    # Ban ekranında yazacak davet adresi, ör. "discord.gg/sunucun" (boş = yalnızca kod yazar)
+    davet: ""
+    # Yeni itirazda etiketlenecekler: "@here", "<@&ROL_ID>" (boş = etiket yok)
+    etiket: ""
+    # Ban yedikten sonra itiraz için beklenecek süre (0 = hemen edebilir)
+    bekleme: 0
+    # İtirazı reddedilen ne kadar sonra yeniden edebilir, aynı bana en çok kaç itiraz (0 = sınırsız)
+    yeniden: 7d
+    en-cok: 3
 
   # Discord botu: uyarıların altında Profil / Dondur / At / Yasakla düğmeleri, /roseac komutları, günlük özet.
   # Kurulum:

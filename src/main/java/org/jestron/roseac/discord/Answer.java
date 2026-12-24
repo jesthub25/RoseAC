@@ -30,7 +30,33 @@ final class Answer {
         if (data != null) {
             o.add("data", data);
         }
-        Http.send("POST", callback, "", o.toString(), file);
+        send("POST", callback, o.toString(), file);
+    }
+
+    /** Discord yogunsa ya da "yavas" derse kisa araliklarla yeniden dener; cevap kaybolmasin. */
+    private static void send(String method, String url, String json, Http.Attachment file) throws IOException {
+        for (int i = 0; ; i++) {
+            Http.Reply r = Http.send(method, url, "", json, file);
+            if (r.ok()) {
+                return;
+            }
+            if (i == 3 || r.code != 429 && r.code < 500) {
+                throw new Refused(r);
+            }
+            try {
+                Thread.sleep(r.code == 429 ? Math.min(5000, r.retryAfter()) : 400L << i);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IOException("durduruldu");
+            }
+        }
+    }
+
+    /** Discord cevabi kabul etmedi. */
+    static final class Refused extends IOException {
+        Refused(Http.Reply r) {
+            super(r.error());
+        }
     }
 
     /** Sonuc hala hazir degilse sure kazanir. */
@@ -57,7 +83,7 @@ final class Answer {
         }
         done = true;
         if (deferred) {
-            Http.send("PATCH", original, "", m.toString(), file);
+            send("PATCH", original, m.toString(), file);
             return;
         }
         if (hidden && !update) {

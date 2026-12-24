@@ -48,7 +48,7 @@ public final class BanRules {
         return s.equals("true") ? Take.EVET : s.equals("false") ? Take.HAYIR : pick(y, "komutlar", Take.OTO, file, log);
     }
 
-    private static <E extends Enum<E>> E pick(YamlConfiguration y, String key, E fallback, String file, Logger log) {
+    static <E extends Enum<E>> E pick(YamlConfiguration y, String key, E fallback, String file, Logger log) {
         String s = String.valueOf(y.getString(key)).trim().toLowerCase(Locale.ENGLISH).replace('ı', 'i');
         List<E> all = Arrays.asList(fallback.getDeclaringClass().getEnumConstants());
         for (E e : all) {

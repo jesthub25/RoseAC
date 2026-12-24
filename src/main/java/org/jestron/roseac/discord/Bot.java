@@ -312,6 +312,7 @@ final class Bot implements Gateway.Watcher {
             for (String c : s.botChannels()) {
                 check(c);
             }
+            appealPanel(s);
             if (reading) {
                 readRoles(id);
                 nextRoles = System.currentTimeMillis() + 1_800_000L;
@@ -472,7 +473,17 @@ final class Bot implements Gateway.Watcher {
     }
 
     private void daily(Log.Summary x) {
+        plugin.bans().appeals.list("", true, 100, open -> run(() -> daily(x, open == null ? 0 : open.size())));
+    }
+
+    private void daily(Log.Summary x, int appeals) {
         JsonObject e = Desk.summary(plugin, x);
+        if (appeals > 0) {
+            Look.field(e, "Bekleyen itiraz", "\u2696\uFE0F " + appeals + " (`/itirazlar`)");
+        }
+        if (plugin.vpn().stopped.get() > 0) {
+            Look.field(e, "Bu açılışta VPN engeli", String.valueOf(plugin.vpn().stopped.get()));
+        }
         byte[] png = Chart.png(plugin.stats().last(1440), 1440);
         if (png != null) {
             e.add("image", Json.object("url", "attachment://grafik.png"));
@@ -564,8 +575,83 @@ final class Bot implements Gateway.Watcher {
         edit(c.message, m);
     }
 
+    /** Kisiye ozel mesaj. @return ulasti mi; kisi ozel mesajlarini kapatmis olabilir */
+    boolean whisper(String user, JsonObject message) {
+        try {
+            Http.Reply r = rest.call("POST", "/users/@me/channels", Json.object("recipient_id", user));
+            return r.ok() && rest.call("POST", "/channels/" + Json.text(r.json(), "id") + "/messages", message).ok();
+        } catch (IOException e) {
+            problem = "Özel mesaj gönderilemedi: " + e.getMessage();
+            return false;
+        }
+    }
+
+    AppealDesk appeals() {
+        return desk.appeals;
+    }
+
+    VpnDesk vpn() {
+        return desk.vpn;
+    }
+
+    /** Itiraz dugmesinin durdugu ileti: varsa yerinde yenilenir. */
+    private void appealPanel(Settings s) throws IOException {
+        if (!s.appeals || !usable(s.appealRoom) || plugin.staff().foreign()) {
+            return;
+        }
+        String key = "itiraz." + s.appealRoom, id = plugin.state().text(key);
+        JsonObject m = desk.appeals.panel();
+        if (!id.isEmpty()) {
+            Http.Reply r = rest.call("PATCH", "/channels/" + s.appealRoom + "/messages/" + id, m);
+            if (r.code != 404) {
+                return;
+            }
+        }
+        String now = post(s.appealRoom, m, null);
+        if (!now.isEmpty()) {
+            plugin.state().set(key, now);
+        }
+    }
+
+    /** /yonet bot: her sey yolunda mi, degilse ne yapilmali. */
+    JsonObject health() {
+        Settings s = plugin.settings();
+        List<String> bad = problems();
+        Map<String, String> uses = new LinkedHashMap<>();
+        uses.put("Uyarılar", s.botAlertChannel);
+        uses.put("Cezalar", s.botPunishChannel);
+        uses.put("Banlar", s.banPosts ? s.banChannel : "");
+        uses.put("Muteler", s.mutePosts ? s.muteChannel : "");
+        uses.put("Raporlar", s.reports ? s.reportChannel : "");
+        uses.put("Ban itirazları", s.appeals ? s.appealChannel : "");
+        uses.put("İtiraz düğmesi", s.appeals ? s.appealRoom : "");
+        uses.put("Sohbet", s.chatChannel);
+        uses.put("Yetkili sohbeti", s.staffChannel);
+        uses.put("Panel", s.panelChannel);
+        uses.put("Konsol", s.consoleChannel);
+        StringBuilder b = new StringBuilder();
+        for (Map.Entry<String, String> e : uses.entrySet()) {
+            String c = e.getValue().isEmpty() ? null : channel(e.getValue());
+            if (c != null && c.startsWith("!")) {
+                bad.add(e.getKey() + ": " + c.substring(1));
+            }
+            b.append(e.getValue().isEmpty() ? "\u25AB\uFE0F " : c == null ? "\u23F3 " : c.startsWith("!") ? "\u274C " : "\u2705 ").append(e.getKey())
+                    .append(e.getValue().isEmpty() ? ": ayarlı değil" : ": <#" + e.getValue() + ">").append('\n');
+        }
+        JsonObject o = Look.embed("\uD83E\uDE7A Bot durumu: " + (bad.isEmpty() ? "her şey yolunda" : bad.size() + " sorun"), b.toString(), bad.isEmpty() ? Look.GREEN : Look.AMBER);
+        Look.field(o, "Gecikme", gateway.ping < 0 ? "ölçülüyor" : gateway.ping + " ms");
+        Look.field(o, "Bağlantı", "<t:" + gateway.since / 1000 + ":R>");
+        Look.field(o, "Kopma", gateway.drops + " kez");
+        Look.field(o, "Eşlenen hesap", links == null ? "kapalı" : String.valueOf(links.size()));
+        if (!bad.isEmpty()) {
+            Look.wide(o, "Sorunlar", Look.plain(String.join("\u0001", bad)).replace("\u0001", "\n"));
+        }
+        Look.footer(o, "Kanal izinleri düzelince en geç 5 dakikada kendiliğinden düzelir");
+        return o;
+    }
+
     /** @return ileti yerinde mi */
-    private boolean edit(String message, JsonObject m) {
+    boolean edit(String message, JsonObject m) {
         String[] at = message.split("/");
         if (at.length != 2) {
             return false;

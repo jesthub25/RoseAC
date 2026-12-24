@@ -15,6 +15,7 @@ import org.jestron.roseac.command.ControlCommand;
 import org.jestron.roseac.command.ReportCommand;
 import org.jestron.roseac.command.RoseCommand;
 import org.jestron.roseac.command.ToolCommand;
+import org.jestron.roseac.command.VpnCommand;
 import org.jestron.roseac.compat.ClientName;
 import org.jestron.roseac.compat.Compat;
 import org.jestron.roseac.compat.Sched;
@@ -27,6 +28,7 @@ import org.jestron.roseac.config.Messages;
 import org.jestron.roseac.config.Punishments;
 import org.jestron.roseac.config.Penalties;
 import org.jestron.roseac.config.Settings;
+import org.jestron.roseac.config.VpnRules;
 import org.jestron.roseac.config.YamlEditor;
 import org.jestron.roseac.control.Controls;
 import org.jestron.roseac.control.Rules;
@@ -47,6 +49,7 @@ import org.jestron.roseac.server.Duty;
 import org.jestron.roseac.server.Reports;
 import org.jestron.roseac.server.State;
 import org.jestron.roseac.server.StaffChat;
+import org.jestron.roseac.server.Vpn;
 import org.jestron.roseac.vanish.Vanish;
 import org.jestron.roseac.vanish.VanishOption;
 import org.jestron.roseac.vanish.VanishRules;
@@ -68,6 +71,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -93,6 +97,7 @@ public final class RoseAC extends JavaPlugin {
     private volatile VanishRules vanishRules;
     private volatile ChatRules chatRules;
     private volatile Penalties penalties;
+    private volatile VpnRules vpnRules;
     private volatile Log log;
     private Discord discord;
     private volatile Health health;
@@ -116,6 +121,7 @@ public final class RoseAC extends JavaPlugin {
     private Mutes mutes;
     private ChatGuard chatGuard;
     private Duty duty;
+    private Vpn vpn;
 
     private final List<Connection> pinged = new ArrayList<>();
     private long lastError;
@@ -155,6 +161,7 @@ public final class RoseAC extends JavaPlugin {
         countdown = new Countdown(this);
         opWatch = new OpWatch(this);
         reports = new Reports(this);
+        vpn = new Vpn(this);
         discord = new Discord(this);
         bans = new Bans(this);
         listenChat();
@@ -175,6 +182,7 @@ public final class RoseAC extends JavaPlugin {
         command(new AreaCommand(this), "kontrolalani");
         command(staffChat, "yetkilisohbet", "yetkililer");
         command(new ToolCommand(this), "sohbet", "ceza", "karne");
+        command(new VpnCommand(this), "vpn");
         commands = new Commands(this);
         commands.register();
         if (!staff.foreign()) {
@@ -229,6 +237,9 @@ public final class RoseAC extends JavaPlugin {
         if (duty != null) {
             duty.save();
         }
+        if (vpn != null) {
+            vpn.close();
+        }
         if (log != null) {
             log.close();
         }
@@ -274,6 +285,7 @@ public final class RoseAC extends JavaPlugin {
         VanishRules v = VanishRules.load(this);
         ChatRules c = ChatRules.load(this);
         Penalties menu = Penalties.load(this);
+        VpnRules gate = VpnRules.load(this);
         Map<String, Checks> all = Checks.loadAll(getDataFolder(), this::getResource);
         Checks k = all.get(s.level);
         if (k == null) {
@@ -294,6 +306,7 @@ public final class RoseAC extends JavaPlugin {
         vanishRules = v;
         chatRules = c;
         penalties = menu;
+        vpnRules = gate;
         messages = m;
         punishments = p;
         checks = k;
@@ -321,6 +334,21 @@ public final class RoseAC extends JavaPlugin {
         return true;
     }
 
+    /** VPN engelinin modunu vpn.yml dosyasina yazar. @return basarili mi */
+    public synchronized boolean vpnMode(VpnRules.Mode mode) {
+        Path f = new File(getDataFolder(), "vpn.yml").toPath();
+        try {
+            // Dosya elle bozulduysa uzerine yazilmaz
+            VpnRules.load(this);
+            Files.write(f, YamlEditor.setTop(Files.readAllLines(f, StandardCharsets.UTF_8), "mod", mode.name().toLowerCase(Locale.ENGLISH).replace('ı', 'i')), StandardCharsets.UTF_8);
+            vpnRules = VpnRules.load(this);
+        } catch (IOException | InvalidConfigurationException | RuntimeException e) {
+            getLogger().warning("vpn.yml yazılamadı, eski ayarlar geçerli: " + e.getMessage());
+            return false;
+        }
+        return true;
+    }
+
     /** @return basarili mi; basarisizsa eski ayarlar gecerli kalir */
     public boolean reload() {
         try {
@@ -331,6 +359,7 @@ public final class RoseAC extends JavaPlugin {
         }
         Log oldLog = log;
         log = new Log(this, settings);
+        vpn.retry();
         discord.reload();
         bans.reload();
         mutes.reload();
@@ -598,6 +627,14 @@ public final class RoseAC extends JavaPlugin {
     }
 
     /** yasak.yml */
+    public VpnRules vpnRules() {
+        return vpnRules;
+    }
+
+    public Vpn vpn() {
+        return vpn;
+    }
+
     public BanRules banRules() {
         return banRules;
     }

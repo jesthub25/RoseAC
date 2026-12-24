@@ -57,6 +57,11 @@ commands:
     usage: /karne [yetkili]
     aliases: [yetkilikarne]
     permission: roseac.karne
+  vpn:
+    description: VPN engeli
+    usage: /vpn [bak|izin|izinkaldir|mod]
+    aliases: [vpnengel]
+    permission: roseac.vpn
   yetkililer:
     description: Oyundaki yetkililer
     usage: /yetkililer
@@ -82,6 +87,7 @@ permissions:
       roseac.sohbet.muaf: true
       roseac.ceza: true
       roseac.karne: true
+      roseac.vpn: true
   roseac.izle:
     description: Profil, geçmiş, ışınlanma ve durum
     default: op
@@ -132,6 +138,12 @@ permissions:
   roseac.karne:
     description: Yetkililerin karnesini görür
     default: op
+  roseac.vpn:
+    description: VPN engelini yönetir, izin verir
+    default: op
+  roseac.vpn.muaf:
+    description: VPN denetimine takılmaz
+    default: false
   roseac.bakim:
     description: Bakım modunda girebilir
     default: op

@@ -379,6 +379,44 @@ konular:
           - "&7kaç saat oynadı."
         komut: "/karne"
 
+  - kimlik: vpn
+    ad: "&#8ecae6&lVPN engeli"
+    simge: ENDER_PEARL
+    renk: LIGHT_BLUE
+    ozet:
+      - "&7Ban yiyen VPN açıp yeni hesapla"
+      - "&7geri dönemesin."
+    adimlar:
+      - ad: "&fNasıl çalışır"
+        simge: IRON_DOOR
+        metin:
+          - "&7Yeni oyuncunun bağlantısı girişte sorulur:"
+          - "&7VPN, proxy ya da Tor ise giremez. 7 günden"
+          - "&7eski oyuncular ve yetkililer hiç sorulmaz."
+      - ad: "&fMenü"
+        simge: CHEST
+        metin:
+          - "&7Kim yakalandı, hangi sağlayıcı, hangi ülke."
+          - "&7Kafaya tıkla: izin ver. Alttaki kapı: mod."
+        komut: "/vpn"
+      - ad: "&fGüvendiğin oyuncuya izin ver"
+        simge: LIME_DYE
+        metin:
+          - "&f/vpn izin Ahmet"
+          - "&7Geri almak: &f/vpn izinkaldir Ahmet"
+        komut: "/vpn izin "
+      - ad: "&fBağlantısına bak"
+        simge: ENDER_EYE
+        metin:
+          - "&f/vpn bak Ahmet &7: tür, sağlayıcı, ülke"
+        komut: "/vpn bak "
+      - ad: "&fGünlük hak"
+        simge: PAPER
+        metin:
+          - "&7Anahtarsız günde 100 yeni adres sorulur."
+          - "&7proxycheck.io'da ücretsiz üye ol, anahtarı"
+          - "&fvpn.yml > anahtar &7satırına yaz: 1000 olur."
+
   - kimlik: vanish
     ad: "&#ff8fab&lVanish"
     simge: ENDER_EYE
@@ -666,6 +704,18 @@ konular:
           - "&7oyun sohbeti ile Discord birbirine bağlanır."
           - "&7Developer Portal > Bot > &fMessage Content Intent"
           - "&7açık olmalı."
+      - ad: "&fBan itirazı"
+        simge: PAPER
+        metin:
+          - "&7Ban ekranında kod yazar, oyuncu Discord'da"
+          - "&f/itiraz &7ile gönderir. Karttaki &aKabul et&7'e"
+          - "&7basınca banı kalkar. Kanallar: config.yml >"
+          - "&fdiscord.itiraz"
+      - ad: "&fBot çalışıyor mu"
+        simge: COMPASS
+        metin:
+          - "&7Discord'da &f/yonet bot &7yaz: her kanalın"
+          - "&7durumu, gecikme ve varsa sorun çıkar."
       - ad: "&fYetkili sohbeti Discord'da"
         simge: GOLDEN_HELMET
         metin:
@@ -706,7 +756,7 @@ konular:
       - { ad: "&f/roseac at <oyuncu> [sebep]", simge: LEATHER_BOOTS, metin: ["&7Sunucudan at"], komut: "/roseac at " }
       - { ad: "&f/ban, /unban, /banlar", simge: IRON_AXE, metin: ["&7Yasakla, affet, yasaklılara bak"], ac: ban }
       - { ad: "&f/v", simge: ENDER_EYE, metin: ["&7Gizlen, tekrar yazınca görün"], ac: vanish }
-      - { ad: "&f/mute, /sohbet, /ceza, /karne", simge: FEATHER, metin: ["&7Susturma, sohbet kontrolü,", "&7ceza menüsü, yetkili karnesi"], ac: mute }
+      - { ad: "&f/mute, /sohbet, /ceza, /karne, /vpn", simge: FEATHER, metin: ["&7Susturma, sohbet kontrolü, ceza", "&7menüsü, yetkili karnesi, VPN engeli"], ac: mute }
       - { ad: "&f/ys [mesaj]", simge: GOLDEN_HELMET, metin: ["&7Yalnızca yetkililerin gördüğü sohbet.", "&7Kısa yol: mesajın başına &f#", "&7Mesajsız &f/ys&7: hep oraya yaz, tekrar yazınca kapat", "&7Oyundaki yetkililer: &f/yetkililer"], komut: "/ys " }
       - { ad: "&f/roseac uyar <oyuncu> [sebep]", simge: BLAZE_POWDER, metin: ["&7Ekranında uyar, siciline işle"], komut: "/roseac uyar " }
       - { ad: "&f/roseac sicil <oyuncu>", simge: WRITTEN_BOOK, metin: ["&7Cezaları, uyarıları, notları", "&7Not ekle: /roseac not <oyuncu> <metin>"], komut: "/roseac sicil " }
@@ -764,6 +814,11 @@ konular:
           - "&froseac.mute&7: susturur. &froseac.sohbet&7: sohbeti yönetir."
           - "&froseac.ceza&7: ceza menüsü. &froseac.karne&7: karne."
           - "&froseac.sohbet.muaf&7: filtreye takılmaz."
+      - ad: "&froseac.vpn"
+        simge: ENDER_PEARL
+        metin:
+          - "&7VPN engelini yönetir. &froseac.vpn.muaf&7:"
+          - "&7VPN ile de girebilir."
       - ad: "&froseac.yetkilisohbet"
         simge: GOLDEN_HELMET
         metin:

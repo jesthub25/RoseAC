@@ -66,7 +66,7 @@ ban:
   duyuru: "{onek}&f{oyuncu} &7hile kullandığı için cezalandırıldı."
 
 # Ban sistemi (yasak.yml). Yasaklının gördüğü ekran yukarıdaki ban > mesaj. Orada {sebep} {sure} {kalan} {bitis} {tarih} {yetkili} {no} {oyuncu} kullanılabilir;
-# itiraz adresini de oraya satır olarak ekleyebilirsin
+# itiraz satırları (aşağıda itiraz > ekran) en alta kendiliğinden eklenir; yerini değiştirmek istersen ekrana {itiraz} yaz
 yasak:
   suresiz: "süresiz"
   ekran-ip:
@@ -122,6 +122,93 @@ yasak:
   menu-bos: "&a&lYasaklı oyuncu yok"
   menu-bos-aciklama:
     - "&7Yasaklamak için: &f/ban <oyuncu> [süre] [sebep]"
+
+# Ban itirazı (config.yml > discord > itiraz). Ban ekranına eklenir; {kod} oyuncunun itiraz kodu, {davet} Discord adresin
+itiraz:
+  ekran:
+    - ""
+    - "&7Haksız mı? Discord'dan itiraz et: &f{davet}"
+    - "&7İtiraz kodun: &#ffd166&l{kod}"
+  ekran-davetsiz:
+    - ""
+    - "&7Haksız mı? Discord sunucumuzdan itiraz et."
+    - "&7İtiraz kodun: &#ffd166&l{kod}"
+  geldi: "{onek}&#ffd166Ban itirazı #{no}: &f{oyuncu} &8({sebep}) &7Discord'da: &f{hesap}"
+
+# VPN engeli (vpn.yml)
+vpn:
+  # Girişte engellenenin gördüğü ekran
+  ekran:
+    - "{logo}"
+    - ""
+    - "&7Bağlantın &f{tur} &7olarak görünüyor."
+    - "&7Kapatıp yeniden gir."
+    - ""
+    - "&8Kullanmıyorsan yetkililere yaz, sana izin verirler."
+  ekran-iletisim: "&7İletişim: &f{adres}"
+  turler:
+    temiz: "&aev ya da mobil bağlantı"
+    vpn: "VPN"
+    tor: "Tor"
+    vekil: "proxy"
+    veri-merkezi: "veri merkezi (sunucu) bağlantısı"
+  modlar:
+    engelle: "&cengelle"
+    uyar: "&eyalnızca uyar"
+    kapali: "&7kapalı"
+  engellendi: "{onek}&cVPN engellendi: &f{oyuncu} &8({tur}, {saglayici}, {ulke}) &7İzin: &f/vpn izin {oyuncu}"
+  uyari: "{onek}&eVPN olabilir: &f{oyuncu} &7girdi. &8({tur}, {saglayici}, {ulke})"
+  sonuc-engel: "&cengellendi"
+  sonuc-uyari: "&egirdi, uyarı verildi"
+  izin-verildi: "{onek}&f{oyuncu} &aartık VPN ile girebilir."
+  izin-kalkti: "{onek}&f{oyuncu} &7oyuncusunun VPN izni kaldırıldı."
+  zaten-izinli: "{onek}&c{oyuncu} zaten izinli."
+  izinli-degil: "{onek}&c{oyuncu} izinliler listesinde değil."
+  mod-degisti: "{onek}&7VPN engeli: {mod}"
+  yazilamadi: "{onek}&cvpn.yml yazılamadı, konsola bak."
+  unutuldu: "{onek}&aHatırlanan adresler silindi, herkes yeniden sorulacak."
+  bilinmiyor: "{onek}&c{oyuncu} için bilgi alınamadı. &7Nedeni: &f/vpn"
+  sonuc: "{onek}&f{oyuncu}&7: &f{tur} &8| &7Sağlayıcı: &f{saglayici} &8| &7Ülke: &f{ulke} &8| &7Risk: &f{risk}"
+  durum: "{onek}&7VPN engeli: {mod} &8| &7Engellenen: &f{engel} &8| &7Uyarılan: &f{uyari} &8| &7Sorulan: &f{sorulan} &8| &7İzinli: &f{izinli}"
+  sorun: "&8 - &cSorun: &f{sorun}"
+  satir: "&8 - {tarih} &f{oyuncu} {sonuc} &8({tur}, {saglayici}, {ulke})"
+  menu-baslik: "{gul} &8VPN engeli"
+  menu-ad-engel: "&c&l{oyuncu}"
+  menu-ad-uyari: "&e&l{oyuncu}"
+  menu-oyuncu:
+    - "&7Tür: &f{tur}"
+    - "&7Sağlayıcı: &f{saglayici}"
+    - "&7Ülke: &f{ulke}"
+    - "&7Sonuç: {sonuc}"
+    - "&8{tarih}"
+    - ""
+  menu-izinsiz:
+    - "&aTıkla: &7VPN ile girmesine izin ver"
+    - "&eShift + tıkla: &7sicilini aç"
+  menu-izinli:
+    - "&a✔ VPN izni var"
+    - "&cTıkla: &7izni geri al"
+    - "&eShift + tıkla: &7sicilini aç"
+  menu-bos: "&a&lKimse yakalanmadı"
+  menu-bos-aciklama:
+    - "&7VPN ile gelenler burada görünür."
+  menu-durum-ad: "&#ffd166&lBu açılışta"
+  menu-durum:
+    - "&7Engellenen: &f{engel}"
+    - "&7Uyarı verilen: &f{uyari}"
+    - "&7Servise sorulan adres: &f{sorulan}"
+    - "&7İzinli oyuncu: &f{izinli}"
+    - ""
+    - "&eTıkla: &7yenile"
+  menu-sorun:
+    - "&cSorun: &f{sorun}"
+  menu-mod-ad: "&fMod: {mod}"
+  menu-mod:
+    - "&7engelle: VPN ile girilemez"
+    - "&7yalnızca uyar: girer, yetkili haber alır"
+    - "&7kapalı: hiç sorulmaz"
+    - ""
+    - "&eTıkla: &7{sonraki}"
 
 # Gizlenme (vanish.yml)
 vanish:
@@ -1135,6 +1222,11 @@ menu:
   sohbet:
     - "&7Kilitle, yavaşlat, temizle;"
     - "&7küfür, reklam ve spam filtreleri."
+    - ""
+    - "&eTıkla"
+  vpn-ad: "&#8ecae6&lVPN engeli: {durum}"
+  vpn:
+    - "&7VPN ve proxy ile girenler, izinliler."
     - ""
     - "&eTıkla"
   karne-ad: "&#ffd166&lYetkili karnesi"

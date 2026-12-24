@@ -1,0 +1,52 @@
+# RoseAC VPN engeli. Değiştirince: /roseac yenile
+#
+# Yeni oyuncu girerken internet adresi proxycheck.io'ya sorulur: VPN, proxy ya da Tor ise engellenir veya yetkiliye haber verilir.
+# Cevap gelmezse oyuncu bekletilmez, girer; cevap sonradan gelince karar yine uygulanır. Yetkililer (OP ve roseac.bakim) hiç sorulmaz.
+#
+#   /vpn                  menü: mod, son yakalananlar, tıklayınca izin ver
+#   /vpn bak <oyuncu>     adresinin türü, sağlayıcısı, ülkesi
+#   /vpn izin <oyuncu>    VPN ile girebilir (geri almak: /vpn izinkaldir <oyuncu>)
+#   /vpn mod <engelle|uyar|kapali>
+# İzinler: roseac.vpn (yönetir), roseac.vpn.muaf (denetlenmez)
+#
+# GİZLİLİK: yeni oyuncuların IP adresi yukarıdaki servise gider, cevabı "onbellek" süresince veritabanında durur.
+# İstemiyorsan mod: kapali yap.
+
+# engelle: giremez | uyar: girer, yetkiliye haber verilir | kapali: hiç sorulmaz
+mod: engelle
+
+# proxycheck.io anahtarı. Boşken günde 100 adres sorulur; proxycheck.io'da ücretsiz üye olunca 1000 olur, anahtarı buraya yaz.
+# Aynı adres aşağıdaki "onbellek" süresince yeniden sorulmaz
+anahtar: ""
+
+# proxycheck.io cevap vermezse ya da hakkın biterse sorulacak servis: yok, ip-api veya iphub
+#   ip-api: anahtarsız, dakikada 45 adres. Ücretsiz hali ticari kullanıma kapalıdır (mağazası olan sunucu kullanmamalı)
+#   iphub:  iphub.info'dan alınan ücretsiz anahtarı "yedek-anahtar" satırına yaz
+# İkisi de adresi şifresiz bağlantıyla (http) gönderir
+yedek: yok
+yedek-anahtar: ""
+
+# VPN ve Tor dışındakiler: engelle, uyar veya gec
+# Proxy: başkasının bilgisayarı ya da açık vekil sunucu
+vekil: engelle
+# Veri merkezi: VPN olduğu bilinmeyen sunucu adresleri. Bulut oyun servislerinden giren gerçek oyuncu da olabilir
+veri-merkezi: uyar
+
+# Sunucuya ilk girişinin üstünden bu kadar geçmiş oyuncu hiç sorulmaz (7d, 12h; 0 = herkes sorulur).
+# Hem gerçek oyuncularını rahatsız etmez hem günlük hakkı korur: ban yiyip gelenler zaten yeni hesaptır
+eski-oyuncu: 7d
+
+# Girişte cevap için en çok kaç saniye beklenir (1-8)
+bekleme: 3
+
+# Sorulan adresin cevabı bu kadar hatırlanır
+onbellek: 7d
+
+# Hep izinli adresler. Aralık da yazabilirsin: ["85.10.20.30", "10.0.0.0/8"]
+izinli-adresler: []
+
+# Hep izinli internet sağlayıcıları; adının bir parçası yeter: ["Turk Telekom", "AS9121"]
+izinli-saglayicilar: []
+
+# Engellenenin ekranında yazacak iletişim adresi, ör. "discord.gg/sunucun" (boş = satır çıkmaz)
+iletisim: ""

@@ -49,6 +49,13 @@ final class Gateway implements Runnable {
     private String url;
     private long wait = 1000;
     private ScheduledFuture<?> beat;
+    /** Son kalp atisinin gidip gelme suresi (ms); olculmediyse -1. */
+    volatile long ping = -1;
+    private volatile long sent;
+    /** Son baglanti ani. */
+    volatile long since;
+    /** Bu acilistaki kopma sayisi. */
+    volatile int drops;
 
     Gateway(Rest rest, String token, ScheduledExecutorService timer, IntSupplier intents, Supplier<JsonObject> presence, BiConsumer<String, JsonObject> events, Watcher watcher) {
         this.rest = rest;
@@ -86,6 +93,7 @@ final class Gateway implements Runnable {
                 return;
             }
             ready = false;
+            drops++;
             watcher.down(why, false);
             try {
                 Thread.sleep(wait + ThreadLocalRandom.current().nextLong(500));
@@ -144,6 +152,7 @@ final class Gateway implements Runnable {
                 }
                 case 11:
                     acked = true;
+                    ping = (System.nanoTime() - sent) / 1_000_000L;
                     break;
                 case 1:
                     send(ws, 1, sequence);
@@ -184,6 +193,7 @@ final class Gateway implements Runnable {
     private void up(boolean resumed, JsonObject d) {
         ready = true;
         wait = 1000;
+        since = System.currentTimeMillis();
         watcher.up(resumed, d);
     }
 
@@ -229,6 +239,7 @@ final class Gateway implements Runnable {
                 return;
             }
             acked = false;
+            sent = System.nanoTime();
             send(ws, 1, sequence);
         } catch (IOException e) {
             ws.close();

@@ -1,6 +1,7 @@
 package org.jestron.roseac.violation;
 
 import org.jestron.roseac.server.Duty;
+import org.jestron.roseac.server.Vpn;
 
 import java.io.File;
 import java.io.IOException;
@@ -36,6 +37,7 @@ final class Store {
     static final String PUNISHMENTS = "roseac_ceza";
     /** Yetkililerin gunluk oyun suresi. */
     static final String DUTY = "roseac_mesai";
+    static final String ADDRESSES = "roseac_adres";
 
     private final String url;
     private final Properties login;
@@ -136,6 +138,7 @@ final class Store {
             s.execute("CREATE TABLE IF NOT EXISTS " + ReportTable.NAME + " (id " + id + ", zaman BIGINT, hedef_uuid VARCHAR(36), hedef VARCHAR(32), uuid VARCHAR(36), "
                     + "oyuncu VARCHAR(32), sebep VARCHAR(255), yer VARCHAR(128), olcum VARCHAR(128)" + end);
             s.execute("CREATE TABLE IF NOT EXISTS " + DUTY + " (gun VARCHAR(10), uuid VARCHAR(36), oyuncu VARCHAR(32), dakika INT, aktif INT, gizli INT, PRIMARY KEY (gun, uuid)" + end);
+            s.execute("CREATE TABLE IF NOT EXISTS " + ADDRESSES + " (ip VARCHAR(45) PRIMARY KEY, zaman BIGINT, tur VARCHAR(16), saglayici VARCHAR(128), ulke VARCHAR(8), risk INT" + end);
             // SQLite'ta ad dizini buyuk kucuk harf ayirmazsa kullanilabilir; MySQL'in kendi siralamasi zaten ayirmaz
             String any = mysql ? "" : " COLLATE NOCASE";
             index(s, mysql ? "roseac_ihlal_oyuncu" : "roseac_ihlal_ad", VIOLATIONS + "(oyuncu" + any + ", zaman)");
@@ -326,6 +329,49 @@ final class Store {
             }
         }
     }
+
+    // ------------------------------------------------------------------ VPN engelinin sordugu adresler
+
+    /** Eskileri siler, kalanlari okur. */
+    List<Vpn.Verdict> addresses(long since) throws SQLException, ClassNotFoundException, IOException {
+        connect();
+        List<Vpn.Verdict> out = new ArrayList<>();
+        try (Statement s = connection.createStatement()) {
+            s.executeUpdate("DELETE FROM " + ADDRESSES + " WHERE zaman<" + since);
+            try (ResultSet r = s.executeQuery("SELECT ip, tur, saglayici, ulke, risk, zaman FROM " + ADDRESSES + " ORDER BY zaman DESC LIMIT 20000")) {
+                while (r.next()) {
+                    try {
+                        out.add(new Vpn.Verdict(r.getString(1), Vpn.Kind.valueOf(r.getString(2)), r.getString(3), r.getString(4), r.getInt(5), r.getLong(6)));
+                    } catch (IllegalArgumentException ignored) {
+                        // Taninmayan tur: yeniden sorulur
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    void address(Vpn.Verdict v) throws SQLException, ClassNotFoundException, IOException {
+        connect();
+        try (PreparedStatement s = connection.prepareStatement("REPLACE INTO " + ADDRESSES + " (ip, tur, saglayici, ulke, risk, zaman) VALUES (?,?,?,?,?,?)")) {
+            s.setString(1, v.address);
+            s.setString(2, v.kind.name());
+            s.setString(3, v.provider);
+            s.setString(4, v.country);
+            s.setInt(5, v.risk);
+            s.setLong(6, v.time);
+            s.executeUpdate();
+        }
+    }
+
+    void forgetAddresses() throws SQLException, ClassNotFoundException, IOException {
+        connect();
+        try (Statement s = connection.createStatement()) {
+            s.executeUpdate("DELETE FROM " + ADDRESSES);
+        }
+    }
+
+    // ------------------------------------------------------------------ karne
 
     /** Yetkilinin sayilan isleri; kendiliginden verilen cezalarin turu bunlarin disindadir. */
     private static final String DEEDS = "('yetkili-ban', 'ip-ban', 'mute', 'uyari', 'yetkili-kick', 'kontrol', 'rapor', 'not', 'af', 'unmute')";
