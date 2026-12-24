@@ -1,5 +1,21 @@
 # Değişiklikler
 
+## 1.9.2
+
+### Düzeltilen hatalar
+- **Sunucuyu donduran kitap:** özel hazırlanmış bir kitap reklam filtresini dakikalarca kilitleyebiliyordu (1.9.0 ve 1.9.1). Güncellemen önerilir
+- Türkçe karaktersiz "çok sık" ve İngilizce "I am" yazan oyuncu haksız yere susturulmaz. Değiştirilmemiş `sohbet.yml` kendiliğinden yenilenir
+- Susturulan moderatör kendi mute'unu kaldıramaz (`roseac.admin` hariç)
+- Yetkilinin geri aldığı ban ve mute, `/ceza` menüsünde önceki ceza sayılmaz
+- Veritabanına kısa süre ulaşılamazsa ihlal ve sicil kayıtları kaybolmaz, bağlantı gelince yazılır. Açılışta ulaşılamayan MySQL dakikada bir yeniden denenir
+- `durum.yml` diske yazılamazsa değişiklik unutulmaz
+- `.Dede` gibi Bedrock adları IP adresi sanılmaz
+- Ban ya da mute kaldırıp menüyü hemen kapatınca menü yeniden açılmaz
+
+### Hız
+- Sicil ve ihlal geçmişi sorguları artık dizinden okunur: 500 bin ihlalde yaklaşık 80 ms yerine 1 ms'nin altında
+- Küfür filtresi yaklaşık iki kat hızlı
+
 ## 1.9.1
 
 ### Oyuncu dosyası menüsü

@@ -53,12 +53,17 @@ public final class Bans extends Ledger {
         return a == null || a.getAddress() == null ? "" : a.getAddress().getHostAddress();
     }
 
+    /** IP adresi mi; Bedrock adlari (".Dede") adres sanilmasin, alan adi sorgusu da yapilmasin. */
+    static boolean numeric(String s) {
+        return s.matches("\\d{1,3}(?:\\.\\d{1,3}){3}") || s.matches("[0-9a-fA-F:.]*:[0-9a-fA-F:.]*:[0-9a-fA-F:.%\\w]*");
+    }
+
     /**
      * Sunucunun kendi agi: oyuncularin gercek adresi iletilmeyen vekil (BungeeCord) arkasinda herkes ayni adresten gorunur.
      * Boyle bir adres yasaklanmaz ve yan hesap sayilmaz.
      */
     static boolean local(String ip) {
-        if (!ip.matches("[0-9a-fA-F.:]+")) {
+        if (!numeric(ip)) {
             return true;
         }
         try {

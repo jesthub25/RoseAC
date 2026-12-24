@@ -80,8 +80,22 @@ public class RecordQueriesTest {
         assertEquals("kimliginden de bulunur", 1, (int) store.causes("YeniAd", "id-Veli", 0).get("küfür"));
         assertNull(store.causes("ali", null, 2500).get("küfür"));
         assertEquals(Collections.emptyMap(), store.causes("yok", null, 0));
+        // Geri alinan ceza sayilmaz; korumanin baninin affi yetkilinin banini silmez
+        add(4000, "Ali", "Y", "unmute", "Yanlışlık");
+        assertEquals(1, (int) store.causes("ALI", null, 0).get("küfür"));
+        add(5000, "Ali", "Fly A", "gecici-ban", "Hile");
+        add(6000, "Ali", "Y", "af", "x");
+        assertEquals(1, (int) store.causes("ali", null, 0).get("hile kullanımı"));
+        add(7000, "Ali", "Y", "yetkili-ban", "Hile kullanımı");
+        add(8000, "Ali", "Y", "af", "x");
+        assertEquals(1, (int) store.causes("ali", null, 0).get("hile kullanımı"));
         try (Statement s = store.connect().createStatement()) {
             assertTrue(s.executeQuery("SELECT COUNT(*) FROM roseac_mesai").next());
+            // Buyuk veritabaninda butun tablo taranmasin
+            for (String q : new String[]{"roseac_ihlal WHERE " + store.same("oyuncu") + " AND zaman>?", "roseac_ceza WHERE " + store.same("oyuncu"), "roseac_ceza WHERE " + store.same("kontrol")}) {
+                String plan = s.executeQuery("EXPLAIN QUERY PLAN SELECT zaman, detay FROM " + q + " ORDER BY zaman DESC, id DESC LIMIT 28").getString(4);
+                assertTrue(plan, plan.startsWith("SEARCH") && !plan.contains("TEMP"));
+            }
         }
     }
 }

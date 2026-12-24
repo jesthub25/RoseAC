@@ -19,6 +19,8 @@ public final class State {
     private final Logger log;
     private final YamlConfiguration yaml = new YamlConfiguration();
     private boolean dirty;
+    /** Ayni anda iki yazma ayni gecici dosyayi bozmasin. */
+    private final Object disk = new Object();
 
     public State(File file, Logger log) {
         this.file = file;
@@ -51,8 +53,14 @@ public final class State {
         dirty = true;
     }
 
-    /** Degisiklik varsa diske yazar; arka planda cagrilir. */
+    /** Degisiklik varsa diske yazar; arka planda cagrilir. Yazilamazsa bir sonrakinde yeniden denenir. */
     public void save() {
+        synchronized (disk) {
+            write();
+        }
+    }
+
+    private void write() {
         String s;
         synchronized (this) {
             if (!dirty) {
@@ -66,6 +74,9 @@ public final class State {
             Files.write(temp, s.getBytes(StandardCharsets.UTF_8));
             Files.move(temp, file.toPath(), StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
+            synchronized (this) {
+                dirty = true;
+            }
             log.warning(file.getName() + " yazılamadı: " + e.getMessage());
         }
     }

@@ -67,7 +67,8 @@ kufur:
     - { kelime: "pezevenk*", sure: 12h, sebep: "Hakaret" }
     - { kelime: "gavat*", sure: 12h, sebep: "Hakaret" }
   # İçinde yasaklı kelime geçse de sayılmayacak sözler
-  izinli: ["sik sik"]
+  # (Türkçe karaktersiz yazılan "sık" ve İngilizce "I am" haksız yere susturulmasın)
+  izinli: ["sik sik", "cok sik", "daha sik", "en sik", "ne sik", "o kadar sik", "bu kadar sik", "ne kadar sik", "kafasina sik", "kafana sik", "i am", "am i", "am not", "I am", "am I"]
 
 # Başka sunucu adresi (site ya da IP) yazılan mesaj kimseye gitmez, yetkililere haber verilir
 reklam:

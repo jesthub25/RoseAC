@@ -102,6 +102,8 @@ public final class Log {
     /** Silme turlari arasi en az sure: arka arkaya dolan kayitlar birlikte silinir. */
     private static final long SPACING = 10_000L;
     private static final long HOUR = 3_600_000L;
+    /** Veritabanina ulasilamazken bellekte en cok bu kadar kayit bekler. */
+    private static final int KEEP = 5000;
 
     private final RoseAC plugin;
     private final Settings settings;
@@ -113,11 +115,18 @@ public final class Log {
     private final Store store;
     private final File folder;
     private volatile boolean usable;
+    /** Ayarlarda veritabani secili; ulasilamiyor olabilir. */
+    private final boolean wanted;
     private final List<Violations.Record> batch = new ArrayList<>();
     private boolean scheduled;
+    /** Veritabanina yazilamamis ihlaller; yalniz kayit is parcaciginda. */
+    private final List<Violations.Record> unsaved = new ArrayList<>();
+    /** Yazilamamis ceza kayitlari: sicil eksik kalmasin. */
+    private final List<Object[]> owed = new ArrayList<>();
     private long lastError;
     private long nextFiles;
     private volatile ScheduledFuture<?> purge;
+    private volatile ScheduledFuture<?> retry;
     private volatile boolean closing;
     /** Raporlar kayit veritabani kapaliyken de kalici olsun: o zaman kendi dosyasinda durur. */
     private Store own;
@@ -132,7 +141,7 @@ public final class Log {
         this.settings = settings;
         this.folder = new File(plugin.getDataFolder(), "kayitlar");
         boolean mysql = settings.database.equals("mysql");
-        this.usable = mysql || settings.database.equals("sqlite");
+        this.wanted = this.usable = mysql || settings.database.equals("sqlite");
         this.store = mysql ? Store.mysql(settings.mysqlHost, settings.mysqlPort, settings.mysqlDatabase, settings.mysqlUser, settings.mysqlPassword,
                 settings.keepViolations, settings.keepPunishments)
                 : Store.sqlite(new File(plugin.getDataFolder(), "kayitlar.db"), settings.keepViolations, settings.keepPunishments);
@@ -149,11 +158,36 @@ public final class Log {
                 store.connect();
             } catch (SQLException | ClassNotFoundException | IOException e) {
                 usable = false;
-                plugin.getLogger().warning("Veritabanı açılamadı, yalnızca dosyaya yazılacak: " + e.getMessage());
+                plugin.getLogger().warning("Veritabanı açılamadı, dakikada bir yeniden denenecek; o zamana kadar yalnızca dosyaya yazılacak: " + e.getMessage());
+                retry();
             }
         }
         // Sunucu kapaliyken suresi dolanlar hemen silinir
         purge();
+    }
+
+    /** Sunucudan sonra acilan MySQL: kayitlar yeniden baslatmadan devam etsin. */
+    private void retry() {
+        if (closing) {
+            return;
+        }
+        try {
+            retry = worker.schedule(() -> {
+                try {
+                    store.connect();
+                    usable = true;
+                    plugin.getLogger().info("Veritabanına bağlanıldı, kayıtlar oraya yazılıyor.");
+                    flush();
+                } catch (SQLException | ClassNotFoundException | IOException e) {
+                    retry();
+                }
+            }, 60, TimeUnit.SECONDS);
+        } catch (RejectedExecutionException ignored) {
+            // Kapaniyor
+        }
+        if (closing && retry != null) {
+            retry.cancel(false);
+        }
     }
 
     // ------------------------------------------------------------------ raporlar
@@ -286,7 +320,7 @@ public final class Log {
 
     void violation(Violations.Record r) {
         synchronized (batch) {
-            if (batch.size() < 5000) {
+            if (batch.size() < KEEP) {
                 batch.add(r);
             }
             if (scheduled) {
@@ -323,9 +357,27 @@ public final class Log {
             batch.clear();
             scheduled = false;
         }
-        if (list.isEmpty()) {
+        if (!list.isEmpty()) {
+            text(list);
+            if (wanted) {
+                unsaved.addAll(list);
+            }
+        }
+        if (unsaved.size() > KEEP) {
+            unsaved.subList(0, unsaved.size() - KEEP).clear();
+        }
+        if (!usable) {
             return;
         }
+        if (!unsaved.isEmpty() && insert(unsaved)) {
+            unsaved.clear();
+        }
+        while (!owed.isEmpty() && insert(owed.get(0))) {
+            owed.remove(0);
+        }
+    }
+
+    private void text(List<Violations.Record> list) {
         // Gece yarisi yazilan son saniyelerin satirlari kendi gunlerinin dosyasina gider
         Map<String, List<String>> days = new LinkedHashMap<>();
         SimpleDateFormat f = new SimpleDateFormat("HH:mm:ss", Locale.ROOT);
@@ -336,9 +388,17 @@ public final class Log {
         for (Map.Entry<String, List<String>> e : days.entrySet()) {
             write(e.getKey(), e.getValue());
         }
-        if (!usable) {
-            return;
-        }
+    }
+
+    /** Kaydin kendisi bozuk: yeniden denemek ise yaramaz, arkasindakileri de bekletirdi. */
+    private static boolean hopeless(Exception e) {
+        String state = e instanceof SQLException ? ((SQLException) e).getSQLState() : null;
+        return state != null && (state.startsWith("22") || state.startsWith("23") || state.startsWith("42"));
+    }
+
+    /** @return isi bitti mi; ulasilamadiysa sonra yeniden denenir */
+    private boolean insert(List<Violations.Record> list) {
+        boolean done = false;
         Connection connection = null;
         try {
             connection = store.connect();
@@ -363,8 +423,10 @@ public final class Log {
                 s.executeBatch();
             }
             connection.commit();
+            done = true;
         } catch (SQLException | ClassNotFoundException | IOException e) {
             error(e);
+            done = hopeless(e);
         }
         try {
             if (connection != null && !connection.isClosed()) {
@@ -377,6 +439,7 @@ public final class Log {
         } catch (SQLException e) {
             error(e);
         }
+        return done;
     }
 
     private void error(Exception e) {
@@ -480,24 +543,28 @@ public final class Log {
             lines.add(String.format(Locale.ROOT, "[%s] >>> CEZA %s | %s | %s | VL %.1f | %s", new SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(new Date(r.time)),
                     r.player, kind, r.check, r.vl, r.detail));
             write(Store.day(r.time), lines);
-            if (!usable) {
+            if (!wanted) {
                 return;
             }
-            try {
-                try (PreparedStatement s = store.connect().prepareStatement("INSERT INTO roseac_ceza (zaman, uuid, oyuncu, kontrol, tur, sebep, detay) VALUES (?,?,?,?,?,?,?)")) {
-                    s.setLong(1, r.time);
-                    s.setString(2, r.uuid);
-                    s.setString(3, r.player);
-                    s.setString(4, r.check);
-                    s.setString(5, kind);
-                    s.setString(6, cut(reason));
-                    s.setString(7, cut(r.detail));
-                    s.executeUpdate();
-                }
-            } catch (SQLException | ClassNotFoundException | IOException e) {
-                error(e);
+            Object[] row = {r.time, r.uuid, r.player, r.check, kind, cut(reason), cut(r.detail)};
+            if ((!usable || !owed.isEmpty() || !insert(row)) && owed.size() < KEEP) {
+                owed.add(row);
             }
         });
+    }
+
+    /** @return isi bitti mi */
+    private boolean insert(Object[] row) {
+        try (PreparedStatement s = store.connect().prepareStatement("INSERT INTO roseac_ceza (zaman, uuid, oyuncu, kontrol, tur, sebep, detay) VALUES (?,?,?,?,?,?,?)")) {
+            for (int i = 0; i < row.length; i++) {
+                s.setObject(i + 1, row[i]);
+            }
+            s.executeUpdate();
+            return true;
+        } catch (SQLException | ClassNotFoundException | IOException e) {
+            error(e);
+            return hopeless(e);
+        }
     }
 
     // ------------------------------------------------------------------ yetkili karnesi
@@ -626,8 +693,8 @@ public final class Log {
         submit(() -> {
             List<Mark> out = new ArrayList<>();
             if (usable) {
-                try (PreparedStatement s = store.connect().prepareStatement("SELECT zaman, tur, kontrol, sebep, detay, oyuncu, uuid FROM roseac_ceza WHERE LOWER(oyuncu)=? AND tur<>'rapor' ORDER BY id DESC LIMIT ?")) {
-                    s.setString(1, player.toLowerCase(Locale.ROOT));
+                try (PreparedStatement s = store.connect().prepareStatement("SELECT zaman, tur, kontrol, sebep, detay, oyuncu, uuid FROM roseac_ceza WHERE " + store.same("oyuncu") + " AND tur<>'rapor' ORDER BY zaman DESC, id DESC LIMIT ?")) {
+                    s.setString(1, player);
                     s.setInt(2, limit);
                     try (ResultSet rs = s.executeQuery()) {
                         while (rs.next()) {
@@ -656,8 +723,8 @@ public final class Log {
             flush();
             List<Group> out = new ArrayList<>();
             if (usable) {
-                try (PreparedStatement s = store.connect().prepareStatement("SELECT kontrol, COUNT(*) AS adet, MAX(vl), MAX(zaman) FROM roseac_ihlal WHERE LOWER(oyuncu)=? AND zaman>? GROUP BY kontrol ORDER BY adet DESC, kontrol")) {
-                    s.setString(1, player.toLowerCase(Locale.ROOT));
+                try (PreparedStatement s = store.connect().prepareStatement("SELECT kontrol, COUNT(*) AS adet, MAX(vl), MAX(zaman) FROM roseac_ihlal WHERE " + store.same("oyuncu") + " AND zaman>? GROUP BY kontrol ORDER BY adet DESC, kontrol")) {
+                    s.setString(1, player);
                     s.setLong(2, store.cutoff(System.currentTimeMillis()));
                     try (ResultSet rs = s.executeQuery()) {
                         while (rs.next()) {
@@ -683,7 +750,7 @@ public final class Log {
 
     /** @param check yalniz bu kontrol; hepsi icin null */
     public void history(String player, String check, int page, int size, Consumer<Page> result) {
-        String where = " FROM roseac_ihlal WHERE LOWER(oyuncu)=? AND zaman>?" + (check == null ? "" : " AND kontrol=?");
+        String where = " FROM roseac_ihlal WHERE " + store.same("oyuncu") + " AND zaman>?" + (check == null ? "" : " AND kontrol=?");
         int next = check == null ? 3 : 4;
         submit(() -> {
             flush();
@@ -699,7 +766,7 @@ public final class Log {
                 long cutoff = store.cutoff(System.currentTimeMillis());
                 int total = 0;
                 try (PreparedStatement s = connection.prepareStatement("SELECT COUNT(*)" + where)) {
-                    s.setString(1, player.toLowerCase(Locale.ROOT));
+                    s.setString(1, player);
                     s.setLong(2, cutoff);
                     if (check != null) {
                         s.setString(3, check);
@@ -711,8 +778,8 @@ public final class Log {
                 out.total = total;
                 out.pages = Math.max(1, (total + size - 1) / size);
                 out.page = Math.max(1, Math.min(page, out.pages));
-                try (PreparedStatement s = connection.prepareStatement("SELECT zaman, kontrol, vl, detay, oyuncu, uuid, ping, tps, dunya, x, y, z" + where + " ORDER BY id DESC LIMIT ? OFFSET ?")) {
-                    s.setString(1, player.toLowerCase(Locale.ROOT));
+                try (PreparedStatement s = connection.prepareStatement("SELECT zaman, kontrol, vl, detay, oyuncu, uuid, ping, tps, dunya, x, y, z" + where + " ORDER BY zaman DESC, id DESC LIMIT ? OFFSET ?")) {
+                    s.setString(1, player);
                     s.setLong(2, cutoff);
                     if (check != null) {
                         s.setString(3, check);
@@ -748,6 +815,10 @@ public final class Log {
     public void close() {
         closing = true;
         ScheduledFuture<?> p = purge;
+        if (p != null) {
+            p.cancel(false);
+        }
+        p = retry;
         if (p != null) {
             p.cancel(false);
         }

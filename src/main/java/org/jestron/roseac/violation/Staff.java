@@ -200,7 +200,7 @@ public final class Staff {
     public Result banAddress(Actor by, String wanted, long ms, String why) {
         Player p = find(wanted);
         String ip = p == null ? wanted : Bans.address(p);
-        if (p == null && !wanted.matches("[0-9a-fA-F]*[.:][0-9a-fA-F.:]+")) {
+        if (p == null && !Bans.numeric(wanted)) {
             return fail("yasak.ip-kime", "deger", wanted);
         }
         if (p != null) {
@@ -234,7 +234,7 @@ public final class Staff {
 
     /** @param what oyuncu adi, IP adresi ya da yasak numarasi (#12) */
     public Result unban(Actor by, String what, String why) {
-        boolean ip = what.matches("[0-9a-fA-F]*[.:][0-9a-fA-F.:]+") && !Bans.local(what), number = what.matches("#\\d{1,18}");
+        boolean ip = Bans.numeric(what) && !Bans.local(what), number = what.matches("#\\d{1,18}");
         if (!valid(what) && !ip && !number) {
             return fail("komut.gecersiz", "deger", what);
         }
@@ -309,6 +309,11 @@ public final class Staff {
     public Result unmute(Actor by, String what, String why) {
         if (!valid(what) && !what.matches("#\\d{1,18}")) {
             return fail("komut.gecersiz", "deger", what);
+        }
+        // Susturulan moderator kendi cezasini kaldiramaz
+        Ban own = by.top || by.sender == null ? null : plugin.mutes().of(by.name);
+        if (own != null && (own.name.equalsIgnoreCase(what) || what.equals("#" + own.id))) {
+            return fail("komut.kendin");
         }
         String reason = why == null || why.trim().isEmpty() ? "" : reason(why);
         List<Ban> ended = plugin.mutes().remove(what, by.name, reason);

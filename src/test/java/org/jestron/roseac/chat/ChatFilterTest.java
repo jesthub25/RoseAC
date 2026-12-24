@@ -37,6 +37,31 @@ public class ChatFilterTest {
     }
 
     @Test
+    public void plainKeyboardIsNotSwearing() {
+        for (String s : new String[]{"cok sik giriyorum", "ne kadar sik oynuyorsun", "Daha SIK gel", "kafasina sik", "I am here", "i am afk", "am i lagging", "sik sik olur"}) {
+            assertNull(s, f.swear(s));
+        }
+        assertNotNull(f.swear("cok sik giriyorum, siktir"));
+        assertNotNull(f.swear("çok am"));
+    }
+
+    /** Ozel hazirlanmis kitap sunucuyu bekletemez. */
+    @Test(timeout = 5000)
+    public void hugeTextIsQuick() {
+        for (String part : new String[]{" ", "a.", " .", "! ", "a!!!!", "[ ", "nokta ", "a-", "1.", "a"}) {
+            StringBuilder b = new StringBuilder(" nokta .");
+            while (b.length() < 100_000) {
+                b.append(part);
+            }
+            String s = b.append('x').toString();
+            f.swear(s);
+            f.ad(s);
+        }
+        assertEquals("play.baska.com", f.ad("gel    play   .   baska   nokta   com"));
+        assertEquals("d.e.f.g.h.baska.com", f.ad("a.b.c.d.e.f.g.h.baska.com").replaceFirst("^(?:[abc]\\.)+", ""));
+    }
+
+    @Test
     public void leavesInnocentTextAlone() {
         for (String s : new String[]{"arabam nerede", "sık sık geliyorum", "SIK DİŞİNİ", "sik sik geliyorum", "ama", "götür beni", "boksör", "klasik", "amâ", "am2", "", "merhaba", "enchanted book var mı",
                 "book satan", "4m kaldı", "saat 5 a.m. gibi", "a.m", "1.21.4 sürümü", "o a b", "w a s d", "100k para", "x: 120 y: 64 z: -300", "s.a", "a.s", "sa as", "naber :)", "kook", "hmmm", "evettttt", "looool",

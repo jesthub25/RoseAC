@@ -32,6 +32,11 @@ public final class MutesMenu extends Menu {
     }
 
     public static void show(RoseAC plugin, Player viewer, int wanted) {
+        show(plugin, viewer, wanted, null);
+    }
+
+    /** @param from yenilenen menu; bu arada kapatildiysa yeniden acilmaz */
+    private static void show(RoseAC plugin, Player viewer, int wanted, Menu from) {
         List<Ban> all = plugin.mutes().list();
         int pages = Math.max(1, (all.size() + SIZE - 1) / SIZE), page = Math.max(0, Math.min(wanted, pages - 1));
         List<Ban> rows = new ArrayList<>(all.subList(page * SIZE, Math.min(all.size(), (page + 1) * SIZE)));
@@ -42,7 +47,7 @@ public final class MutesMenu extends Menu {
                 icons.add(skull(b.uuid, plugin.messages().text("mute.menu-ad", "oyuncu", b.name), lore(plugin, b)));
             }
             Sched.player(plugin, viewer, () -> {
-                if (viewer.isOnline()) {
+                if (viewer.isOnline() && (from == null || from.getInventory().getViewers().contains(viewer))) {
                     new MutesMenu(plugin, rows, icons, page, pages, all.size()).open(viewer);
                 }
             });
@@ -96,7 +101,7 @@ public final class MutesMenu extends Menu {
             set(10 + i / 7 * 9 + i % 7, icons.get(i), k -> {
                 if (k.isShiftClick()) {
                     viewer.sendMessage(plugin.staff().unmute(new Staff.Actor(viewer), b.name, "").text);
-                    show(plugin, viewer, page);
+                    show(plugin, viewer, page, this);
                 } else {
                     MuteHistoryMenu.show(plugin, viewer, b.name, 0);
                 }

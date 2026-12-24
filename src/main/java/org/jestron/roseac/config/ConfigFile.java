@@ -31,6 +31,8 @@ public final class ConfigFile {
         SHIPPED.put("cezalar.yml", Arrays.asList(1066168258L, 2942075626L, 1298473694L, 3529251211L));
         SHIPPED.put("yardim.yml", Arrays.asList(3173601689L, 1610671581L, 866514177L, 0x101987L, 3345685813L, 860247322L, 819517429L, 3968159229L, 597502360L, 3870976862L, 2209849149L, 3886850715L));
         SHIPPED.put("vanish.yml", Arrays.asList(1612909299L, 820295128L, 3752824557L));
+        SHIPPED.put("sohbet.yml", Arrays.asList(3775415084L));
+        SHIPPED.put("ceza-menusu.yml", Arrays.asList(3677119214L));
         SHIPPED.put("kontrol.yml", Arrays.asList(1745852193L, 3951557440L, 3875477239L));
     }
 

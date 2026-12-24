@@ -36,6 +36,11 @@ public final class BansMenu extends Menu {
     }
 
     public static void show(RoseAC plugin, Player viewer, int wanted) {
+        show(plugin, viewer, wanted, null);
+    }
+
+    /** @param from yenilenen menu; bu arada kapatildiysa yeniden acilmaz */
+    private static void show(RoseAC plugin, Player viewer, int wanted, Menu from) {
         List<Ban> all = plugin.bans().list();
         int pages = Math.max(1, (all.size() + SIZE - 1) / SIZE), page = Math.max(0, Math.min(wanted, pages - 1));
         List<Ban> rows = new ArrayList<>(all.subList(page * SIZE, Math.min(all.size(), (page + 1) * SIZE)));
@@ -46,7 +51,7 @@ public final class BansMenu extends Menu {
                 icons.add(icon(plugin, b));
             }
             Sched.player(plugin, viewer, () -> {
-                if (viewer.isOnline()) {
+                if (viewer.isOnline() && (from == null || from.getInventory().getViewers().contains(viewer))) {
                     new BansMenu(plugin, rows, icons, page, pages, all.size()).open(viewer);
                 }
             });
@@ -106,6 +111,6 @@ public final class BansMenu extends Menu {
             return;
         }
         viewer.sendMessage(plugin.staff().unban(new Staff.Actor(viewer), b.number() != 0 ? "#" + b.number() : b.name, "").text);
-        show(plugin, viewer, page);
+        show(plugin, viewer, page, this);
     }
 }

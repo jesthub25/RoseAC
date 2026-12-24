@@ -1,7 +1,8 @@
 # /ceza <oyuncu> menüsü. Değiştirince: /roseac yenile
 #
 # Sebebe tıklanınca oyuncunun aynı sebepten önceki cezaları sayılır ve sıradaki ceza seçili gelir:
-# ilk sefer listenin 1. cezası, ikincide 2., son basamaktan sonra hep sonuncusu. Yetkili istersen başka basamağı da seçebilir.
+# ilk sefer listenin 1. cezası, ikincide 2., son basamaktan sonra hep sonuncusu. Yetkili isterse başka basamağı da seçebilir.
+# Yetkilinin geri aldığı ban ve mute (/unban, /unmute) önceki ceza sayılmaz.
 #
 # cezalar: uyari, kick, mute:1h, ban:7d, ban:0 (0 = süresiz)
 # simge:   Minecraft eşya adı. En fazla 28 sebep olabilir

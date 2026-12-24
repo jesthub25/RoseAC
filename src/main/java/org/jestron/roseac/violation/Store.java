@@ -17,6 +17,7 @@ import java.sql.Statement;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.HashMap;
 import java.util.Comparator;
@@ -135,7 +136,14 @@ final class Store {
             s.execute("CREATE TABLE IF NOT EXISTS " + ReportTable.NAME + " (id " + id + ", zaman BIGINT, hedef_uuid VARCHAR(36), hedef VARCHAR(32), uuid VARCHAR(36), "
                     + "oyuncu VARCHAR(32), sebep VARCHAR(255), yer VARCHAR(128), olcum VARCHAR(128)" + end);
             s.execute("CREATE TABLE IF NOT EXISTS " + DUTY + " (gun VARCHAR(10), uuid VARCHAR(36), oyuncu VARCHAR(32), dakika INT, aktif INT, gizli INT, PRIMARY KEY (gun, uuid)" + end);
-            index(s, "roseac_ihlal_oyuncu", VIOLATIONS + "(oyuncu, zaman)");
+            // SQLite'ta ad dizini buyuk kucuk harf ayirmazsa kullanilabilir; MySQL'in kendi siralamasi zaten ayirmaz
+            String any = mysql ? "" : " COLLATE NOCASE";
+            index(s, mysql ? "roseac_ihlal_oyuncu" : "roseac_ihlal_ad", VIOLATIONS + "(oyuncu" + any + ", zaman)");
+            if (!mysql) {
+                s.execute("DROP INDEX IF EXISTS roseac_ihlal_oyuncu");
+            }
+            index(s, "roseac_ceza_ad", PUNISHMENTS + "(oyuncu" + any + ", zaman)");
+            index(s, "roseac_ceza_yetkili", PUNISHMENTS + "(kontrol" + any + ", zaman)");
             index(s, "roseac_ceza_uuid", PUNISHMENTS + "(uuid, zaman)");
             index(s, "roseac_ihlal_zaman", VIOLATIONS + "(zaman)");
             index(s, "roseac_ceza_zaman", PUNISHMENTS + "(zaman)");
@@ -175,6 +183,11 @@ final class Store {
                 throw e;
             }
         }
+    }
+
+    /** Buyuk kucuk harf ayirmadan esitlik; dizini kullanir. */
+    String same(String column) {
+        return mysql ? column + "=?" : column + " COLLATE NOCASE=?";
     }
 
     // ------------------------------------------------------------------ omur
@@ -381,8 +394,8 @@ final class Store {
     List<Log.Deed> deeds(String by, int limit) throws SQLException, ClassNotFoundException, IOException {
         connect();
         List<Log.Deed> out = new ArrayList<>();
-        try (PreparedStatement s = connection.prepareStatement("SELECT zaman, tur, oyuncu, sebep, detay FROM " + PUNISHMENTS + " WHERE LOWER(kontrol)=? AND tur IN " + DEEDS + " ORDER BY id DESC LIMIT ?")) {
-            s.setString(1, by.toLowerCase(Locale.ROOT));
+        try (PreparedStatement s = connection.prepareStatement("SELECT zaman, tur, oyuncu, sebep, detay FROM " + PUNISHMENTS + " WHERE " + same("kontrol") + " AND tur IN " + DEEDS + " ORDER BY zaman DESC, id DESC LIMIT ?")) {
+            s.setString(1, by);
             s.setInt(2, limit);
             try (ResultSet r = s.executeQuery()) {
                 while (r.next()) {
@@ -399,21 +412,38 @@ final class Store {
         return out;
     }
 
-    /** Sebep (kucuk harf) -> kac kez cezalandirildi. */
+    /** Sebep (kucuk harf) -> kac kez cezalandirildi. Yetkilinin geri aldigi ban ve mute sayilmaz. */
     Map<String, Integer> causes(String player, String uuid, long since) throws SQLException, ClassNotFoundException, IOException {
         connect();
         Map<String, Integer> out = new HashMap<>();
         boolean id = uuid != null && !uuid.equals(Ban.UNKNOWN);
-        try (PreparedStatement s = connection.prepareStatement("SELECT sebep, COUNT(*) FROM " + PUNISHMENTS + " WHERE (LOWER(oyuncu)=?" + (id ? " OR uuid=?" : "") + ") AND zaman>? "
-                + "AND tur IN ('yetkili-ban', 'mute', 'oto-mute', 'uyari', 'yetkili-kick') GROUP BY sebep")) {
-            s.setString(1, player.toLowerCase(Locale.ROOT));
+        try (PreparedStatement s = connection.prepareStatement("SELECT tur, sebep FROM " + PUNISHMENTS + " WHERE (" + same("oyuncu") + (id ? " OR uuid=?" : "") + ") AND zaman>? ORDER BY zaman, id")) {
+            s.setString(1, player);
             if (id) {
                 s.setString(2, uuid);
             }
             s.setLong(id ? 3 : 2, since);
             try (ResultSet r = s.executeQuery()) {
+                String ban = null, mute = null;
                 while (r.next()) {
-                    out.merge(String.valueOf(r.getString(1)).toLowerCase(Locale.ROOT), r.getInt(2), Integer::sum);
+                    String kind = r.getString(1), why = String.valueOf(r.getString(2)).toLowerCase(Locale.ROOT);
+                    if (kind.equals("af") || kind.equals("unmute")) {
+                        String undone = kind.equals("af") ? ban : mute;
+                        if (undone != null) {
+                            out.computeIfPresent(undone, (k, n) -> n > 1 ? n - 1 : null);
+                        }
+                        ban = kind.equals("af") ? null : ban;
+                        mute = kind.equals("unmute") ? null : mute;
+                        continue;
+                    }
+                    if (Arrays.asList("yetkili-ban", "mute", "oto-mute", "uyari", "yetkili-kick").contains(kind)) {
+                        out.merge(why, 1, Integer::sum);
+                        mute = kind.endsWith("mute") ? why : mute;
+                        ban = kind.equals("yetkili-ban") ? why : ban;
+                    } else if (!Arrays.asList("kontrol", "not", "rapor").contains(kind)) {
+                        // Korumanin kendi bani: affi, yetkilinin daha onceki banini silmesin
+                        ban = null;
+                    }
                 }
             }
         }
