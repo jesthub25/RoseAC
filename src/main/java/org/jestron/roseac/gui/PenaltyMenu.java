@@ -79,7 +79,7 @@ public final class PenaltyMenu extends Menu {
     @Override
     void draw(Player viewer) {
         frame(6);
-        set(4, skull, null);
+        set(4, skull, !viewer.hasPermission("roseac.izle") ? null : k -> RecordMenu.show(plugin, viewer, name, RecordMenu.Tab.SICIL));
         if (cause != null) {
             steps(viewer);
             return;

@@ -61,14 +61,14 @@ Reach, canavar ve end kristali gibi oyuncu olmayan hedeflerde de çalışır. Ü
 | `/roseac bildirim` | Bildirimleri aç/kapat. Bildirimin üstüne gelince oyuncunun adı, pingi, canı, dünyası ve koordinatı görünür; tıklayınca yanına ışınlanırsın |
 | `/roseac ayrinti` | Her işareti anında göster |
 | `/roseac profil <oyuncu>` | Oyuncunun ihlalleri, pingi, sürümü, CPS değeri |
-| `/roseac gecmis <oyuncu> [sayfa]` | Kayıtlı ihlaller |
+| `/roseac gecmis <oyuncu>` | İhlal geçmişi menüsü: ölçüm, yer, zaman. Tıkla: olduğu yere ışınlan. Huni: hilelere göre topla. Konsolda metin |
 | `/roseac git <oyuncu>` | Oyuncunun yanına ışınlan (çıkmışsa son işaretlendiği yere) |
 | `/roseac izle <oyuncu>` | İzleyici modunda takip et. Tekrar `/roseac izle`: eski yerine ve moduna dön |
 | `/roseac dondur <oyuncu>` | Kontrol için dondur / çöz |
 | `/roseac at <oyuncu> [sebep]` | Sunucudan at |
 | `/roseac ban`, `af`, `banlar`, `bansorgu`, `vanish` | Aşağıdaki kısa komutların aynısı; onlar başka eklentideyse bunları kullan |
 | `/roseac uyar <oyuncu> [sebep]` | Ekranında uyar, siciline işle |
-| `/roseac sicil <oyuncu>` | Cezaları, uyarıları, notları |
+| `/roseac sicil <oyuncu>` | Oyuncu dosyası menüsü: sicil, ihlaller, banlar ve muteler sekmelerde. Konsolda metin |
 | `/roseac not <oyuncu> <metin>` | Siciline yalnızca yetkililerin gördüğü not |
 | `/roseac temiz <oyuncu>` | Yanlış uyarı: puanlarını sil, 10 dakika kontrol etme |
 | `/roseac raporlar` | Raporlanan oyuncular. `ustlen`, `hakli`, `asilsiz <oyuncu>` |

@@ -163,7 +163,7 @@ public final class ReportMenu extends Menu {
             set(24, item(Material.WRITABLE_BOOK, text("rapormenu.profil"), lines("rapormenu.profil-aciklama")), k -> ProfileMenu.show(plugin, viewer, d));
             set(31, item(Material.ENDER_PEARL, text("menu.git-ad"), null), k -> command(viewer, "roseac git " + s.name));
         } else if (viewer.hasPermission("roseac.izle")) {
-            set(24, item(Material.BOOK, text("menu.gecmis-ad"), lines("rapormenu.gecmis-aciklama")), k -> command(viewer, "roseac gecmis " + s.name));
+            set(24, item(Material.BOOK, text("menu.gecmis-ad"), lines("rapormenu.gecmis-aciklama")), k -> RecordMenu.show(plugin, viewer, s.name, RecordMenu.Tab.IHLAL));
         }
         // Yanlis tikla silinmesin
         set(30, item(Material.LIME_DYE, text("rapormenu.hakli"), lines("rapormenu.hakli-aciklama")), k -> close(viewer, k.isShiftClick(), Reports.End.HAKLI));

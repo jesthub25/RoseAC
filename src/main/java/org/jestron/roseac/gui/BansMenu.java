@@ -102,8 +102,7 @@ public final class BansMenu extends Menu {
                 Compat.sound(viewer, "block.note_block.bass", 1f, 0.6f);
                 return;
             }
-            viewer.closeInventory();
-            viewer.performCommand("roseac bansorgu " + b.name);
+            RecordMenu.show(plugin, viewer, b.name, RecordMenu.Tab.BAN);
             return;
         }
         viewer.sendMessage(plugin.staff().unban(new Staff.Actor(viewer), b.number() != 0 ? "#" + b.number() : b.name, "").text);

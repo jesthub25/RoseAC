@@ -9,6 +9,7 @@ import org.jestron.roseac.RoseAC;
 import org.jestron.roseac.chat.ChatGuard;
 import org.jestron.roseac.compat.Sched;
 import org.jestron.roseac.gui.ChatMenu;
+import org.jestron.roseac.gui.DeedsMenu;
 import org.jestron.roseac.gui.PenaltyMenu;
 import org.jestron.roseac.gui.StaffMenu;
 import org.jestron.roseac.server.Duty;
@@ -111,6 +112,10 @@ public final class ToolCommand implements TabExecutor {
 
     /** Yetkilinin son islemleri. */
     public static void deeds(RoseAC plugin, CommandSender s, String who) {
+        if (s instanceof Player) {
+            DeedsMenu.show(plugin, (Player) s, who);
+            return;
+        }
         plugin.log().deeds(who, 15, all -> Sched.later(plugin, () -> {
             plugin.messages().send(s, all.isEmpty() ? "karne.islem-yok" : "karne.islem-baslik", "yetkili", who);
             for (Log.Deed d : all) {

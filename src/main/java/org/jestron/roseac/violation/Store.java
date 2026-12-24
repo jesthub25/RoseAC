@@ -381,7 +381,7 @@ final class Store {
     List<Log.Deed> deeds(String by, int limit) throws SQLException, ClassNotFoundException, IOException {
         connect();
         List<Log.Deed> out = new ArrayList<>();
-        try (PreparedStatement s = connection.prepareStatement("SELECT zaman, tur, oyuncu, sebep FROM " + PUNISHMENTS + " WHERE LOWER(kontrol)=? AND tur IN " + DEEDS + " ORDER BY id DESC LIMIT ?")) {
+        try (PreparedStatement s = connection.prepareStatement("SELECT zaman, tur, oyuncu, sebep, detay FROM " + PUNISHMENTS + " WHERE LOWER(kontrol)=? AND tur IN " + DEEDS + " ORDER BY id DESC LIMIT ?")) {
             s.setString(1, by.toLowerCase(Locale.ROOT));
             s.setInt(2, limit);
             try (ResultSet r = s.executeQuery()) {
@@ -391,6 +391,7 @@ final class Store {
                     d.kind = r.getString(2);
                     d.player = r.getString(3);
                     d.reason = r.getString(4);
+                    d.detail = r.getString(5);
                     out.add(d);
                 }
             }

@@ -9,6 +9,7 @@ import org.jestron.roseac.RoseAC;
 import org.jestron.roseac.compat.Sched;
 import org.jestron.roseac.config.Punishments;
 import org.jestron.roseac.gui.BansMenu;
+import org.jestron.roseac.gui.RecordMenu;
 import org.jestron.roseac.violation.Ban;
 import org.jestron.roseac.violation.Bans;
 import org.jestron.roseac.violation.Staff;
@@ -127,6 +128,10 @@ public final class BanCommand implements TabExecutor {
     }
 
     private void info(CommandSender s, String name) {
+        if (s instanceof Player) {
+            RecordMenu.show(plugin, (Player) s, name, RecordMenu.Tab.BAN);
+            return;
+        }
         Ban now = plugin.bans().of(name);
         plugin.bans().history(name, all -> Sched.later(plugin, () -> {
             if (all == null) {

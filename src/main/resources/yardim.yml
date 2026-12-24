@@ -157,8 +157,15 @@ konular:
         simge: WRITABLE_BOOK
         metin:
           - "&7Daha önce hangi korumalara takılmış?"
-          - "&7Aynı korumadan çok kayıt varsa güçlü işarettir."
+          - "&7Menüde her ihlalin ölçümü ve yeri yazar; tıkla, ışınlan."
+          - "&7Huni: hangi hileden kaç kez. Çoksa güçlü işarettir."
         komut: "/roseac gecmis "
+      - ad: "&fSiciline bak"
+        simge: WRITTEN_BOOK
+        metin:
+          - "&7Cezaları, uyarıları, kontrolleri ve notları."
+          - "&7Banlar ve muteler aynı menüde ayrı sekmede."
+        komut: "/roseac sicil "
       - ad: "&fKayıtlar ne kadar durur"
         simge: CLOCK
         metin:

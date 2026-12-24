@@ -1642,6 +1642,17 @@ async function chatTests ({ server, run, connect, target }) {
     target.closeWindow(target.currentWindow)
     run('unmute Sessiz')
   })
+  await part('oyuncu dosyasi', async () => {
+    const from = mark(target)
+    await menu('/roseac sicil Sessiz', /Dosya: Sessiz/)
+    ok(names(target.currentWindow).some(n => /Deneme sebebi/.test(n)) && names(target.currentWindow).some(n => /feather/.test(n)), 'sicil menude')
+    await press(2)
+    ok(target.currentWindow && /Dosya: Sessiz/.test(JSON.stringify(target.currentWindow.title)), 'ihlal sekmesi')
+    await press(7)
+    await until('mute sekmesi', () => target.currentWindow.slots.slice(9, 18).some(i => i && /Deneme sebebi|kisa|Küfür/.test(JSON.stringify(i))))
+    ok(silent(target, /sicili|ihlal geçmişi/, from), 'mute sekmesi; sohbete yazilmiyor')
+    target.closeWindow(target.currentWindow)
+  })
   await part('karne', async () => {
     await menu('/karne', /karnesi/)
     ok(names(target.currentWindow).some(n => /Hedef/.test(n) && /Mute: /.test(n)), 'karnede yetkilinin sayilari')
@@ -2164,7 +2175,8 @@ async function banTests ({ server, run, connect, target, configFile, hooks, disc
     await said(target, /Yasaklı Kural girmeye çalıştı/, at)
     await refused('KURAL', /Küfür etti/)
     target.chat('/bansorgu Kural')
-    await said(target, /Kural yasaklı \(#/, at)
+    await until('dosya menusu', () => target.currentWindow && /Dosya: Kural/.test(JSON.stringify(target.currentWindow.title)) && target.currentWindow.slots.slice(9, 18).some(i => i && /red_dye/.test(i.name)))
+    target.closeWindow(target.currentWindow)
   })
 
   await part('menu', async () => {

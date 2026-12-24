@@ -40,6 +40,22 @@ public final class Log {
         public String check;
         public double vl;
         public String detail;
+        public String player;
+        public String uuid;
+        public int ping;
+        public double tps;
+        public String world;
+        public int x;
+        public int y;
+        public int z;
+    }
+
+    /** Tek hilenin toplami. */
+    public static final class Group {
+        public String check;
+        public int count;
+        public double worst;
+        public long last;
     }
 
     /** Bir gecmis sayfasi. */
@@ -47,6 +63,7 @@ public final class Log {
         public final List<Row> rows = new ArrayList<>();
         public int page;
         public int pages;
+        public int total;
     }
 
     /** Sicil satiri: ceza, uyari ya da not. */
@@ -57,6 +74,8 @@ public final class Log {
         public String by;
         public String reason;
         public String detail;
+        public String player;
+        public String uuid;
     }
 
     /** Gunluk ozet. */
@@ -548,6 +567,7 @@ public final class Log {
         public String kind;
         public String player;
         public String reason;
+        public String detail;
     }
 
     /** Yetkilinin son islemleri, yeniden eskiye; okunamazsa bos. */
@@ -606,7 +626,7 @@ public final class Log {
         submit(() -> {
             List<Mark> out = new ArrayList<>();
             if (usable) {
-                try (PreparedStatement s = store.connect().prepareStatement("SELECT zaman, tur, kontrol, sebep, detay FROM roseac_ceza WHERE LOWER(oyuncu)=? AND tur<>'rapor' ORDER BY id DESC LIMIT ?")) {
+                try (PreparedStatement s = store.connect().prepareStatement("SELECT zaman, tur, kontrol, sebep, detay, oyuncu, uuid FROM roseac_ceza WHERE LOWER(oyuncu)=? AND tur<>'rapor' ORDER BY id DESC LIMIT ?")) {
                     s.setString(1, player.toLowerCase(Locale.ROOT));
                     s.setInt(2, limit);
                     try (ResultSet rs = s.executeQuery()) {
@@ -617,6 +637,8 @@ public final class Log {
                             m.by = rs.getString(3);
                             m.reason = rs.getString(4);
                             m.detail = rs.getString(5);
+                            m.player = rs.getString(6);
+                            m.uuid = rs.getString(7);
                             out.add(m);
                         }
                     }
@@ -628,28 +650,75 @@ public final class Log {
         });
     }
 
+    /** Hile basina toplamlar, coktan aza; okunamazsa bos. */
+    public void groups(String player, Consumer<List<Group>> result) {
+        submit(() -> {
+            flush();
+            List<Group> out = new ArrayList<>();
+            if (usable) {
+                try (PreparedStatement s = store.connect().prepareStatement("SELECT kontrol, COUNT(*) AS adet, MAX(vl), MAX(zaman) FROM roseac_ihlal WHERE LOWER(oyuncu)=? AND zaman>? GROUP BY kontrol ORDER BY adet DESC, kontrol")) {
+                    s.setString(1, player.toLowerCase(Locale.ROOT));
+                    s.setLong(2, store.cutoff(System.currentTimeMillis()));
+                    try (ResultSet rs = s.executeQuery()) {
+                        while (rs.next()) {
+                            Group g = new Group();
+                            g.check = rs.getString(1);
+                            g.count = rs.getInt(2);
+                            g.worst = rs.getDouble(3);
+                            g.last = rs.getLong(4);
+                            out.add(g);
+                        }
+                    }
+                } catch (SQLException | ClassNotFoundException | IOException e) {
+                    error(e);
+                }
+            }
+            result.accept(out);
+        });
+    }
+
     public void history(String player, int page, int size, Consumer<Page> result) {
+        history(player, null, page, size, result);
+    }
+
+    /** @param check yalniz bu kontrol; hepsi icin null */
+    public void history(String player, String check, int page, int size, Consumer<Page> result) {
+        String where = " FROM roseac_ihlal WHERE LOWER(oyuncu)=? AND zaman>?" + (check == null ? "" : " AND kontrol=?");
+        int next = check == null ? 3 : 4;
         submit(() -> {
             flush();
             Page out = new Page();
+            out.page = 1;
+            out.pages = 1;
+            if (!usable) {
+                result.accept(out);
+                return;
+            }
             try {
                 Connection connection = store.connect();
                 long cutoff = store.cutoff(System.currentTimeMillis());
                 int total = 0;
-                try (PreparedStatement s = connection.prepareStatement("SELECT COUNT(*) FROM roseac_ihlal WHERE LOWER(oyuncu)=? AND zaman>?")) {
+                try (PreparedStatement s = connection.prepareStatement("SELECT COUNT(*)" + where)) {
                     s.setString(1, player.toLowerCase(Locale.ROOT));
                     s.setLong(2, cutoff);
+                    if (check != null) {
+                        s.setString(3, check);
+                    }
                     try (ResultSet rs = s.executeQuery()) {
                         total = rs.next() ? rs.getInt(1) : 0;
                     }
                 }
+                out.total = total;
                 out.pages = Math.max(1, (total + size - 1) / size);
                 out.page = Math.max(1, Math.min(page, out.pages));
-                try (PreparedStatement s = connection.prepareStatement("SELECT zaman, kontrol, vl, detay FROM roseac_ihlal WHERE LOWER(oyuncu)=? AND zaman>? ORDER BY id DESC LIMIT ? OFFSET ?")) {
+                try (PreparedStatement s = connection.prepareStatement("SELECT zaman, kontrol, vl, detay, oyuncu, uuid, ping, tps, dunya, x, y, z" + where + " ORDER BY id DESC LIMIT ? OFFSET ?")) {
                     s.setString(1, player.toLowerCase(Locale.ROOT));
                     s.setLong(2, cutoff);
-                    s.setInt(3, size);
-                    s.setInt(4, (out.page - 1) * size);
+                    if (check != null) {
+                        s.setString(3, check);
+                    }
+                    s.setInt(next, size);
+                    s.setInt(next + 1, (out.page - 1) * size);
                     try (ResultSet rs = s.executeQuery()) {
                         while (rs.next()) {
                             Row r = new Row();
@@ -657,6 +726,14 @@ public final class Log {
                             r.check = rs.getString(2);
                             r.vl = rs.getDouble(3);
                             r.detail = rs.getString(4);
+                            r.player = rs.getString(5);
+                            r.uuid = rs.getString(6);
+                            r.ping = rs.getInt(7);
+                            r.tps = rs.getDouble(8);
+                            r.world = rs.getString(9);
+                            r.x = rs.getInt(10);
+                            r.y = rs.getInt(11);
+                            r.z = rs.getInt(12);
                             out.rows.add(r);
                         }
                     }

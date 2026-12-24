@@ -241,7 +241,7 @@ public class ConfigTest {
             }
         }
         String all = code.toString();
-        for (String section : new String[]{"yasak", "vanish", "yetkilisohbet", "mute", "sohbetkontrol", "cezamenu", "karne"}) {
+        for (String section : new String[]{"yasak", "vanish", "yetkilisohbet", "mute", "sohbetkontrol", "cezamenu", "karne", "dosya"}) {
             for (String k : m.getConfigurationSection(section).getKeys(false)) {
                 assertTrue(section + "." + k, all.contains("\"" + section + "." + k + "\"") || k.endsWith("-aciklama") && all.contains("\"" + section + "." + k.replace("-aciklama", "") + "\"") || k.startsWith("kullanim-") && all.contains("\"yasak.kullanim-\" + what"));
             }
@@ -343,7 +343,7 @@ public class ConfigTest {
     public void everyUsedMessageExists() throws Exception {
         YamlConfiguration m = resource("messages.yml");
         Set<String> used = new HashSet<>();
-        java.util.regex.Pattern p = java.util.regex.Pattern.compile("\"((?:bildirim|kick|ban|komut|dondurma|menu|duzey|yardim|discord|sohbet|rapor|uyari|sicil|duyuru|bakim|kapatma|beyazliste|izleme|rapormenu|kontrol|yasak|vanish|vanishmenu|yetkilisohbet|mute|sohbetkontrol|cezamenu|karne)\\.[a-z-]*[a-z])\"");
+        java.util.regex.Pattern p = java.util.regex.Pattern.compile("\"((?:bildirim|kick|ban|komut|dondurma|menu|duzey|yardim|discord|sohbet|rapor|uyari|sicil|duyuru|bakim|kapatma|beyazliste|izleme|rapormenu|kontrol|yasak|vanish|vanishmenu|yetkilisohbet|mute|sohbetkontrol|cezamenu|karne|dosya)\\.[a-z-]*[a-z])\"");
         try (java.util.stream.Stream<java.nio.file.Path> s = Files.walk(new File("src/main/java").toPath())) {
             for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) s.filter(x -> x.toString().endsWith(".java"))::iterator) {
                 if (f.endsWith("Settings.java") || f.endsWith("Checks.java") || f.endsWith("Guide.java") || f.endsWith("ConfigFile.java") || f.endsWith("Punishments.java") || f.endsWith("BanRules.java") || f.endsWith("VanishRules.java") || f.endsWith("ChatRules.java")) {

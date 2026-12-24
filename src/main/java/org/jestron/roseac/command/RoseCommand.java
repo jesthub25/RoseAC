@@ -22,6 +22,7 @@ import org.jestron.roseac.gui.HelpMenu;
 import org.jestron.roseac.gui.LevelMenu;
 import org.jestron.roseac.gui.MainMenu;
 import org.jestron.roseac.gui.ProfileMenu;
+import org.jestron.roseac.gui.RecordMenu;
 import org.jestron.roseac.gui.ReportsMenu;
 import org.jestron.roseac.server.Reports;
 import org.jestron.roseac.violation.Alerts;
@@ -447,9 +448,14 @@ public final class RoseCommand implements TabExecutor {
         });
     }
 
+    /** Oyunda menu acilir; konsola sayfa sayfa yazilir. */
     private void history(CommandSender s, String[] a) {
         if (a.length < 2) {
-            say(s, "komut.kullanim", "kullanim", "/roseac gecmis <oyuncu> [sayfa]");
+            say(s, "komut.kullanim", "kullanim", "/roseac gecmis <oyuncu>" + (s instanceof Player ? "" : " [sayfa]"));
+            return;
+        }
+        if (s instanceof Player) {
+            RecordMenu.show(plugin, (Player) s, a[1], RecordMenu.Tab.IHLAL);
             return;
         }
         if (!plugin.log().database()) {
@@ -524,6 +530,10 @@ public final class RoseCommand implements TabExecutor {
     }
 
     private void marks(CommandSender s, String player) {
+        if (s instanceof Player) {
+            RecordMenu.show(plugin, (Player) s, player, RecordMenu.Tab.SICIL);
+            return;
+        }
         if (!plugin.log().database()) {
             say(s, "komut.kayit-kapali");
             return;

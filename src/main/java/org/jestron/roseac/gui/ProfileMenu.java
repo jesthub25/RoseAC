@@ -47,7 +47,8 @@ public final class ProfileMenu extends Menu {
             lore.add(text("menu.profil-ihlal-yok"));
         }
         set(10, item(Material.PAPER, text("menu.profil-ihlal-ad"), lore), k -> redraw(viewer));
-        set(11, item(Material.BOOK, text("menu.gecmis-ad"), null), k -> command(viewer, "gecmis " + d.name));
+        set(11, item(Material.BOOK, text("menu.gecmis-ad"), lines("menu.gecmis")), k -> RecordMenu.show(plugin, viewer, d.name, RecordMenu.Tab.IHLAL));
+        set(29, RecordMenu.plain(item(Material.WRITTEN_BOOK, text("menu.sicil-ad"), lines("menu.sicil"))), k -> RecordMenu.show(plugin, viewer, d.name, RecordMenu.Tab.SICIL));
         set(12, item(Material.ENDER_PEARL, text("menu.git-ad"), null), k -> command(viewer, "git " + d.name));
         if (viewer.hasPermission("roseac.admin")) {
             set(13, item(Material.ENDER_EYE, text("menu.izle-ad"), null), k -> command(viewer, "izle " + d.name));

@@ -65,10 +65,7 @@ public final class StaffMenu extends Menu {
         frame(6);
         for (int i = 0; i < rows.size(); i++) {
             String name = rows.get(i).name;
-            set(10 + i / 7 * 9 + i % 7, icons.get(i), k -> {
-                viewer.closeInventory();
-                ToolCommand.deeds(plugin, viewer, name);
-            });
+            set(10 + i / 7 * 9 + i % 7, icons.get(i), k -> DeedsMenu.show(plugin, viewer, name));
         }
         if (rows.isEmpty()) {
             set(22, item(Material.PAPER, text("karne.bos"), null), null);

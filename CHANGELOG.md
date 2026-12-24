@@ -1,5 +1,16 @@
 # Değişiklikler
 
+## 1.9.1
+
+### Oyuncu dosyası menüsü
+- `/roseac sicil`, `/roseac gecmis` ve `/bansorgu` artık sohbete yazmaz, menü açar. Sekmeler: sicil, ihlal geçmişi, banlar, muteler. Oyuncu çevrimdışı da olabilir
+- **Sicil:** her kayıt türüne göre simgeli; sebep, süre, yetkili, tarih ve ne kadar önce olduğu yazar. Türüne göre süzülür
+- **İhlal geçmişi:** ölçüm, ping, TPS, yer ve zaman. Sol tık ihlalin olduğu yere ışınlar, sağ tık yalnızca o hileyi gösterir. Huni, hangi hileden kaç kez yakalandığını toplar
+- **Banlar ve muteler:** sürenler Shift + tıkla kaldırılır
+- Profil menüsüne Sicil düğmesi eklendi; `/banlar`, `/ceza` ve rapor menüsünden de açılır
+- `/karne` içinde yetkilinin son işlemleri de menüde; tıklayınca oyuncunun dosyası açılır
+- Konsolda ve Discord'da eskisi gibi metin olarak durur
+
 ## 1.9.0
 
 ### Susturma (MutePlugin artık RoseAC'nin içinde)
