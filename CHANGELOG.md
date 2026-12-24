@@ -1,5 +1,10 @@
 # Değişiklikler
 
+## 1.10.1
+- Bot ayarları doluyken açılan sunucuda Discord'daki **İtiraz et** düğmesi ancak `/roseac yenile` yazınca geliyordu; artık açılışta gelir
+
+Son yayından (1.9.0) bu yana: oyuncu dosyası menüsü (1.9.1), sunucuyu donduran kitap ve haksız mute düzeltmeleri (1.9.2), VPN engeli, Discord'dan ban itirazı ve güçlenen bot (1.10.0). Ayrıntılar: CHANGELOG.md
+
 ## 1.10.0
 
 ### VPN engeli (yeni)
