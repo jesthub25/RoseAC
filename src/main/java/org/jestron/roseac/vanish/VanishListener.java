@@ -458,9 +458,11 @@ final class VanishListener implements Listener {
         }
         VanishRules r = vanish.rules();
         if (e.getAction() == Action.LEFT_CLICK_BLOCK) {
-            if (!r.touch) {
-                // Nota blogu calmasin, ejderha yumurtasi kacmasin
+            // Nota blogu calmasin, ejderha yumurtasi kacmasin. Digerlerine dokunulmaz: bu izni kapatmak kirmayi da kapatir
+            Material hit = e.getClickedBlock().getType();
+            if (!r.touch && (hit == Material.NOTE_BLOCK || hit == Material.DRAGON_EGG)) {
                 e.setUseInteractedBlock(Event.Result.DENY);
+                refuse(p, r.build ? "vanish.etkilesim-yasak" : "vanish.blok-yasak");
             }
             return;
         }
