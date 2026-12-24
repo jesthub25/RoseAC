@@ -37,6 +37,16 @@ commands:
     usage: /kontrolalani
     aliases: [kontrolalan]
     permission: roseac.admin
+  yetkilisohbet:
+    description: Yalnızca yetkililerin gördüğü sohbet
+    usage: /ys [mesaj]
+    aliases: [ys, staffchat, sc]
+    permission: roseac.yetkilisohbet
+  yetkililer:
+    description: Oyundaki yetkililer
+    usage: /yetkililer
+    aliases: [stafflist]
+    permission: roseac.yetkilisohbet
 permissions:
   roseac.admin:
     description: Bütün komutlar ve menü
@@ -51,6 +61,7 @@ permissions:
       roseac.vanish: true
       roseac.vanish.baskasi: true
       roseac.vanish.ayar: true
+      roseac.yetkilisohbet: true
   roseac.izle:
     description: Profil, geçmiş, ışınlanma ve durum
     default: op
@@ -82,6 +93,9 @@ permissions:
     default: op
   roseac.vanish.baskasi:
     description: Başka bir yetkiliyi gizleyebilir
+    default: op
+  roseac.yetkilisohbet:
+    description: Yetkili sohbetini görür ve yazar, /yetkililer
     default: op
   roseac.bakim:
     description: Bakım modunda girebilir

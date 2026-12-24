@@ -101,6 +101,30 @@ public final class YamlEditor {
         return new ArrayList<>(source.subList(from, to));
     }
 
+    /** Jar icindeki dosyadan ust seviye bir bolumu, hemen ustundeki aciklamalarla birlikte alir. */
+    static List<String> top(List<String> source, String key) {
+        int start = source.indexOf(key + ":");
+        if (start < 0) {
+            return new ArrayList<>();
+        }
+        int from = start, to = start + 1;
+        while (from > 0 && source.get(from - 1).startsWith("#")) {
+            from--;
+        }
+        while (to < source.size() && source.get(to).startsWith("  ")) {
+            to++;
+        }
+        return new ArrayList<>(source.subList(from, to));
+    }
+
+    /** Dosyanin sonuna, araya bos satir koyarak ekler. */
+    static List<String> append(List<String> source, List<String> block) {
+        List<String> out = new ArrayList<>(source);
+        out.add("");
+        out.addAll(block);
+        return out;
+    }
+
     public static List<String> set(List<String> source, String section, String key, String value) {
         List<String> lines = new ArrayList<>(source);
         int head = -1;

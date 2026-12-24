@@ -611,9 +611,10 @@ async function main () {
     })
     await legitSuite(bot, '')
     if (only) { console.log('== Yalnizca secili testler: ' + process.env.SADECE) }
-    if (process.env.SADECE === 'vanish') {
-      // Kisa yol: yalniz vanish, Discord'suz
-      await vanishTests({ server, run, connect, target, tp, F, discord: null }).catch(x => ok(false, 'Vanish: ' + (x.stack || x.message)))
+    if (process.env.SADECE === 'vanish' || process.env.SADECE === 'yetkili') {
+      // Kisa yol: yalniz vanish ya da yetkili sohbeti
+      if (process.env.SADECE === 'vanish') await vanishTests({ server, run, connect, target, tp, F, discord: null }).catch(x => ok(false, 'Vanish: ' + (x.stack || x.message)))
+      else await staffTests({ server, run, connect, target, configFile }).catch(x => ok(false, 'Yetkili sohbeti: ' + (x.stack || x.message)))
       const bad = server.lines.filter(l => /Beklenmeyen hata|Could not pass event|RoseAC.*Exception/.test(l))
       ok(!bad.length, 'konsolda eklenti hatasi yok' + (bad.length ? ': ' + bad[0] : ''))
       console.log(failures.length ? `\n== ${software} ${version}: ${failures.length} HATA\n - ` + failures.join('\n - ') : `== ${software} ${version}: TUM TESTLER GECTI`)
@@ -1541,6 +1542,128 @@ function listener () {
     said: (b, r, from = 0, ms) => until(b.username + ' <- ' + r, () => heard.get(b).slice(from).find(m => r.test(m)), ms).catch(x => { throw new Error(x.message + '\n      duyulan: ' + heard.get(b).slice(from).join(' | ').slice(0, 600)) }),
     silent: (b, r, from = 0) => !heard.get(b).slice(from).some(m => r.test(m))
   }
+}
+
+/** /ys, isaret, acik mod, vanish ile birlikte, Discord kanali. Kendi sahte Discord'unu acar. */
+async function staffTests ({ server, run, connect, target, configFile }) {
+  console.log('== Yetkili sohbeti')
+  const { listen, mark, said, silent } = listener()
+  const discord = new D.FakeDiscord(8198)
+  discord.guilds = [{ id: D.GUILD, name: 'Gül Bahçesi' }]
+  const reload = async change => {
+    fs.writeFileSync(configFile, change(fs.readFileSync(configFile, 'utf8')))
+    await server.ask('roseac yenile', /Ayarlar yenilendi/)
+  }
+  // Bolumun icindeki tek satir; alt bolumler iki bosluk iceride
+  const put = (text, section, key, value) => {
+    const at = text.search(new RegExp('^  ' + section + ':$', 'm'))
+    if (at < 0) throw new Error('bolum yok: ' + section)
+    const line = new RegExp('^    ' + key + ': .*$', 'm')
+    if (!line.test(text.slice(at))) throw new Error('ayar yok: ' + section + '.' + key)
+    return text.slice(0, at) + text.slice(at).replace(line, '    ' + key + ': ' + value)
+  }
+  const first = fs.readFileSync(configFile, 'utf8')
+  ok(/^yetkili-sohbet:$/m.test(first) && /^ {2}yetkili-sohbet:$/m.test(first) && /Kanalı yalnızca yetkili rolüne aç/.test(first), 'eski config.yml yeni bolumleri aciklamalariyla aldi')
+  run('op Hedef')
+  listen(target)
+  const civil = listen(await connect('Sivil', 25565))
+  const mod = listen(await connect('Rehber', 25565))
+  await sleep(1500)
+  run('op Rehber')
+  await sleep(500)
+
+  let a = mark(target), b = mark(mod), c = mark(civil)
+  target.chat('/ys gizli-bir &c{onek}')
+  await said(mod, /YETKİLİ » Hedef: gizli-bir &c\{onek\}/, b)
+  await said(target, /YETKİLİ » Hedef: gizli-bir/, a)
+  mod.chat('#gizli-iki')
+  await said(target, /YETKİLİ » Rehber: gizli-iki/, a)
+  mod.chat('herkese-acik #1')
+  await said(civil, /herkese-acik #1/, c)
+  ok(silent(civil, /gizli-/, c) && server.lines.some(l => /YETKİLİ » Rehber: gizli-iki/.test(l)), 'komut ve isaret: yalniz yetkililer ve konsol goruyor, normal sohbet calisiyor')
+  c = mark(civil)
+  b = mark(mod)
+  civil.chat('/ys sizma-denemesi')
+  await said(civil, /iznin yok|Unknown|permission/i, c)
+  civil.chat('#sivil-isareti')
+  await said(mod, /#sivil-isareti/, b)
+  ok(silent(mod, /sizma-denemesi|YETKİLİ/, b), 'izinsiz yazamiyor, isareti siradan mesaj')
+  run('ys konsoldan-selam')
+  await said(mod, /YETKİLİ » Konsol: konsoldan-selam/, b)
+
+  // Acik mod, vanish ve yeniden giris
+  a = mark(target)
+  c = mark(civil)
+  mod.chat('/ys')
+  await said(mod, /Yetkili sohbeti açık/, b)
+  mod.chat('gizli-uc')
+  await said(target, /YETKİLİ » Rehber: gizli-uc/, a)
+  mod.chat('/v')
+  await said(mod, /Vanish açıldı/, b)
+  mod.chat('gizli-dort')
+  await said(target, /YETKİLİ » \(gizli\) Rehber: gizli-dort/, a)
+  target.chat('/yetkililer')
+  await said(target, /yetkililer \(2\): Hedef, Rehber \(gizli\)/, a)
+  mod.chat('/v')
+  await said(mod, /Vanish kapandı|görün/, b)
+  mod.end()
+  await sleep(2500)
+  const back = listen(await connect('Rehber', 25565))
+  await said(back, /hâlâ açık/)
+  back.chat('gizli-bes')
+  await said(target, /Rehber: gizli-bes/, a)
+  back.chat('/ys')
+  await said(back, /yeniden herkese yazıyorsun/)
+  back.chat('artik-herkese')
+  await said(civil, /artik-herkese/, c)
+  ok(silent(civil, /gizli-|YETKİLİ/, c), 'acik mod vanish\'te ve yeniden giriste de sizdirmiyor')
+
+  // Discord
+  await reload(t => put(put(put(put(put(t, 'bot', 'aktif', 'true'), 'bot', 'token', `"${D.TOKEN}"`), 'bot', 'kanal', `"${D.ALERTS}"`), 'sohbet', 'kanal', `"${D.CHAT}"`), 'yetkili-sohbet', 'kanal', `"${D.STAFF}"`))
+  const end = Date.now() + 40000
+  let seen = ''
+  while (!/Yetkili sohbeti: #yetkili-sohbet/.test(seen)) {
+    if (Date.now() > end) throw new Error('kanal bulunamadi: ' + seen)
+    const from = server.lines.length
+    server.send('roseac discord')
+    await sleep(800)
+    seen = server.lines.slice(from).join('\n')
+  }
+  const inRoom = r => discord.messages.find(m => m.channel === D.STAFF && r.test(m.body.content || ''))
+  target.chat('/ys dc-gizli @everyone')
+  target.chat('dc-herkese')
+  run('ys dc-konsol')
+  const line = await until('yetkili kanali', () => inRoom(/dc-gizli/))
+  await until('genel kanal', () => discord.messages.some(m => m.channel === D.CHAT && /dc-herkese/.test(m.body.content || '')))
+  await until('konsoldan kanala', () => inRoom(/\*\*Konsol\*\*: dc-konsol/))
+  ok(line.hook && line.body.username === 'Hedef' && line.body.allowed_mentions.parse.length === 0, 'yetkili sohbeti yetkili kanalinda, yazanin adiyla')
+  ok(!discord.messages.some(m => m.channel === D.CHAT && /dc-gizli|dc-konsol/.test(m.body.content || '')) && !inRoom(/dc-herkese/), 'iki kanal karismiyor')
+  a = mark(target)
+  c = mark(civil)
+  discord.write({ id: '1001', name: 'gulyetkili', shown: 'Gül Yetkili', roles: [D.ADMIN_ROLE] }, D.STAFF, 'dcden-gizli')
+  await said(target, /YETKİLİ » \[Discord\] Gül Yetkili: dcden-gizli/, a)
+  await sleep(700)
+  ok(silent(civil, /dcden-gizli/, c), 'Discord\'dan yazilani yalniz yetkililer goruyor')
+
+  // Yanlislikla ayni kanal
+  await reload(t => put(t, 'yetkili-sohbet', 'kanal', `"${D.CHAT}"`))
+  target.chat('/ys ayni-kanal')
+  await said(target, /ayni-kanal/, a)
+  await sleep(3500)
+  ok(!discord.messages.some(m => /ayni-kanal/.test(m.body.content || '')) && server.lines.some(l => /başka bir işte de kullanılıyor/.test(l)), 'genel sohbet kanali yazilirsa kapali kaliyor ve uyariyor')
+  ok(discord.errors.length === 0, 'Discord kurallarina aykiri istek yok' + (discord.errors.length ? '\n' + [...new Set(discord.errors)].slice(0, 10).join('\n') : ''))
+
+  // Kapali
+  await reload(t => t.replace(/^(yetkili-sohbet:\n {2}aktif: )true/m, '$1false'))
+  a = mark(target)
+  c = mark(civil)
+  target.chat('/ys kapaliyken')
+  await said(target, /Yetkili sohbeti kapalı/, a)
+  target.chat('#kapaliyken-isaret')
+  await said(civil, /#kapaliyken-isaret/, c)
+  ok(true, 'ayardan kapaniyor')
+  run('deop Hedef')
+  run('deop Rehber')
 }
 
 async function vanishTests ({ server, run, connect, target, tp, F, discord }) {

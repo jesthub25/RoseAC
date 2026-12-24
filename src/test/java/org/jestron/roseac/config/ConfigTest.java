@@ -162,7 +162,9 @@ public class ConfigTest {
                     assertTrue(s.command, command.contains("case \"" + s.command.split(" ")[1] + "\""));
                 } else if (!s.command.isEmpty()) {
                     String c = s.command.substring(1).split(" ")[0];
-                    assertTrue(s.command, resource("plugin.yml").isConfigurationSection("commands." + c)
+                    YamlConfiguration own = resource("plugin.yml");
+                    assertTrue(s.command, own.isConfigurationSection("commands." + c)
+                            || own.getConfigurationSection("commands").getKeys(false).stream().anyMatch(k -> own.getStringList("commands." + k + ".aliases").contains(c))
                             || org.jestron.roseac.command.Commands.BANS.containsKey(c) || org.jestron.roseac.command.Commands.VANISH.containsKey(c));
                 }
             }
@@ -238,7 +240,7 @@ public class ConfigTest {
             }
         }
         String all = code.toString();
-        for (String section : new String[]{"yasak", "vanish"}) {
+        for (String section : new String[]{"yasak", "vanish", "yetkilisohbet"}) {
             for (String k : m.getConfigurationSection(section).getKeys(false)) {
                 assertTrue(section + "." + k, all.contains("\"" + section + "." + k + "\"") || k.startsWith("kullanim-") && all.contains("\"yasak.kullanim-\" + what"));
             }
@@ -296,6 +298,19 @@ public class ConfigTest {
         assertEquals(next, ConfigFile.hands(next));
     }
 
+    /** Eski config.yml'ye yetkili sohbeti aciklamasiyla girer. */
+    @Test
+    public void staffChatIsAddedToOldConfig() throws Exception {
+        List<String> shipped = new java.io.BufferedReader(new InputStreamReader(jar("config.yml"), StandardCharsets.UTF_8)).lines().collect(java.util.stream.Collectors.toList());
+        List<String> top = YamlEditor.top(shipped, "yetkili-sohbet"), room = YamlEditor.section(shipped, "yetkili-sohbet");
+        assertTrue(top.get(0), top.get(0).startsWith("# Yetkili sohbeti") && top.contains("  isaret: \"#\""));
+        assertTrue(room.get(0), room.get(0).startsWith("  # Oyundaki yetkili sohbeti") && room.contains("    kanal: \"\""));
+        YamlConfiguration y = new YamlConfiguration();
+        y.loadFromString(String.join("\n", YamlEditor.append(YamlEditor.addSection(Arrays.asList("discord:", "  aktif: true", "x: 1"), "discord", room), top)));
+        assertTrue(y.getBoolean("yetkili-sohbet.aktif") && y.getBoolean("discord.yetkili-sohbet.discorddan-oyuna") && y.getBoolean("discord.aktif") && y.getInt("x") == 1);
+        assertEquals("#", y.getString("yetkili-sohbet.isaret"));
+    }
+
     @Test
     public void editorKeepsComments() {
         List<String> top = YamlEditor.setTop(Arrays.asList("# a", "koruma-duzeyi: orta # not", "x: 1"), "koruma-duzeyi", "zor");
@@ -327,7 +342,7 @@ public class ConfigTest {
     public void everyUsedMessageExists() throws Exception {
         YamlConfiguration m = resource("messages.yml");
         Set<String> used = new HashSet<>();
-        java.util.regex.Pattern p = java.util.regex.Pattern.compile("\"((?:bildirim|kick|ban|komut|dondurma|menu|duzey|yardim|discord|sohbet|rapor|uyari|sicil|duyuru|bakim|kapatma|beyazliste|izleme|rapormenu|kontrol|yasak|vanish|vanishmenu)\\.[a-z-]*[a-z])\"");
+        java.util.regex.Pattern p = java.util.regex.Pattern.compile("\"((?:bildirim|kick|ban|komut|dondurma|menu|duzey|yardim|discord|sohbet|rapor|uyari|sicil|duyuru|bakim|kapatma|beyazliste|izleme|rapormenu|kontrol|yasak|vanish|vanishmenu|yetkilisohbet)\\.[a-z-]*[a-z])\"");
         try (java.util.stream.Stream<java.nio.file.Path> s = Files.walk(new File("src/main/java").toPath())) {
             for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) s.filter(x -> x.toString().endsWith(".java"))::iterator) {
                 if (f.endsWith("Settings.java") || f.endsWith("Checks.java") || f.endsWith("Guide.java") || f.endsWith("ConfigFile.java") || f.endsWith("Punishments.java") || f.endsWith("BanRules.java") || f.endsWith("VanishRules.java")) {

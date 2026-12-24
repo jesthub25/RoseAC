@@ -188,6 +188,14 @@ public final class Discord {
         }
     }
 
+    /** Yetkili sohbetine yazilan. @param p konsoldan yazildiysa null */
+    public void staff(Player p, String name, String text) {
+        Bot b = bot;
+        if (b != null) {
+            b.staff(p == null ? "" : name, p == null ? "" : p.getUniqueId().toString(), p == null ? "**" + Look.plain(name) + "**: " + Bridge.escape(text) : Bridge.escape(text));
+        }
+    }
+
     /** Giris, cikis, olum. */
     public void system(Player p, String text) {
         Bot b = bot;
@@ -358,6 +366,7 @@ public final class Discord {
                 out.add(text("satir", "ad", "Rapor kanalı", "durum", channel(b, s.reportChannel)));
             }
             out.add(text("satir", "ad", "Sohbet", "durum", s.chatChannel.isEmpty() ? text("kapali") : channel(b, s.chatChannel)));
+            out.add(text("satir", "ad", "Yetkili sohbeti", "durum", s.staffChannel.isEmpty() ? text("kapali") : channel(b, s.staffChannel)));
             out.add(text("satir", "ad", "Panel", "durum", s.panelChannel.isEmpty() ? text("kapali") : channel(b, s.panelChannel)));
             out.add(text("satir", "ad", "Konsol", "durum", !s.console ? text("kapali") : s.consoleChannel.isEmpty() ? text("webhook-acik") : channel(b, s.consoleChannel)));
             out.add(text("satir", "ad", "Eşlenen hesap", "durum", links == null ? text("kapali") : "\u00a7f" + links.size()));

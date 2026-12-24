@@ -96,6 +96,12 @@ Reach, canavar ve end kristali gibi oyuncu olmayan hedeflerde de çalışır. Ü
 | `/v`, `/vanish [oyuncu\|liste]` | Gizlen ya da görün; başkasını gizle, gizlileri listele |
 | `/v ayar` | Menü: gizliyken neler yasak, neler serbest |
 
+| Yetkili sohbeti | |
+|---|---|
+| `/ys <mesaj>` | Yalnızca yetkililerin gördüğü sohbet. Kısa yolu: mesajın başına `#` |
+| `/ys` | Açık mod: yazdığın her şey yetkili sohbetine gider, tekrar yazınca kapanır |
+| `/yetkililer` | Oyundaki yetkililer |
+
 | Rapor ve hile kontrolü | |
 |---|---|
 | `/rapor <oyuncu> <sebep>` | Herkes: oyuncuyu bildir |
@@ -120,6 +126,7 @@ Reach, canavar ve end kristali gibi oyuncu olmayan hedeflerde de çalışır. Ü
 | `roseac.vanish.gor` | op | Yalnızca gizlileri görür |
 | `roseac.vanish.ayar` | op | `/v ayar` menüsünden vanish ayarlarını değiştirir |
 | `roseac.vanish.baskasi` | op | Başka bir yetkiliyi gizler |
+| `roseac.yetkilisohbet` | op | Yetkili sohbetini görür ve yazar, `/yetkililer` |
 | `roseac.rapor` | herkes | `/rapor` kullanabilir |
 | `roseac.muaf` | kimse | Hiç kontrol edilmez. `*` izni verilenlerde de geçerli olur |
 
@@ -257,6 +264,7 @@ Token şifre gibidir: kimseyle paylaşma, sızarsa **Reset Token** ile yenile. B
 | `/konsol` | Sunucu konsolunda komut çalıştırır, çıktısını gösterir. Yazarken tamamlar, tehlikeli komutta onay ister, kısayol düğmeleri vardır |
 | Konsol kanalı | Konsol canlı akar; istersen o kanala yazılan mesaj komut olur. IP adresleri `***` görünür |
 | Sohbet köprüsü | Oyun sohbeti ile Discord kanalı bağlanır. Oyuncular kendi adı ve kafasıyla yazar; giriş, çıkış ve ölümler de düşer |
+| Yetkili sohbeti | `/ys` ile yazılanlar gizli bir Discord kanalına, oradan yazılanlar oyundaki yetkililere gider |
 | Canlı panel | Açık/kapalı, oyuncular, TPS, son 24 saat; her dakika kendini günceller |
 | `/kontrol` | baslat, liste, mesaj, kod, sure, izin, temiz, ban, iptal, istatistik, alan |
 | `/rapor` | liste, goster, ekle, ustlen, hakli, asilsiz |
@@ -288,6 +296,8 @@ Konsol rolü olan kişi sunucuda neredeyse her şeyi yapabilir. Rolü yalnızca 
 #### Sohbet köprüsü ve kanaldan konsol
 
 Botun Discord mesajlarını okuyabilmesi için bir izin gerekir: [Developer Portal](https://discord.com/developers/applications) → botun → **Bot** → **Message Content Intent** aç, sonra `/roseac yenile`. Açmazsan geri kalan her şey çalışır, yalnızca Discord'da yazılanlar oyuna gelmez.
+
+Yetkili sohbeti için `discord.yetkili-sohbet.kanal` satırına ayrı bir kanalın ID'sini yaz. O kanalı yalnızca yetkili rolüne aç: kanalı gören herkes yazılanları okur, yazabilen herkes yetkililere yazar. Genel sohbet kanalıyla aynı kanal yazılırsa kapalı kalır.
 
 1.3.0'da eklediğin bot, dosya ve webhook izinleri için `/roseac discord` içindeki davet bağlantısıyla bir kez daha eklenmeli (çıkarmana gerek yok).
 

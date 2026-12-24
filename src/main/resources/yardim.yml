@@ -600,6 +600,12 @@ konular:
           - "&7oyun sohbeti ile Discord birbirine bağlanır."
           - "&7Developer Portal > Bot > &fMessage Content Intent"
           - "&7açık olmalı."
+      - ad: "&fYetkili sohbeti Discord'da"
+        simge: GOLDEN_HELMET
+        metin:
+          - "&fdiscord.yetkili-sohbet.kanal &7satırına yalnızca"
+          - "&7yetkililerin gördüğü bir kanalın ID'sini yaz:"
+          - "&f/ys &7ile yazılanlar oraya, oradan oyuna gider."
       - ad: "&fCanlı panel"
         simge: MAP
         metin:
@@ -634,6 +640,7 @@ konular:
       - { ad: "&f/roseac at <oyuncu> [sebep]", simge: LEATHER_BOOTS, metin: ["&7Sunucudan at"], komut: "/roseac at " }
       - { ad: "&f/ban, /unban, /banlar", simge: IRON_AXE, metin: ["&7Yasakla, affet, yasaklılara bak"], ac: ban }
       - { ad: "&f/v", simge: ENDER_EYE, metin: ["&7Gizlen, tekrar yazınca görün"], ac: vanish }
+      - { ad: "&f/ys [mesaj]", simge: GOLDEN_HELMET, metin: ["&7Yalnızca yetkililerin gördüğü sohbet.", "&7Kısa yol: mesajın başına &f#", "&7Mesajsız &f/ys&7: hep oraya yaz, tekrar yazınca kapat", "&7Oyundaki yetkililer: &f/yetkililer"], komut: "/ys " }
       - { ad: "&f/roseac uyar <oyuncu> [sebep]", simge: BLAZE_POWDER, metin: ["&7Ekranında uyar, siciline işle"], komut: "/roseac uyar " }
       - { ad: "&f/roseac sicil <oyuncu>", simge: WRITTEN_BOOK, metin: ["&7Cezaları, uyarıları, notları", "&7Not ekle: /roseac not <oyuncu> <metin>"], komut: "/roseac sicil " }
       - { ad: "&f/rapormenu", simge: PAPER, metin: ["&7En çok raporlanan oyuncular", "&7ve bütün sebepleri"], ac: kontrol }
@@ -685,6 +692,10 @@ konular:
         metin:
           - "&7Gizlenir ve gizlileri görür. Yalnızca"
           - "&7görsün istersen: &froseac.vanish.gor"
+      - ad: "&froseac.yetkilisohbet"
+        simge: GOLDEN_HELMET
+        metin:
+          - "&7Yetkili sohbetini görür ve yazar."
       - ad: "&froseac.bildirim"
         simge: BELL
         metin:

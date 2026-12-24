@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Oyun sohbeti ile Discord kanali arasindaki kopru. */
+/** Oyun sohbeti ya da yetkili sohbeti ile Discord kanali arasindaki kopru. */
 final class Bridge {
 
     /** Oyundan giden tek satir. player bossa sistem satiridir (giris, cikis, olum). */
@@ -40,15 +40,22 @@ final class Bridge {
 
     private final RoseAC plugin;
     private final Rest rest;
+    /** Yetkili sohbeti mi; degilse herkesin sohbeti. */
+    private final boolean staff;
     private final Deque<Entry> queue = new ArrayDeque<>();
     /** Botun kanaldaki webhook'u; bossa daha aranmadi, "-" ise izin yok. */
     private volatile String hook = "";
     private volatile String hookChannel = "";
     private final Deque<Long> inbound = new ArrayDeque<>();
 
-    Bridge(RoseAC plugin, Rest rest) {
+    Bridge(RoseAC plugin, Rest rest, boolean staff) {
         this.plugin = plugin;
         this.rest = rest;
+        this.staff = staff;
+    }
+
+    private String channel(Settings s) {
+        return staff ? s.staffChannel : s.chatChannel;
     }
 
     void forget() {
@@ -144,20 +151,20 @@ final class Bridge {
         if (text.trim().isEmpty()) {
             return null;
         }
-        Http.Reply r = rest.call("POST", "/channels/" + s.chatChannel + "/messages",
+        Http.Reply r = rest.call("POST", "/channels/" + channel(s) + "/messages",
                 Json.object("content", Look.cut(text.trim(), 1990), "allowed_mentions", Json.object("parse", new JsonArray())));
         return r.ok() ? null : r.error();
     }
 
     /** Kanaldaki kendi webhook'unu bulur ya da acar. */
     private boolean prepare(Settings s) throws IOException {
-        if (!hookChannel.equals(s.chatChannel)) {
+        if (!hookChannel.equals(channel(s))) {
             hook = "";
-            hookChannel = s.chatChannel;
+            hookChannel = channel(s);
         }
         if (hook.isEmpty()) {
             hook = "-";
-            String path = "/channels/" + s.chatChannel + "/webhooks";
+            String path = "/channels/" + channel(s) + "/webhooks";
             Http.Reply r = rest.call("GET", path, null);
             JsonElement list = Http.parse(r.body);
             if (r.ok() && list != null && list.isJsonArray()) {
@@ -203,7 +210,12 @@ final class Bridge {
             return;
         }
         String clean = name.replaceAll("[\\p{Cntrl}\u00a7]+", "").trim();
-        String shown = plugin.messages().text("sohbet.discorddan", "ad", Messages.color(color.isEmpty() ? "&f" : "&" + color) + Look.cut(clean, 32), "mesaj", text);
+        String from = Messages.color(color.isEmpty() ? "&f" : "&" + color) + Look.cut(clean, 32);
+        if (staff) {
+            plugin.staffChat().fromDiscord(from, text);
+            return;
+        }
+        String shown = plugin.messages().text("sohbet.discorddan", "ad", from, "mesaj", text);
         Sched.later(plugin, () -> Compat.broadcast(shown), 1);
     }
 

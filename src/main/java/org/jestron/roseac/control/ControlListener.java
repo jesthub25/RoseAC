@@ -60,7 +60,7 @@ final class ControlListener implements Listener {
             return;
         }
         s = controls.by(p);
-        if (s == null || e.isCancelled()) {
+        if (s == null || e.isCancelled() || plugin.staffChat().claims(p, e.getMessage())) {
             return;
         }
         String mark = plugin.rules().publicMark, text = e.getMessage();

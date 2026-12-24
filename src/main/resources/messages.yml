@@ -154,6 +154,22 @@ vanish:
   sahte-cikis: "&e{oyuncu} oyundan ayrıldı"
   sahte-giris: "&e{oyuncu} oyuna katıldı"
 
+# /ys, /yetkililer
+yetkilisohbet:
+  # {gizli}: yazan vanish'teyse, onu görebilen yetkililere çıkan işaret
+  oyun: "&#ffb703&lYETKİLİ &8» {gizli}&#ffd166{ad}&8: &f{mesaj}"
+  discord: "&#ffb703&lYETKİLİ &8» &#8ea1ff[Discord] {ad}&8: &f{mesaj}"
+  gizli: "&8(gizli) "
+  konsol: "Konsol"
+  acildi: "{onek}&aYetkili sohbeti açık: &7yazdığın her şeyi yalnızca yetkililer görür. Kapatmak için: &f/ys"
+  kapandi: "{onek}&7Yetkili sohbeti kapandı, yeniden &fherkese &7yazıyorsun."
+  ipucu: "{onek}&7Tek mesaj için: &f/ys <mesaj> &7ya da &f{isaret}mesaj"
+  hala-acik: "{onek}&eYetkili sohbetin hâlâ açık: &7yazdıkların yalnızca yetkililere gider. Kapatmak için: &f/ys"
+  kapali: "{onek}&cYetkili sohbeti kapalı. &7config.yml > yetkili-sohbet > aktif: true"
+  yetkililer: "{onek}&7Oyundaki yetkililer (&f{adet}&7): &f{oyuncular}"
+  yetkili-yok: "{onek}&7Oyunda yetkili yok."
+  ayrac: "&7, &f"
+
 # /v ayar menüsü. Değişiklik vanish.yml dosyasına yazılır
 vanishmenu:
   baslik: "{baslik} &8• &0Vanish ayarları"
@@ -309,6 +325,7 @@ komut:
     - "&f/unban <oyuncu> &8- &7Yasağı kaldır"
     - "&f/banlar &8- &7Yasaklılar, &f/bansorgu <oyuncu> &7eski yasakları, &f/banip &7IP yasağı"
     - "&f/v &8- &7Gizlen (vanish), tekrar yazınca görün; &f/v ayar &7neler yasak"
+    - "&f/ys [mesaj] &8- &7Yetkili sohbeti, &f/yetkililer &7oyundaki yetkililer"
     - "&f/roseac uyar <oyuncu> [sebep] &8- &7Ekranında uyar, siciline işle"
     - "&f/roseac sicil <oyuncu> &8- &7Cezaları, uyarıları, notları"
     - "&f/roseac not <oyuncu> <metin> &8- &7Siciline yetkili notu ekle"

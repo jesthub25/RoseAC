@@ -17,7 +17,8 @@ const CHAT = '900000000000000012'
 const PANEL = '900000000000000013'
 const REPORT = '900000000000000014'
 const CONSOLE_ROLE = '900000000000000015'
-const NAMES = { [ALERTS]: 'uyarilar', [PUNISH]: 'cezalar', [CONSOLE]: 'konsol', [CHAT]: 'sohbet', [PANEL]: 'durum', [REPORT]: 'raporlar' }
+const STAFF = '900000000000000016'
+const NAMES = { [STAFF]: 'yetkili-sohbet', [ALERTS]: 'uyarilar', [PUNISH]: 'cezalar', [CONSOLE]: 'konsol', [CHAT]: 'sohbet', [PANEL]: 'durum', [REPORT]: 'raporlar' }
 
 class FakeDiscord {
   constructor (port) {
@@ -33,7 +34,7 @@ class FakeDiscord {
     this.presences = []
     this.closes = []
     this.reactions = []
-    this.hook = null
+    this.hooks = {}
     this.denyIntents = false
     this.intents = -1
     this.replies = new Map() // etkilesim -> [cevaplar]
@@ -191,17 +192,18 @@ class FakeDiscord {
     }
     if (req.headers.authorization !== 'Bot ' + TOKEN) return send(401, { message: '401: Unauthorized', code: 0 })
     if ((m = path.match(/^\/webhooks\/(\d+)\/([^/]+)$/)) && req.method === 'POST') {
-      if (!this.hook || m[2] !== this.hook.token) return send(404, { message: 'Unknown Webhook', code: 10015 })
+      const room = Object.keys(this.hooks).find(c => this.hooks[c].token === m[2])
+      if (!room) return send(404, { message: 'Unknown Webhook', code: 10015 })
       if (!body.username || body.username.length > 80 || /discord|clyde/i.test(body.username)) this.bad('webhook adi ' + body.username)
       if (!body.content || body.content.length > 2000) this.bad('webhook icerigi')
-      this.messages.push({ id: this.id(), channel: CHAT, body, edits: 0, hook: true })
+      this.messages.push({ id: this.id(), channel: room, body, edits: 0, hook: true })
       return send(204)
     }
     if ((m = path.match(/^\/channels\/(\d+)\/webhooks$/))) {
-      if (req.method === 'GET') return send(200, this.hook ? [this.hook] : [])
-      if (m[1] !== CHAT || !/^data:image\/png/.test(body.avatar)) this.bad('webhook acma ' + m[1])
-      this.hook = { id: '77', name: body.name, token: 'sohbet-anahtari', application_id: APP }
-      return send(200, this.hook)
+      if (req.method === 'GET') return send(200, this.hooks[m[1]] ? [this.hooks[m[1]]] : [])
+      if (![CHAT, STAFF].includes(m[1]) || !/^data:image\/png/.test(body.avatar)) this.bad('webhook acma ' + m[1])
+      this.hooks[m[1]] = { id: '77', name: body.name, token: 'anahtar-' + m[1], application_id: APP }
+      return send(200, this.hooks[m[1]])
     }
     if ((m = path.match(/^\/channels\/(\d+)\/messages\/(\d+)\/reactions\/([^/]+)\/@me$/)) && req.method === 'PUT') { this.reactions.push([m[2], decodeURIComponent(m[3])]); return send(204) }
     if (path === '/guilds/' + GUILD) {
@@ -304,4 +306,4 @@ class FakeDiscord {
   close () { this.wss.close(); this.server.close() }
 }
 
-module.exports = { FakeDiscord, TOKEN, APP, GUILD, ALERTS, PUNISH, CLOSED, LINK_ROLE, ADMIN_ROLE, VIEW_ROLE, CONSOLE, CHAT, PANEL, REPORT, CONSOLE_ROLE }
+module.exports = { FakeDiscord, TOKEN, APP, GUILD, ALERTS, PUNISH, CLOSED, LINK_ROLE, ADMIN_ROLE, VIEW_ROLE, CONSOLE, CHAT, PANEL, REPORT, STAFF, CONSOLE_ROLE }

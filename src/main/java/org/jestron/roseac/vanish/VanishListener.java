@@ -227,7 +227,7 @@ final class VanishListener implements Listener {
     public void onChat(AsyncPlayerChatEvent e) {
         Player p = e.getPlayer();
         String mark = vanish.rules().chatMark, text = e.getMessage();
-        if (mark.isEmpty() || !vanish.is(p) || plugin.controls().by(p) != null) {
+        if (mark.isEmpty() || !vanish.is(p) || plugin.controls().by(p) != null || plugin.staffChat().claims(p, text)) {
             return;
         }
         if (text.startsWith(mark) && text.length() > mark.length()) {

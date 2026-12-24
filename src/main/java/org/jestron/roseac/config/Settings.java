@@ -25,7 +25,7 @@ import java.util.stream.Collectors;
 public final class Settings {
 
     /** discord altindaki bolumler. */
-    static final List<String> SECTIONS = Arrays.asList("ban", "bot", "konsol", "sohbet", "panel", "rapor", "izleme");
+    static final List<String> SECTIONS = Arrays.asList("ban", "bot", "konsol", "sohbet", "yetkili-sohbet", "panel", "rapor", "izleme");
 
     /** duzeyler/ icindeki kullanilan dosyanin adi. */
     public final String level;
@@ -111,6 +111,14 @@ public final class Settings {
     public final boolean chatFaces;
     public final boolean chatJoins;
     public final boolean chatDeaths;
+
+    /** Yetkili sohbeti; isaret bossa yalniz /ys ile yazilir. */
+    public final boolean staffChat;
+    public final String staffMark;
+    public final boolean staffConsole;
+    /** Yetkili sohbetinin Discord kanali; bossa yalniz oyunda. */
+    public final String staffChannel;
+    public final boolean staffIn;
 
     public final String panelChannel;
     public final String panelName;
@@ -212,6 +220,17 @@ public final class Settings {
         chatJoins = y.getBoolean("discord.sohbet.giris-cikis");
         chatDeaths = y.getBoolean("discord.sohbet.olum");
         panelChannel = id(y, "discord.panel.kanal", log);
+        staffChat = y.getBoolean("yetkili-sohbet.aktif");
+        String mark = y.getString("yetkili-sohbet.isaret");
+        staffMark = mark == null ? "" : mark.trim();
+        staffConsole = y.getBoolean("yetkili-sohbet.konsol");
+        String room = staffChat ? id(y, "discord.yetkili-sohbet.kanal", log) : "";
+        if (!room.isEmpty() && Arrays.asList(chatChannel, consoleChannel, panelChannel).contains(room)) {
+            log.warning("config.yml: discord.yetkili-sohbet.kanal başka bir işte de kullanılıyor (sohbet, konsol ya da panel). Yetkililerin yazdıkları oraya düşmesin diye kapatıldı, ayrı bir kanal yaz.");
+            room = "";
+        }
+        staffChannel = room;
+        staffIn = y.getBoolean("discord.yetkili-sohbet.discorddan-oyuna") && !staffChannel.isEmpty();
         String shown = String.valueOf(y.getString("discord.panel.ad")).trim();
         panelName = shown.isEmpty() || shown.equals("null") ? "Sunucu" : shown;
         String address = y.getString("discord.panel.adres");
@@ -336,17 +355,17 @@ public final class Settings {
 
     /** Botun yazacagi butun kanallar. */
     public Set<String> botChannels() {
-        Set<String> out = new LinkedHashSet<>(Arrays.asList(botAlertChannel, botPunishChannel, banPosts ? banChannel : "", reports ? reportChannel : "", consoleChannel, chatChannel, panelChannel));
+        Set<String> out = new LinkedHashSet<>(Arrays.asList(botAlertChannel, botPunishChannel, banPosts ? banChannel : "", reports ? reportChannel : "", consoleChannel, chatChannel, staffChannel, panelChannel));
         out.remove("");
         return out;
     }
 
     /** Mesaj icerigini okumak gerekiyor mu (Discord'da ayrica acilmasi gereken izin). */
     public boolean readsMessages() {
-        return chatIn || consoleWrite;
+        return chatIn || staffIn || consoleWrite;
     }
 
-    /** Eski surumden gecis: Discord'un yeni alt bolumleri dosyada yoksa aciklamalariyla eklenir; var olan satirlara dokunulmaz. */
+    /** Eski surumden gecis: yeni bolumler dosyada yoksa aciklamalariyla eklenir; var olan satirlara dokunulmaz. */
     private static void addSections(JavaPlugin plugin) throws IOException, InvalidConfigurationException {
         Path f = new File(plugin.getDataFolder(), "config.yml").toPath();
         List<String> lines = Files.readAllLines(f, StandardCharsets.UTF_8);
@@ -358,7 +377,11 @@ public final class Settings {
                 missing.add(s);
             }
         }
-        if (missing.isEmpty() || !own.isConfigurationSection("discord")) {
+        if (!own.isConfigurationSection("discord")) {
+            missing.clear();
+        }
+        boolean chat = !own.isSet("yetkili-sohbet");
+        if (missing.isEmpty() && !chat) {
             return;
         }
         List<String> jar;
@@ -369,9 +392,13 @@ public final class Settings {
         for (String s : missing) {
             next = YamlEditor.addSection(next, "discord", YamlEditor.section(jar, s));
         }
+        if (chat) {
+            next = YamlEditor.append(next, YamlEditor.top(jar, "yetkili-sohbet"));
+            missing.add(0, "yetkili-sohbet");
+        }
         new YamlConfiguration().loadFromString(String.join("\n", next));
         Files.write(f, next, StandardCharsets.UTF_8);
-        plugin.getLogger().info("config.yml: yeni Discord ayarları eklendi: " + String.join(", ", missing));
+        plugin.getLogger().info("config.yml: yeni ayarlar eklendi: " + String.join(", ", new LinkedHashSet<>(missing)));
     }
 
     /** Secilen koruma duzeyini config.yml dosyasina yazar; yorumlar korunur. */

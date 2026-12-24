@@ -61,6 +61,15 @@ kayit:
     kullanici: root
     sifre: ""
 
+# Yetkili sohbeti: /ys <mesaj>, ya da mesajın başına işareti koy. /ys tek başına: yazdığın her şey oraya gider, tekrar yazınca kapanır.
+# İzin: roseac.yetkilisohbet (OP'larda var). Discord kanalına bağlamak için aşağıda: discord > yetkili-sohbet
+yetkili-sohbet:
+  aktif: true
+  # Boş bırakırsan yalnızca /ys ile yazılır
+  isaret: "#"
+  # Konsola da yazılsın
+  konsol: true
+
 # Discord bağlantısı. İki yol var:
 #  1) Webhook (kolay, yalnızca kayıt düşer): kanal ayarları > Entegrasyonlar > Webhook > URL'yi kopyala, aşağıya yapıştır, aktif: true yap
 #  2) Bot (düğmeler, komutlar, hesap eşleme): aşağıdaki bot bölümü
@@ -168,6 +177,14 @@ discord:
     oyuncu-gorunumu: true
     giris-cikis: true
     olum: true
+
+  # Oyundaki yetkili sohbeti (/ys) bir Discord kanalına bağlansın
+  # DİKKAT: O kanalı gören herkes yazılanları okur, yazabilen herkes yetkililere yazar. Kanalı yalnızca yetkili rolüne aç
+  yetkili-sohbet:
+    # Yukarıdaki kanallardan ayrı, gizli bir kanal (boş = yalnızca oyunda)
+    kanal: ""
+    # Message Content Intent gerekir (yukarıdaki sohbet bölümüne bak)
+    discorddan-oyuna: true
 
   # Kendini güncelleyen canlı durum mesajı: açık/kapalı, oyuncular, TPS, grafik
   panel:

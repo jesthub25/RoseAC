@@ -40,6 +40,7 @@ import org.jestron.roseac.server.Gate;
 import org.jestron.roseac.server.OpWatch;
 import org.jestron.roseac.server.Reports;
 import org.jestron.roseac.server.State;
+import org.jestron.roseac.server.StaffChat;
 import org.jestron.roseac.vanish.Vanish;
 import org.jestron.roseac.vanish.VanishOption;
 import org.jestron.roseac.vanish.VanishRules;
@@ -102,6 +103,7 @@ public final class RoseAC extends JavaPlugin {
     private Vanish vanish;
     private Commands commands;
     private ChatListener chat;
+    private StaffChat staffChat;
 
     private final List<Connection> pinged = new ArrayList<>();
     private long lastError;
@@ -146,6 +148,7 @@ public final class RoseAC extends JavaPlugin {
         listenChat();
         vanish = new Vanish(this);
         controls = new Controls(this);
+        staffChat = new StaffChat(this);
 
         getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
         getServer().getPluginManager().registerEvents(new WorldListener(this), this);
@@ -155,6 +158,7 @@ public final class RoseAC extends JavaPlugin {
         command(new ReportCommand(this), "rapor", "rapormenu");
         command(new ControlCommand(this), "kontrol", "itiraf", "temiz");
         command(new AreaCommand(this), "kontrolalani");
+        command(staffChat, "yetkilisohbet", "yetkililer");
         commands = new Commands(this);
         commands.register();
         if (!staff.foreign()) {
@@ -301,6 +305,7 @@ public final class RoseAC extends JavaPlugin {
         discord.reload();
         bans.reload();
         listenChat();
+        staffChat.listen();
         vanish.reload();
         commands.settle(false);
         health = new Health(settings.minTps);
@@ -569,6 +574,11 @@ public final class RoseAC extends JavaPlugin {
     /** vanish.yml */
     public VanishRules vanishRules() {
         return vanishRules;
+    }
+
+    /** Yetkili sohbeti. */
+    public StaffChat staffChat() {
+        return staffChat;
     }
 
     /** Yasaklar. */

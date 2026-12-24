@@ -1,5 +1,14 @@
 # Değişiklikler
 
+## 1.8.0
+
+- **Yeni: yetkili sohbeti.** `/ys <mesaj>` ya da mesajın başına `#`. Yalnızca `roseac.yetkilisohbet` izni olanlar görür
+- `/ys` tek başına: yazdığın her şey yetkili sohbetine gider, tekrar yazınca kapanır. Açıkken çıkıp girersen hatırlatır
+- Vanish'teyken ve hile kontrolü yaparken de çalışır. Adın geçerse ses çalar
+- Discord: `discord.yetkili-sohbet.kanal` ile gizli bir kanala iki yönlü bağlanır. Genel sohbet, konsol ya da panel kanalı yazılırsa kapalı kalır
+- **Yeni: `/yetkililer`**, oyundaki yetkililer. Vanish'tekileri yalnızca görebilenlere gösterir
+- Ayarlar `config.yml` > `yetkili-sohbet`. Eski `config.yml` dosyasına yeni bölümler kendiliğinden eklenir
+
 ## 1.7.2
 
 - **Yeni: `/v ayar` menüsü.** Vanish'te neyin yasak olduğu tek tıkla değişir: blok, kapı ve düğme, fırlatma, oyuncuya ve canavara vurma, eşya alma ve atma, hasar, sohbet. Uçuş, sessiz sandık, sahte giriş çıkış mesajı, oyuna gizli girme ve yetkililere haber de aynı menüde

@@ -54,6 +54,7 @@ final class Bot implements Gateway.Watcher {
     final Console console;
     final Panel panel;
     private final Bridge bridge;
+    private final Bridge staffBridge;
     private final Alarm alarm;
     /** Sunucudaki roller: rengi, sirasi ve yonetici olup olmadigi. */
     private final Map<String, Role> roles = new ConcurrentHashMap<>();
@@ -108,7 +109,8 @@ final class Bot implements Gateway.Watcher {
         this.controls = new ControlCards(rest);
         this.console = new Console(plugin);
         this.panel = new Panel(plugin, rest);
-        this.bridge = new Bridge(plugin, rest);
+        this.bridge = new Bridge(plugin, rest, false);
+        this.staffBridge = new Bridge(plugin, rest, true);
         this.alarm = new Alarm(plugin, this);
         this.reading = s.readsMessages();
         this.desk = new Desk(this);
@@ -133,6 +135,7 @@ final class Bot implements Gateway.Watcher {
             channels.clear();
         }
         bridge.forget();
+        staffBridge.forget();
         console.tune(plugin.settings().console);
         if (state == State.READY || state == State.NO_GUILD) {
             run(this::setup);
@@ -211,9 +214,10 @@ final class Bot implements Gateway.Watcher {
         Settings s = plugin.settings();
         String channel = Json.text(m, "channel_id");
         JsonObject member = Json.child(m, "member");
-        if (s.chatIn && channel.equals(s.chatChannel)) {
+        boolean staff = s.staffIn && channel.equals(s.staffChannel);
+        if (staff || s.chatIn && channel.equals(s.chatChannel)) {
             String nick = Json.text(member, "nick"), shown = Json.text(author, "global_name");
-            bridge.received(m, !nick.isEmpty() ? nick : shown.isEmpty() ? Json.text(author, "username") : shown, color(Json.list(member, "roles")));
+            (staff ? staffBridge : bridge).received(m, !nick.isEmpty() ? nick : shown.isEmpty() ? Json.text(author, "username") : shown, color(Json.list(member, "roles")));
         } else if (s.consoleWrite && channel.equals(s.consoleChannel) && !Json.text(m, "content").trim().isEmpty()) {
             desk.typed(m);
         }
@@ -382,7 +386,7 @@ final class Bot implements Gateway.Watcher {
 
     String invite() {
         Settings s = plugin.settings();
-        long p = PERMISSIONS | (s.botLinkRole.isEmpty() ? 0 : MANAGE_ROLES) | (s.chatOut && s.chatFaces ? MANAGE_WEBHOOKS : 0);
+        long p = PERMISSIONS | (s.botLinkRole.isEmpty() ? 0 : MANAGE_ROLES) | ((s.chatOut || !s.staffChannel.isEmpty()) && s.chatFaces ? MANAGE_WEBHOOKS : 0);
         return app.isEmpty() ? "" : "https://discord.com/oauth2/authorize?client_id=" + app + "&scope=bot+applications.commands&permissions=" + p;
     }
 
@@ -425,6 +429,12 @@ final class Bot implements Gateway.Watcher {
                 String error = bridge.flush(s);
                 if (error != null) {
                     broken(s.chatChannel, error);
+                }
+            }
+            if (usable(s.staffChannel)) {
+                String error = staffBridge.flush(s);
+                if (error != null) {
+                    broken(s.staffChannel, error);
                 }
             }
             if (usable(s.panelChannel)) {
@@ -475,6 +485,13 @@ final class Bot implements Gateway.Watcher {
         Settings s = plugin.settings();
         if (s.chatOut && state != State.FAILED) {
             bridge.say(player, uuid, text);
+        }
+    }
+
+    /** Yetkili sohbetinden Discord'a. */
+    void staff(String player, String uuid, String text) {
+        if (!plugin.settings().staffChannel.isEmpty() && state != State.FAILED) {
+            staffBridge.say(player, uuid, text);
         }
     }
 
