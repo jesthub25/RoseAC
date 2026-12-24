@@ -9,6 +9,7 @@ import org.jestron.roseac.config.Settings;
 import org.jestron.roseac.control.Session;
 import org.jestron.roseac.server.Reports;
 import org.jestron.roseac.violation.Ban;
+import org.jestron.roseac.violation.Mutes;
 import org.jestron.roseac.violation.ReportTable.Suspect;
 import org.jestron.roseac.violation.Violations;
 
@@ -159,6 +160,49 @@ public final class Discord {
             b.run(() -> b.post(s.banChannel, m, null));
         } else if (!hook) {
             webhook.ban(embed);
+        }
+    }
+
+    /** Verilen susturma; numarasi veritabanina yazilinca belli olur. */
+    public void mute(Ban b) {
+        Settings s = plugin.settings();
+        Bot x = bot;
+        if (x != null) {
+            x.cards.note(b.name, "\uD83D\uDD07 Susturuldu: **" + Look.plain(b.reason) + "** (" + Look.plain(b.by) + ")", true);
+        }
+        if (!s.mutePosts || !s.muteAuto && b.source.equals(Mutes.FILTER)) {
+            return;
+        }
+        Runnable post = () -> mutes(MuteCards.given(plugin.settings(), b), Look.row(Look.button(Look.GRAY_BUTTON, "Geçmiş", "\uD83D\uDCDC", "mute|" + b.name + "|bilgi"),
+                Look.button(Look.GREEN_BUTTON, "Susturmayı kaldır", "\uD83D\uDD0A", "unmute|" + b.name)), b);
+        if (plugin.isEnabled()) {
+            worker.schedule(post, 700, TimeUnit.MILLISECONDS);
+        } else {
+            post.run();
+        }
+    }
+
+    /** @param expired suresi doldu; degilse biri kaldirdi */
+    public void unmute(Ban b, boolean expired) {
+        Settings s = plugin.settings();
+        if (s.mutePosts && (expired ? s.muteExpired : s.muteLifted)) {
+            mutes(MuteCards.lifted(s, b, expired), Look.row(Look.button(Look.GRAY_BUTTON, "Geçmiş", "\uD83D\uDCDC", "mute|" + b.name + "|bilgi")), b);
+        }
+    }
+
+    /** Kendi webhook'u ya da kanali varsa oraya; yoksa banlarin gittigi yere. */
+    private void mutes(JsonObject embed, JsonObject buttons, Ban b) {
+        Settings s = plugin.settings();
+        Bot x = bot;
+        boolean own = !s.muteChannel.isEmpty() && x != null && x.usable(s.muteChannel);
+        if (own) {
+            JsonObject m = s.botButtons ? Look.message(embed, buttons) : Look.message(embed);
+            x.run(() -> x.post(s.muteChannel, m, null));
+        }
+        if (!s.muteWebhook.isEmpty()) {
+            webhook.mute(embed);
+        } else if (!own) {
+            bans(embed, buttons, b, "");
         }
     }
 

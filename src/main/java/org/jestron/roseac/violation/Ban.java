@@ -20,6 +20,8 @@ public final class Ban {
     public String by = "";
     /** Nereden verildi: Oyun, Konsol, Discord, Hile kontrolü ya da yakalayan kontrolun adi. */
     public String source = "";
+    /** Susturmada cezaya yol acan ileti; yoksa bos. */
+    public String message = "";
     public long time;
     /** Bittigi an; 0 = suresiz. */
     public long until;

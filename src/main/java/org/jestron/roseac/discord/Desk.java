@@ -48,9 +48,9 @@ final class Desk {
     private static final int PAGE = 10;
     /** Bir sey degistirenler: yetkili ister, cevabi herkese gorunur. */
     private static final List<String> CHANGES = Arrays.asList("dondur", "at", "ban", "af", "sifirla", "muaf", "duzey", "uyar", "not", "temiz", "duyuru", "mesaj", "yenile",
-            "bakim", "kapat", "kapatma-iptal", "yenihesap", "opal", "beyazliste");
+            "bakim", "kapat", "kapatma-iptal", "yenihesap", "opal", "beyazliste", "sohbet", "unmute");
     /** Alt komutlari olan ust komutlar. */
-    private static final List<String> GROUPS = Arrays.asList("kontrol", "rapor", "yasak", "vanish");
+    private static final List<String> GROUPS = Arrays.asList("kontrol", "rapor", "yasak", "vanish", "mute");
     /** Bu ust komutlarin altinda yalniz bakanlar; gerisi yetkili ister. */
     private static final List<String> LOOKS = Arrays.asList("liste", "istatistik", "goster", "bilgi");
     /** Cevabi yalniz isteyene gorunen kontrol isleri: kod ve ara islemler. */
@@ -163,10 +163,14 @@ final class Desk {
                         sub("beyazliste", "Beyaz liste", pick("islem", "Ne yapılsın", true, "Listele", "liste", "Ekle", "ekle", "Çıkar", "cikar", "Aç", "ac", "Kapat", "kapat"),
                                 option(3, "oyuncu", "Ekle ve çıkar için oyuncu adı", false, false)),
                         sub("banlar", "Yasaklı oyuncular", option(4, "sayfa", "Sayfa numarası", false, false)),
+                        sub("sohbet", "Oyun sohbetini kilitle, yavaşlat ya da temizle", pick("islem", "Ne yapılsın", true, "Kilitle", "kilitle", "Aç", "ac", "Temizle", "temizle", "Yavaş mod", "yavas"),
+                                option(4, "saniye", "Yavaş modda iki mesaj arası (0 = kapat, boş = 5)", false, false)),
+                        sub("karne", "Yetkililerin yaptıkları ve oyun süreleri", pick("sure", "Ne kadar geriye", false, "Son 7 gün", "7", "Son 30 gün", "30", "Hepsi", "0")),
                         sub("yenihesap", "Hiç oynamamış hesapların girişini durdur", option(3, "sure", "Örnek: 10m, 1h. 0 = serbest bırak", false, false)))),
                 Json.object("type", 1, "name", "kontrol", "description", "Hile kontrolü (SS)", "options", ControlDesk.controlCommands(player)),
                 Json.object("type", 1, "name", "rapor", "description", "Oyuncu raporları", "options", ControlDesk.reportCommands(player)),
                 Json.object("type", 1, "name", "yasak", "description", "Ban sistemi: yasakla, affet, listele", "options", BanDesk.banCommands(player)),
+                Json.object("type", 1, "name", "mute", "description", "Susturma: sustur, kaldır, listele", "options", BanDesk.muteCommands(player)),
                 Json.object("type", 1, "name", "vanish", "description", "Gizli yetkililer", "options", BanDesk.vanishCommands(player)),
                 Json.object("type", 1, "name", "sunucu", "description", "Sunucu açık mı, kimler oyunda"),
                 Json.object("type", 1, "name", "bagla", "description", "Discord hesabını Minecraft hesabınla eşle",
@@ -234,7 +238,7 @@ final class Desk {
         }
         boolean turning = type == 3 && ((action.equals("gecmis") || action.equals("banlar")) && !extra.isEmpty() || action.equals("onayla") || action.equals("vazgec"));
         // Bakma cevaplari yalniz sorana, degistiren komutlar herkese gorunur
-        boolean hidden = !(type == 2 && changes(action, extra) && !action.equals("not") && !(grouped(action) && QUIET.contains(extra)) || Arrays.asList("af", "opal", "yenihesap", "sunucu").contains(action));
+        boolean hidden = !(type == 2 && changes(action, extra) && !action.equals("not") && !(grouped(action) && QUIET.contains(extra)) || Arrays.asList("af", "unmute", "opal", "yenihesap", "sunucu").contains(action));
         Answer answer = new Answer(bot.rest.api, bot.app, i, hidden, turning);
         try {
             // Pencere acan dugmeler ve ad tamamlama ertelenemez
@@ -390,6 +394,8 @@ final class Desk {
             plugin.controls().active().forEach(c -> all.add(c.name));
         } else if (action.equals("yasak") && extra.equals("kaldir") || action.equals("af")) {
             plugin.bans().list().forEach(b -> all.add(b.address() ? "#" + b.number() : b.name));
+        } else if (action.equals("mute") && extra.equals("kaldir")) {
+            plugin.mutes().list().forEach(b -> all.add(b.name));
         } else if (action.equals("vanish") && extra.equals("kapat")) {
             all.addAll(plugin.vanish().names());
         } else if (action.equals("rapor") && !extra.equals("ekle")) {

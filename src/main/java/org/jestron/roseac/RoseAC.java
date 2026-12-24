@@ -7,22 +7,27 @@ import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.entity.Player;
 import org.bukkit.event.HandlerList;
 import org.bukkit.plugin.java.JavaPlugin;
+import org.jestron.roseac.chat.ChatGuard;
 import org.jestron.roseac.check.CheckType;
 import org.jestron.roseac.command.AreaCommand;
 import org.jestron.roseac.command.Commands;
 import org.jestron.roseac.command.ControlCommand;
 import org.jestron.roseac.command.ReportCommand;
 import org.jestron.roseac.command.RoseCommand;
+import org.jestron.roseac.command.ToolCommand;
 import org.jestron.roseac.compat.ClientName;
 import org.jestron.roseac.compat.Compat;
 import org.jestron.roseac.compat.Sched;
 import org.jestron.roseac.compat.ServerVersion;
 import org.jestron.roseac.config.BanRules;
+import org.jestron.roseac.config.ChatRules;
 import org.jestron.roseac.config.Checks;
 import org.jestron.roseac.config.Guide;
 import org.jestron.roseac.config.Messages;
 import org.jestron.roseac.config.Punishments;
+import org.jestron.roseac.config.Penalties;
 import org.jestron.roseac.config.Settings;
+import org.jestron.roseac.config.YamlEditor;
 import org.jestron.roseac.control.Controls;
 import org.jestron.roseac.control.Rules;
 import org.jestron.roseac.data.PlayerData;
@@ -38,6 +43,7 @@ import org.jestron.roseac.net.Injector;
 import org.jestron.roseac.server.Countdown;
 import org.jestron.roseac.server.Gate;
 import org.jestron.roseac.server.OpWatch;
+import org.jestron.roseac.server.Duty;
 import org.jestron.roseac.server.Reports;
 import org.jestron.roseac.server.State;
 import org.jestron.roseac.server.StaffChat;
@@ -47,6 +53,7 @@ import org.jestron.roseac.vanish.VanishRules;
 import org.jestron.roseac.violation.Alerts;
 import org.jestron.roseac.violation.Bans;
 import org.jestron.roseac.violation.Log;
+import org.jestron.roseac.violation.Mutes;
 import org.jestron.roseac.violation.Punisher;
 import org.jestron.roseac.violation.Staff;
 import org.jestron.roseac.violation.Violations;
@@ -84,6 +91,8 @@ public final class RoseAC extends JavaPlugin {
     private volatile Rules rules;
     private volatile BanRules banRules;
     private volatile VanishRules vanishRules;
+    private volatile ChatRules chatRules;
+    private volatile Penalties penalties;
     private volatile Log log;
     private Discord discord;
     private volatile Health health;
@@ -104,6 +113,9 @@ public final class RoseAC extends JavaPlugin {
     private Commands commands;
     private ChatListener chat;
     private StaffChat staffChat;
+    private Mutes mutes;
+    private ChatGuard chatGuard;
+    private Duty duty;
 
     private final List<Connection> pinged = new ArrayList<>();
     private long lastError;
@@ -149,6 +161,9 @@ public final class RoseAC extends JavaPlugin {
         vanish = new Vanish(this);
         controls = new Controls(this);
         staffChat = new StaffChat(this);
+        mutes = new Mutes(this);
+        chatGuard = new ChatGuard(this);
+        duty = new Duty(this);
 
         getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
         getServer().getPluginManager().registerEvents(new WorldListener(this), this);
@@ -159,6 +174,7 @@ public final class RoseAC extends JavaPlugin {
         command(new ControlCommand(this), "kontrol", "itiraf", "temiz");
         command(new AreaCommand(this), "kontrolalani");
         command(staffChat, "yetkilisohbet", "yetkililer");
+        command(new ToolCommand(this), "sohbet", "ceza", "karne");
         commands = new Commands(this);
         commands.register();
         if (!staff.foreign()) {
@@ -204,6 +220,15 @@ public final class RoseAC extends JavaPlugin {
         if (bans != null) {
             bans.close();
         }
+        if (mutes != null) {
+            mutes.close();
+        }
+        if (chatGuard != null) {
+            chatGuard.close();
+        }
+        if (duty != null) {
+            duty.save();
+        }
         if (log != null) {
             log.close();
         }
@@ -247,6 +272,8 @@ public final class RoseAC extends JavaPlugin {
         Rules r = Rules.load(this);
         BanRules b = BanRules.load(this);
         VanishRules v = VanishRules.load(this);
+        ChatRules c = ChatRules.load(this);
+        Penalties menu = Penalties.load(this);
         Map<String, Checks> all = Checks.loadAll(getDataFolder(), this::getResource);
         Checks k = all.get(s.level);
         if (k == null) {
@@ -265,6 +292,8 @@ public final class RoseAC extends JavaPlugin {
         rules = r;
         banRules = b;
         vanishRules = v;
+        chatRules = c;
+        penalties = menu;
         messages = m;
         punishments = p;
         checks = k;
@@ -304,6 +333,7 @@ public final class RoseAC extends JavaPlugin {
         log = new Log(this, settings);
         discord.reload();
         bans.reload();
+        mutes.reload();
         listenChat();
         staffChat.listen();
         vanish.reload();
@@ -414,6 +444,7 @@ public final class RoseAC extends JavaPlugin {
             sessions.clean();
             // /minecraft:reload komutlari bastan kurar
             commands.settle(false);
+            duty.minute();
         }
         if (ticks % 20 == 0) {
             stats.add(health.tps(), vanish.visible(players.size()));
@@ -574,6 +605,40 @@ public final class RoseAC extends JavaPlugin {
     /** vanish.yml */
     public VanishRules vanishRules() {
         return vanishRules;
+    }
+
+    /** Susturulanlar. */
+    public Mutes mutes() {
+        return mutes;
+    }
+
+    /** sohbet.yml */
+    public ChatRules chatRules() {
+        return chatRules;
+    }
+
+    public ChatGuard chatGuard() {
+        return chatGuard;
+    }
+
+    /** ceza-menusu.yml */
+    public Penalties penalties() {
+        return penalties;
+    }
+
+    /** Sohbet ayarini dosyaya yazar ve hemen uygular. @return basarili mi; degilse eskisi gecerli kalir */
+    public synchronized boolean saveChat(String section, String key, String value) {
+        Path f = new File(getDataFolder(), "sohbet.yml").toPath();
+        try {
+            // Dosya elle bozulduysa uzerine yazilmaz
+            ChatRules.load(this);
+            Files.write(f, YamlEditor.set(Files.readAllLines(f, StandardCharsets.UTF_8), section, key, value), StandardCharsets.UTF_8);
+            chatRules = ChatRules.load(this);
+        } catch (IOException | InvalidConfigurationException | RuntimeException e) {
+            getLogger().warning("sohbet.yml yazılamadı, eski ayarlar geçerli: " + e.getMessage());
+            return false;
+        }
+        return true;
     }
 
     /** Yetkili sohbeti. */

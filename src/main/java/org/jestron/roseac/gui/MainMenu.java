@@ -74,6 +74,15 @@ public final class MainMenu extends Menu {
                 viewer.performCommand("roseac discord");
             });
         }
+        if (viewer.hasPermission("roseac.mute")) {
+            set(19, item(Material.FEATHER, text("menu.muteler-ad", "adet", plugin.mutes().list().size()), lines("menu.muteler")), k -> MutesMenu.show(plugin, viewer, 0));
+        }
+        if (viewer.hasPermission("roseac.sohbet")) {
+            set(21, item(Material.WRITABLE_BOOK, text("menu.sohbet-ad", "durum", text(plugin.chatGuard().locked() ? "sohbetkontrol.durum-kilitli" : "sohbetkontrol.durum-acik")), lines("menu.sohbet")), k -> ChatMenu.show(plugin, viewer));
+        }
+        if (viewer.hasPermission("roseac.karne")) {
+            set(23, item(Material.WRITTEN_BOOK, text("menu.karne-ad"), lines("menu.karne")), k -> StaffMenu.show(plugin, viewer, 30, 0));
+        }
         if (viewer.hasPermission("roseac.ban")) {
             set(28, item(Material.IRON_BARS, text("menu.banlar-ad", "adet", plugin.bans().list().size()), lines("menu.banlar")), k -> BansMenu.show(plugin, viewer, 0));
         }

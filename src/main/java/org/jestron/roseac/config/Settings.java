@@ -25,7 +25,7 @@ import java.util.stream.Collectors;
 public final class Settings {
 
     /** discord altindaki bolumler. */
-    static final List<String> SECTIONS = Arrays.asList("ban", "bot", "konsol", "sohbet", "yetkili-sohbet", "panel", "rapor", "izleme");
+    static final List<String> SECTIONS = Arrays.asList("ban", "mute", "bot", "konsol", "sohbet", "yetkili-sohbet", "panel", "rapor", "izleme");
 
     /** duzeyler/ icindeki kullanilan dosyanin adi. */
     public final String level;
@@ -76,6 +76,14 @@ public final class Settings {
     public final boolean banGiven;
     public final boolean banLifted;
     public final boolean banExpired;
+
+    /** Susturma haberleri; webhook ve kanal bossa banlarin gittigi yere. */
+    public final boolean mutePosts;
+    public final String muteWebhook;
+    public final String muteChannel;
+    public final boolean muteAuto;
+    public final boolean muteLifted;
+    public final boolean muteExpired;
 
     /** Discord botu; belirtec bossa kapali. Belirtec hicbir yerde yazdirilmaz. */
     public final String botToken;
@@ -191,6 +199,12 @@ public final class Settings {
         banGiven = y.getBoolean("discord.ban.banlar");
         banLifted = y.getBoolean("discord.ban.aflar");
         banExpired = y.getBoolean("discord.ban.sure-bitince");
+        mutePosts = y.getBoolean("discord.mute.aktif");
+        muteWebhook = url(y.getString("discord.mute.webhook", ""));
+        muteChannel = id(y, "discord.mute.kanal", log);
+        muteAuto = y.getBoolean("discord.mute.otomatik");
+        muteLifted = y.getBoolean("discord.mute.kaldirilanlar");
+        muteExpired = y.getBoolean("discord.mute.sure-bitince");
         if (y.getBoolean("discord.bot.aktif") && token.isEmpty()) {
             log.warning("config.yml: discord.bot.aktif açık ama token boş, bot çalışmayacak.");
         }
@@ -355,7 +369,7 @@ public final class Settings {
 
     /** Botun yazacagi butun kanallar. */
     public Set<String> botChannels() {
-        Set<String> out = new LinkedHashSet<>(Arrays.asList(botAlertChannel, botPunishChannel, banPosts ? banChannel : "", reports ? reportChannel : "", consoleChannel, chatChannel, staffChannel, panelChannel));
+        Set<String> out = new LinkedHashSet<>(Arrays.asList(botAlertChannel, botPunishChannel, banPosts ? banChannel : "", mutePosts ? muteChannel : "", reports ? reportChannel : "", consoleChannel, chatChannel, staffChannel, panelChannel));
         out.remove("");
         return out;
     }

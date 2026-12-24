@@ -154,6 +154,194 @@ vanish:
   sahte-cikis: "&e{oyuncu} oyundan ayrıldı"
   sahte-giris: "&e{oyuncu} oyuna katıldı"
 
+# Susturma (sohbet.yml). {sebep} {sure} {kalan} {bitis} {tarih} {yetkili} {kaynak} {no} {oyuncu} kullanılabilir
+mute:
+  susturuldun: "{onek}&cSusturuldun. &7Sebep: &f{sebep} &8| &7Kalan: &f{kalan}"
+  bitti: "{onek}&aSusturman bitti, yeniden yazabilirsin."
+  susturuldu: "{onek}&f{oyuncu} &7susturuldu: &f{sure} &8({sebep})"
+  degisti: "{onek}&f{oyuncu} &7zaten susturulmuştu, yenisi geçerli: &f{sure} &8({sebep})"
+  haber: "{onek}&f{yetkili}&7, &f{oyuncu} &7oyuncusunu susturdu: &f{sure} &8({sebep})"
+  duyuru: "{onek}&f{oyuncu} &7susturuldu: &f{sebep} &8({sure})"
+  oto-duyuru: "{onek}&f{oyuncu} &7kendiliğinden susturuldu: &f{sebep} &8({sure})"
+  oto-haber: "{onek}&7Filtre, &f{oyuncu}&7: &c{mesaj} &8({sebep}, {sure})"
+  kaldirildi: "{onek}&f{oyuncu} &ayeniden konuşabilir."
+  kaldirildi-haber: "{onek}&f{yetkili}&7, &f{oyuncu} &7susturmasını kaldırdı."
+  susturulu-degil: "{onek}&c{oyuncu} susturulmuş değil."
+  hic-girmemis: "&8 - &e{oyuncu} bu sunucuya hiç girmemiş. &7Adını yanlış yazdıysan: &f/unmute {oyuncu}"
+  sure-anlasilmadi: "{onek}&cSüre anlaşılamadı: {sure}. &7Örnek: &f30s&7, &f10m&7, &f2h&7, &f1d &7ya da süresiz için &f0"
+  varsayilan-sebep: "Sohbet kurallarına uymama"
+  sebep-spam: "Spam"
+  sebep-reklam: "Reklam"
+  hazir-sebepler: ["Küfür", "Hakaret", "Kışkırtma", "Spam", "Reklam", "Ailevi Küfür", "Irkçılık", "Sunucu kuralları ihlali"]
+  kullanim-mute: "{onek}&7Kullanım: &f/mute <oyuncu> [süre] [sebep] &8(30s, 10m, 2h, 7d; 0 = süresiz)"
+  kullanim-unmute: "{onek}&7Kullanım: &f/unmute <oyuncu> [sebep]"
+  kullanim-mutesebep: "{onek}&7Kullanım: &f/mutesebep <oyuncu>"
+  bilgi:
+    - "{onek}&f{oyuncu} &csusturulmuş &8(#{no})"
+    - "&8 - &7Sebep: &f{sebep}"
+    - "&8 - &7Süre: &f{sure} &8| &7Kalan: &a{kalan} &8| &7Bitiş: &f{bitis}"
+    - "&8 - &7Yetkili: &f{yetkili} &8({kaynak}) | &7Tarih: &f{tarih}"
+  bilgi-mesaj: "&8 - &7Yazdığı: &c{mesaj}"
+  liste-baslik: "{onek}&7Susturulanlar: &f{adet} &8({sayfa}/{sayfalar}, sonraki: /muteler <sayfa>)"
+  liste-satir: "&8#{no} &f{oyuncu} &c{sure} &7{sebep} &8({yetkili}, {tarih}, bitiş: {bitis})"
+  liste-bos: "{onek}&aSusturulmuş oyuncu yok."
+  gecmis-yok: "{onek}&a{oyuncu} hiç susturulmamış."
+  menu-baslik: "{gul} &8Susturulanlar: {adet}"
+  menu-ad: "&#ffb703&l{oyuncu}"
+  menu-oyuncu:
+    - "&7Sebep: &f{sebep}"
+    - "&7Süre: &f{sure} &8| &7Kalan: &f{kalan}"
+    - "&7Yetkili: &f{yetkili} &8({kaynak})"
+    - "&8#{no} • {tarih}"
+  menu-mesaj: "&7Yazdığı: &c{mesaj}"
+  menu-mesaj-devam: "&c{mesaj}"
+  menu-tikla:
+    - "&eTıkla: &7bütün geçmişi"
+    - "&aShift + tıkla: &7susturmayı kaldır"
+  menu-bos: "&a&lSusturulmuş oyuncu yok"
+  menu-bos-aciklama:
+    - "&7Susturmak için: &f/mute <oyuncu> [süre] [sebep]"
+  gecmis-baslik: "{gul} &8Mute geçmişi: {oyuncu} ({sayfa}/{sayfalar})"
+  gecmis-ad: "&#ffb703#{sira} &f{sebep}"
+  gecmis-bilgi:
+    - "&7Yetkili: &f{yetkili} &8({kaynak})"
+    - "&7Tarih: &f{tarih}"
+    - "&7Süre: &f{sure} &8| &7Bitiş: &f{bitis}"
+  gecmis-suruyor: "&7Durum: &csürüyor, kalan {kalan}"
+  gecmis-doldu: "&7Durum: &asüresi doldu"
+  gecmis-kaldirildi: "&7Durum: &e{nasil} &8({yetkili})"
+
+# /sohbet ve sohbet filtresi
+sohbetkontrol:
+  kilitli: "{onek}&cSohbet şu an kilitli."
+  yavas-bekle: "{onek}&cYavaş mod açık: &f{sure} &csaniye sonra yazabilirsin."
+  ayni-mesaj: "{onek}&cAynı mesajı tekrar tekrar yazma."
+  cok-hizli: "{onek}&cÇok hızlı yazıyorsun, biraz bekle."
+  reklam: "{onek}&cBaşka adres paylaşamazsın, mesajın gönderilmedi."
+  reklam-haber: "{onek}&eReklam engellendi, &f{oyuncu}&7: &f{mesaj}"
+  kilitlendi: "{onek}&cSohbet kilitlendi. &8({yetkili})"
+  acildi: "{onek}&aSohbet yeniden açıldı. &8({yetkili})"
+  yavaslatildi: "{onek}&eYavaş mod açıldı: iki mesaj arasında {sure} saniye. &8({yetkili})"
+  yavas-bitti: "{onek}&aYavaş mod kapandı. &8({yetkili})"
+  temizlendi: "{onek}&7Sohbet temizlendi. &8({yetkili})"
+  zaten-kilitli: "{onek}&cSohbet zaten kilitli."
+  zaten-acik: "{onek}&cSohbet zaten açık."
+  kilitledin: "{onek}&7Sohbeti kilitledin. Açmak için: &f/sohbet ac"
+  actin: "{onek}&7Sohbeti açtın."
+  yavaslattin: "{onek}&7Yavaş mod: &f{sure} saniye&7. Kapatmak için: &f/sohbet yavas kapat"
+  yavas-kapattin: "{onek}&7Yavaş modu kapattın."
+  temizledin: "{onek}&7Sohbeti temizledin; yetkililerin ekranı durur."
+  anahtar-yok: "{onek}&cÖnce sohbet.yml > yapay-zeka > anahtar satırını doldur, sonra /roseac yenile."
+  durum-kilitli: "&c&lKİLİTLİ"
+  durum-acik: "&a&lAÇIK"
+  durum-saniye: "&e&l{sure} saniye"
+  tikla-ac: "&eTıkla: aç"
+  tikla-kapat: "&eTıkla: kapat"
+  menu-baslik: "{baslik} &8• &0Sohbet kontrolü"
+  menu-kilit: "&f&lSohbet: {durum}"
+  menu-kilit-aciklama:
+    - "&7Kilitliyken yalnızca yetkililer yazabilir."
+    - ""
+    - "&eTıkla: kilitle, aç"
+  menu-yavas: "&f&lYavaş mod: {durum}"
+  menu-yavas-aciklama:
+    - "&7İki mesaj arasında beklenecek süre."
+    - ""
+    - "&eSol tık: 3, 5, 10, 30, 60 saniye"
+    - "&eSağ tık: kapat"
+  menu-temizle: "&f&lSohbeti temizle"
+  menu-temizle-aciklama:
+    - "&7Oyuncuların ekranındaki sohbet silinir."
+    - ""
+    - "&eShift + tıkla"
+  menu-kufur: "&f&lKüfür filtresi: {durum}"
+  menu-kufur-aciklama:
+    - "&7Yasaklı kelime yazan susturulur."
+    - "&7Kelimeler ve süreler: &fsohbet.yml"
+  menu-gizlenmis: "&f&lGizlenmiş yazım: {durum}"
+  menu-gizlenmis-aciklama:
+    - "&7Noktalı, boşluklu, rakamlı, uzatılmış"
+    - "&7küfürleri de yakalar."
+  menu-reklam: "&f&lReklam filtresi: {durum}"
+  menu-reklam-aciklama:
+    - "&7Başka sunucu ve site adresleri gitmez."
+    - "&7İzinli adresler: &fsohbet.yml"
+  menu-spam: "&f&lSpam filtresi: {durum}"
+  menu-spam-aciklama:
+    - "&7Aynı mesajı tekrarlayan ve çok hızlı"
+    - "&7yazan engellenir, sürdürürse susturulur."
+  menu-buyuk-harf: "&f&lBüyük harf: {durum}"
+  menu-buyuk-harf-aciklama:
+    - "&7BAĞIRARAK yazılan küçük harfe çevrilir."
+  menu-tabela: "&f&lTabela ve kitap: {durum}"
+  menu-tabela-aciklama:
+    - "&7Filtre tabela ve kitaplara da bakar."
+  menu-yapay-zeka: "&f&lYapay zekâ: {durum}"
+  menu-yapay-zeka-aciklama:
+    - "&7Listenin yakalayamadığı küfürler Claude'a sorulur."
+    - "&7API anahtarı ister, her mesaj ücretlidir."
+
+# /ceza (sebepler: ceza-menusu.yml)
+cezamenu:
+  baslik: "{gul} &8Ceza ver: {oyuncu}"
+  oyuncu: "&f&l{oyuncu}"
+  oyuncu-bilgi:
+    - "&7Durum: {durum}"
+    - "&7Yakın zamandaki cezaları: &f{adet}"
+  oyunda: "&aoyunda"
+  cevrimdisi: "&7çevrimdışı"
+  hic-girmemis: "&ebu sunucuya hiç girmemiş"
+  uyari: "&eUyarı"
+  kick: "&6Sunucudan atma"
+  mute: "&#ffb703Mute, {sure}"
+  ban: "&cBan, {sure}"
+  sebep:
+    - "&7Bu sebepten önceki cezası: &f{adet}"
+    - "&7Sıradaki: {ceza}"
+    - ""
+  basamak: "&8{sira}. {ceza}"
+  basamak-sirada: "&a▶ {sira}. {ceza}"
+  sec: "&eTıkla: seç"
+  bos: "&cceza-menusu.yml içinde sebep yok"
+  secenek: "&f{sira}. {ceza}"
+  secili: "&a▶ {sira}. {ceza} &a(seçili)"
+  onerilen:
+    - "&aÖnceki cezalarına göre sıradaki bu."
+  baska:
+    - "&7Tıkla: bunun yerine bunu ver"
+  izin-yok:
+    - "&cBu ceza için iznin yok."
+  onayla: "&a&lCezayı ver"
+  onayla-bilgi:
+    - "&7Oyuncu: &f{oyuncu}"
+    - "&7Ceza: {ceza}"
+    - "&7Sebep: &f{sebep}"
+
+# /karne
+karne:
+  bos: "{onek}&7Bu sürede kayıtlı yetkili işlemi yok."
+  baslik: "{onek}&7Yetkili karnesi, son &f{gun} &7gün"
+  satir: "&f{yetkili} &8- &7ban &f{ban}&7, mute &f{mute}&7, uyarı &f{uyari}&7, atma &f{kick}&7, SS &f{kontrol}&7, rapor &f{rapor} &8| &7oyunda &f{sure}&7, aktif &f{aktif}"
+  islem-yok: "{onek}&7{yetkili} için kayıtlı işlem yok."
+  islem-baslik: "{onek}&f{yetkili} &7son işlemleri"
+  islem: "&8{tarih} &#ff8fab{tur} &f{oyuncu} &7{sebep}"
+  hepsi: "&fbütün kayıtlar"
+  son-gun: "&fson {gun} gün"
+  menu-baslik: "{gul} &8Yetkili karnesi"
+  menu-ad: "&#ffd166&l{yetkili}"
+  menu-bilgi:
+    - "&7Ban: &f{ban} &8| &7Mute: &f{mute} &8| &7Uyarı: &f{uyari}"
+    - "&7Atma: &f{kick} &8| &7SS: &f{kontrol} &8| &7Rapor: &f{rapor}"
+    - "&7Kaldırdığı ceza: &f{kaldirilan} &8| &7Not: &f{not}"
+    - ""
+    - "&7Oyunda: &f{sure} &8(aktif {aktif}, vanish {gizli})"
+    - "&7Son işlemi: &f{son}"
+    - ""
+    - "&eTıkla: son işlemlerini yaz"
+  menu-sure: "&f&lSüre: {sure}"
+  menu-sure-aciklama:
+    - "&eTıkla: 7 gün, 30 gün, hepsi"
+
 # /ys, /yetkililer
 yetkilisohbet:
   # {gizli}: yazan vanish'teyse, onu görebilen yetkililere çıkan işaret
@@ -325,6 +513,9 @@ komut:
     - "&f/unban <oyuncu> &8- &7Yasağı kaldır"
     - "&f/banlar &8- &7Yasaklılar, &f/bansorgu <oyuncu> &7eski yasakları, &f/banip &7IP yasağı"
     - "&f/v &8- &7Gizlen (vanish), tekrar yazınca görün; &f/v ayar &7neler yasak"
+    - "&f/mute <oyuncu> [süre] [sebep] &8- &7Sustur; &f/unmute&7, &f/mutesebep&7, &f/muteler"
+    - "&f/sohbet &8- &7Sohbeti kilitle, yavaşlat, temizle, filtreleri ayarla"
+    - "&f/ceza <oyuncu> &8- &7Hazır sebeplerle ceza menüsü, &f/karne &7yetkili karnesi"
     - "&f/ys [mesaj] &8- &7Yetkili sohbeti, &f/yetkililer &7oyundaki yetkililer"
     - "&f/roseac uyar <oyuncu> [sebep] &8- &7Ekranında uyar, siciline işle"
     - "&f/roseac sicil <oyuncu> &8- &7Cezaları, uyarıları, notları"
@@ -834,6 +1025,29 @@ menu:
   banlar:
     - "&7Yasaklı oyuncular, sebepleri ve kalan süreleri."
     - "&7Yasaklamak için: &f/ban <oyuncu> [süre] [sebep]"
+    - ""
+    - "&eTıkla"
+  muteler-ad: "&#ffb703&lSusturulanlar: &f{adet}"
+  muteler:
+    - "&7Susturulan oyuncular, sebepleri ve kalan süreleri."
+    - ""
+    - "&eTıkla"
+  sohbet-ad: "&#ffb703&lSohbet: {durum}"
+  sohbet:
+    - "&7Kilitle, yavaşlat, temizle;"
+    - "&7küfür, reklam ve spam filtreleri."
+    - ""
+    - "&eTıkla"
+  karne-ad: "&#ffd166&lYetkili karnesi"
+  karne:
+    - "&7Kim kaç ban, mute, SS ve rapor yaptı,"
+    - "&7kaç saat oynadı."
+    - ""
+    - "&eTıkla"
+  ceza-ad: "&#ff2e63&lCeza ver"
+  ceza:
+    - "&7Hazır sebeplerden seç; süre önceki"
+    - "&7cezalarına göre kendiliğinden artar."
     - ""
     - "&eTıkla"
   vanish-ad: "&#ff8fab&lVanish: {durum}"

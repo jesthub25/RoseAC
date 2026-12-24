@@ -1,6 +1,6 @@
 # RoseAC genel ayarları
 # Kontroller: duzeyler/ klasörü | Cezalar: cezalar.yml | Mesajlar: messages.yml | Yardım menüsü: yardim.yml
-# Hile kontrolü (SS): kontrol.yml | Ban sistemi: yasak.yml | Gizlenme: vanish.yml
+# Hile kontrolü (SS): kontrol.yml | Ban sistemi: yasak.yml | Gizlenme: vanish.yml | Sohbet ve mute: sohbet.yml | Ceza menüsü: ceza-menusu.yml
 # Değişiklikten sonra: /roseac yenile
 
 # Koruma düzeyi: basit, orta veya zor. Her birinin bütün ayarları duzeyler/ klasöründeki aynı adlı dosyadadır
@@ -109,6 +109,17 @@ discord:
     aflar: true
     # Süresi dolan yasaklar da yazılsın
     sure-bitince: true
+
+  # Susturmalar: /mute, ceza menüsü ve sohbet filtresi
+  mute:
+    aktif: true
+    # Ayrı webhook ya da botun yazacağı ayrı kanal ID'si (ikisi de boşsa banların gittiği yere düşer)
+    webhook: ""
+    kanal: ""
+    # Sohbet filtresinin kendiliğinden susturdukları da yazılsın
+    otomatik: true
+    kaldirilanlar: true
+    sure-bitince: false
 
   # Discord botu: uyarıların altında Profil / Dondur / At / Yasakla düğmeleri, /roseac komutları, günlük özet.
   # Kurulum:

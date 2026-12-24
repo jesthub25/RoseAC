@@ -60,6 +60,9 @@ public final class ProfileMenu extends Menu {
             set(30, item(Material.LEATHER_BOOTS, text("menu.at-ad"), null), k -> ConfirmMenu.show(plugin, viewer, d, "at"));
             set(32, item(material("NETHERITE_AXE", Material.IRON_AXE), text("menu.ban-ad"), null), k -> ConfirmMenu.show(plugin, viewer, d, "ban"));
         }
+        if (viewer.hasPermission("roseac.ceza")) {
+            set(31, glow(item(Material.ANVIL, text("menu.ceza-ad"), lines("menu.ceza"))), k -> PenaltyMenu.show(plugin, viewer, d.name));
+        }
         set(40, item(Material.BARRIER, text("menu.geri"), null), k -> new PlayersMenu(plugin, 0).open(viewer));
     }
 

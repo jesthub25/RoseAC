@@ -15,22 +15,34 @@ import java.util.Set;
 final class BanTable {
 
     static final String NAME = "roseac_yasak";
+    /** Susturmalar ayni bicimde, ayri tabloda durur; onlarda cezaya yol acan ileti de yazilir. */
+    static final String MUTES = "roseac_susturma";
     private static final String COLUMNS = "zaman, uuid, oyuncu, ad, ip, sebep, yetkili, kaynak, bitis, kaldiran, kaldirma_zamani, kaldirma_sebebi";
     private static final String ACTIVE = "kaldiran IS NULL AND (bitis=0 OR bitis>?)";
 
     private final Connection c;
     private final boolean mysql;
+    private final String name;
+    /** Tabloda ileti sutunu var mi. */
+    private final boolean notes;
 
     BanTable(Connection c, boolean mysql) {
+        this(c, mysql, NAME);
+    }
+
+    BanTable(Connection c, boolean mysql, String name) {
         this.c = c;
         this.mysql = mysql;
+        this.name = name;
+        this.notes = name.equals(MUTES);
     }
 
     /** Yeni yasagi ekler, eskisini gunceller. */
     void save(Ban b) throws SQLException {
         boolean fresh = b.id == 0;
-        String sql = fresh ? "INSERT INTO " + NAME + " (" + COLUMNS + ") VALUES (?,?,?,?,?,?,?,?,?,?,?,?)"
-                : "UPDATE " + NAME + " SET " + COLUMNS.replace(",", "=?,") + "=? WHERE id=?";
+        String columns = COLUMNS + (notes ? ", ileti" : "");
+        String sql = fresh ? "INSERT INTO " + name + " (" + columns + ") VALUES (?,?,?,?,?,?,?,?,?,?,?,?" + (notes ? ",?" : "") + ")"
+                : "UPDATE " + name + " SET " + columns.replace(",", "=?,") + "=? WHERE id=?";
         try (PreparedStatement s = c.prepareStatement(sql)) {
             s.setLong(1, b.time);
             s.setString(2, b.uuid);
@@ -44,8 +56,11 @@ final class BanTable {
             s.setString(10, b.removedBy == null ? null : cut(b.removedBy, 32));
             s.setLong(11, b.removedAt);
             s.setString(12, cut(b.removedReason, 255));
+            if (notes) {
+                s.setString(13, cut(b.message, 255));
+            }
             if (!fresh) {
-                s.setLong(13, b.id);
+                s.setLong(notes ? 14 : 13, b.id);
             }
             s.executeUpdate();
         }
@@ -63,7 +78,7 @@ final class BanTable {
     /** Iki sunucu ayni oyuncuyu ayni anda yasakladiysa af hepsini kapsar. */
     private void others(Ban b) throws SQLException {
         String same = b.address() ? "uuid=? AND ip=?" : b.known() ? "uuid=?" : "ad=? AND uuid<>'" + Ban.ADDRESS + "'";
-        try (PreparedStatement s = c.prepareStatement("UPDATE " + NAME + " SET kaldiran=?, kaldirma_zamani=?, kaldirma_sebebi=? WHERE kaldiran IS NULL AND zaman<=? AND " + same)) {
+        try (PreparedStatement s = c.prepareStatement("UPDATE " + name + " SET kaldiran=?, kaldirma_zamani=?, kaldirma_sebebi=? WHERE kaldiran IS NULL AND zaman<=? AND " + same)) {
             s.setString(1, cut(b.removedBy, 32));
             s.setLong(2, b.removedAt);
             s.setString(3, cut(b.removedReason, 255));
@@ -97,6 +112,7 @@ final class BanTable {
                 b.removedBy = r.getString(10);
                 b.removedAt = r.getLong(11);
                 b.removedReason = text(r.getString(12));
+                b.message = notes ? text(r.getString(13)) : "";
                 out.add(b);
             }
         }
@@ -107,8 +123,8 @@ final class BanTable {
         return s == null ? "" : s;
     }
 
-    private static String select(String where) {
-        return "SELECT id, zaman, uuid, oyuncu, ip, sebep, yetkili, kaynak, bitis, kaldiran, kaldirma_zamani, kaldirma_sebebi FROM " + NAME + " " + where;
+    private String select(String where) {
+        return "SELECT id, zaman, uuid, oyuncu, ip, sebep, yetkili, kaynak, bitis, kaldiran, kaldirma_zamani, kaldirma_sebebi" + (notes ? ", ileti" : "") + " FROM " + name + " " + where;
     }
 
     List<Ban> active(long now) throws SQLException {
@@ -128,7 +144,7 @@ final class BanTable {
 
     /** @return bu sunucu mu kapatti; ortak MySQL'de haberi yalniz biri verir */
     boolean expire(Ban b, String why) throws SQLException {
-        try (PreparedStatement s = c.prepareStatement("UPDATE " + NAME + " SET kaldiran=?, kaldirma_zamani=?, kaldirma_sebebi=? WHERE id=? AND kaldiran IS NULL")) {
+        try (PreparedStatement s = c.prepareStatement("UPDATE " + name + " SET kaldiran=?, kaldirma_zamani=?, kaldirma_sebebi=? WHERE id=? AND kaldiran IS NULL")) {
             s.setString(1, Ban.SELF);
             s.setLong(2, b.until);
             s.setString(3, why);
@@ -138,7 +154,7 @@ final class BanTable {
     }
 
     boolean empty() throws SQLException {
-        try (Statement s = c.createStatement(); ResultSet r = s.executeQuery("SELECT id FROM " + NAME + " LIMIT 1")) {
+        try (Statement s = c.createStatement(); ResultSet r = s.executeQuery("SELECT id FROM " + name + " LIMIT 1")) {
             return !r.next();
         }
     }
@@ -146,7 +162,7 @@ final class BanTable {
     /** Yururlukteki yasaklarin numaralari: ortak MySQL'de baska sunucunun degisikligi boyle anlasilir. */
     Set<Long> activeIds(long now) throws SQLException {
         Set<Long> out = new HashSet<>();
-        try (PreparedStatement s = c.prepareStatement("SELECT id FROM " + NAME + " WHERE " + ACTIVE)) {
+        try (PreparedStatement s = c.prepareStatement("SELECT id FROM " + name + " WHERE " + ACTIVE)) {
             s.setLong(1, now);
             try (ResultSet r = s.executeQuery()) {
                 while (r.next()) {

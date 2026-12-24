@@ -1,0 +1,70 @@
+# /ceza <oyuncu> menüsü. Değiştirince: /roseac yenile
+#
+# Sebebe tıklanınca oyuncunun aynı sebepten önceki cezaları sayılır ve sıradaki ceza seçili gelir:
+# ilk sefer listenin 1. cezası, ikincide 2., son basamaktan sonra hep sonuncusu. Yetkili istersen başka basamağı da seçebilir.
+#
+# cezalar: uyari, kick, mute:1h, ban:7d, ban:0 (0 = süresiz)
+# simge:   Minecraft eşya adı. En fazla 28 sebep olabilir
+# sebep:   oyuncunun gördüğü yazı. Önceki cezalar bu yazıyla sayılır; değiştirirsen sayım baştan başlar
+#
+# İzin: roseac.ceza (menü, uyarı, kick). Mute için roseac.mute, ban için roseac.ban da gerekir
+
+# Bundan eski cezalar sayılmaz (0 = hepsi sayılır)
+hatirlama: 90d
+
+sebepler:
+  hile:
+    ad: "&c&lHile"
+    simge: IRON_SWORD
+    sebep: "Hile kullanımı"
+    cezalar: ["ban:14d", "ban:30d", "ban:0"]
+  hata:
+    ad: "&6&lHata (bug) kullanımı"
+    simge: REDSTONE
+    sebep: "Hata kullanımı"
+    cezalar: ["uyari", "ban:3d", "ban:14d", "ban:30d"]
+  kufur:
+    ad: "&e&lKüfür"
+    simge: PAPER
+    sebep: "Küfür"
+    cezalar: ["mute:1h", "mute:6h", "mute:1d", "mute:3d", "mute:7d"]
+  ailevi:
+    ad: "&c&lAilevi küfür"
+    simge: FIRE_CHARGE
+    sebep: "Ailevi Küfür"
+    cezalar: ["mute:1d", "mute:3d", "mute:7d", "ban:7d"]
+  hakaret:
+    ad: "&e&lHakaret, kışkırtma"
+    simge: BLAZE_POWDER
+    sebep: "Hakaret"
+    cezalar: ["uyari", "mute:1h", "mute:12h", "mute:3d"]
+  irkcilik:
+    ad: "&4&lIrkçılık, ayrımcılık"
+    simge: WITHER_SKELETON_SKULL
+    sebep: "Irkçılık"
+    cezalar: ["mute:3d", "mute:14d", "ban:30d"]
+  spam:
+    ad: "&b&lSpam"
+    simge: STRING
+    sebep: "Spam"
+    cezalar: ["uyari", "mute:10m", "mute:1h", "mute:6h"]
+  reklam:
+    ad: "&d&lReklam"
+    simge: OAK_SIGN
+    sebep: "Reklam"
+    cezalar: ["mute:1d", "ban:7d", "ban:0"]
+  dolandiricilik:
+    ad: "&6&lDolandırıcılık"
+    simge: EMERALD
+    sebep: "Dolandırıcılık"
+    cezalar: ["ban:3d", "ban:14d", "ban:0"]
+  gelmeme:
+    ad: "&7&lKontrole gelmeme"
+    simge: SPAWNER
+    sebep: "Hile kontrolüne gelmeme"
+    cezalar: ["ban:14d", "ban:30d", "ban:0"]
+  kural:
+    ad: "&f&lSunucu kuralı ihlali"
+    simge: BOOK
+    sebep: "Sunucu kuralları ihlali"
+    cezalar: ["uyari", "kick", "ban:1d", "ban:3d"]

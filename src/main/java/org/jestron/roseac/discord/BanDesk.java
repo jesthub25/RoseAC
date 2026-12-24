@@ -3,8 +3,10 @@ package org.jestron.roseac.discord;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import org.jestron.roseac.RoseAC;
+import org.jestron.roseac.command.ToolCommand;
 import org.jestron.roseac.config.Punishments;
 import org.jestron.roseac.violation.Ban;
+import org.jestron.roseac.violation.Log;
 import org.jestron.roseac.violation.Staff;
 
 import java.io.IOException;
@@ -43,6 +45,89 @@ final class BanDesk {
                 Desk.sub("liste", "Vanish'teki yetkililer"),
                 Desk.sub("ac", "Oyundaki yetkiliyi gizle", player),
                 Desk.sub("kapat", "Oyundaki yetkiliyi göster", player));
+    }
+
+    static JsonArray muteCommands(JsonObject player) {
+        return Json.array(
+                Desk.sub("ver", "Oyuncuyu sustur", player, Desk.option(3, "sure", "Örnek: 30m, 2h, 7d. 0 = süresiz (boş = sohbet.yml'deki)", false, false), Desk.option(3, "sebep", "Oyuncuya gösterilen sebep", false, false)),
+                Desk.sub("kaldir", "Susturmayı kaldır", player, Desk.option(3, "sebep", "Neden kaldırıldı", false, false)),
+                Desk.sub("liste", "Susturulan oyuncular"),
+                Desk.sub("bilgi", "Oyuncunun susturması ve eskileri", player));
+    }
+
+    void mute(Answer a, Desk.Who who, String what, String player, JsonObject options) throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        Staff staff = plugin.staff();
+        Staff.Actor by = new Staff.Actor(who.name, who.top);
+        String why = Json.text(options, "sebep").trim();
+        switch (what) {
+            case "ver": {
+                String t = Json.text(options, "sure").trim();
+                long ms = t.isEmpty() ? plugin.chatRules().fallback : Punishments.length(t);
+                if (ms < 0) {
+                    a.text("Süre anlaşılamadı", "Örnek: `30m`, `2h`, `7d` ya da süresiz için `0`", Look.GRAY);
+                } else if (why.isEmpty() && plugin.chatRules().needReason) {
+                    a.text("Sebep yazmalısın", "", Look.GRAY);
+                } else {
+                    String reason = why.isEmpty() ? plugin.messages().plain("mute.varsayilan-sebep") : why;
+                    desk.result(a, who, desk.game(() -> staff.mute(by, player, ms, reason)));
+                }
+                return;
+            }
+            case "kaldir":
+                desk.result(a, who, desk.game(() -> staff.unmute(by, player, why)));
+                return;
+            case "bilgi": {
+                Ban now = plugin.mutes().of(player);
+                CompletableFuture<List<Ban>> f = new CompletableFuture<>();
+                plugin.mutes().history(player, f::complete);
+                List<Ban> all = f.get(12, TimeUnit.SECONDS);
+                if (all == null) {
+                    a.text("Susturmalar okunamadı", "Veritabanına ulaşılamıyor.", Look.GRAY);
+                    return;
+                }
+                JsonObject e = MuteCards.history(plugin.settings(), now == null ? player : now.name, now, all);
+                a.message(now == null ? Look.message(e) : Look.message(e, Look.row(Look.button(Look.GREEN_BUTTON, "Susturmayı kaldır", "\uD83D\uDD0A", "unmute|" + now.name))));
+                return;
+            }
+            default: {
+                List<Ban> all = plugin.mutes().list();
+                if (all.isEmpty()) {
+                    a.text("Susturulmuş oyuncu yok", "", Look.GREEN);
+                    return;
+                }
+                List<String> lines = new ArrayList<>();
+                for (Ban b : all.subList(0, Math.min(25, all.size()))) {
+                    lines.add("**" + Look.plain(b.name) + "** " + (b.until == 0 ? "süresiz" : "bitiş <t:" + b.until / 1000 + ":R>") + ": " + Look.plain(Look.cut(b.reason, 60)) + " (" + Look.plain(b.by) + ")");
+                }
+                if (all.size() > 25) {
+                    lines.add("ve " + (all.size() - 25) + " oyuncu daha");
+                }
+                a.message(Look.message(Look.embed("Susturulanlar: " + all.size(), String.join("\n", lines), Look.AMBER)));
+            }
+        }
+    }
+
+    /** Yetkili karnesi; yalniz bakabilenlere acik degil. */
+    void cards(Answer a, Desk.Who who, JsonObject options) throws IOException, InterruptedException, ExecutionException, TimeoutException {
+        if (who.rank < Desk.ADMIN) {
+            desk.refuse(a);
+            return;
+        }
+        String s = Json.text(options, "sure");
+        int days = s.matches("\\d{1,3}") ? Integer.parseInt(s) : 30;
+        CompletableFuture<List<Log.Card>> f = new CompletableFuture<>();
+        plugin.log().cards(days == 0 ? 0 : System.currentTimeMillis() - days * 86_400_000L, f::complete);
+        List<Log.Card> all = f.get(12, TimeUnit.SECONDS);
+        if (all == null || all.isEmpty()) {
+            a.text("Kayıt yok", plugin.log().database() ? "Bu sürede yetkili işlemi yok." : "Veritabanı kapalı.", Look.GRAY);
+            return;
+        }
+        List<String> lines = new ArrayList<>();
+        for (Log.Card c : all.subList(0, Math.min(20, all.size()))) {
+            lines.add("**" + Look.plain(c.name.equals("CONSOLE") ? "Konsol" : c.name) + "**: ban " + c.bans + ", mute " + c.mutes + ", uyarı " + c.warnings + ", atma " + c.kicks + ", SS " + c.controls + ", rapor " + c.reports
+                    + (c.minutes == 0 ? "" : "\n\u2003\u21B3 oyunda " + ToolCommand.hours(c.minutes) + ", aktif " + ToolCommand.hours(c.active)));
+        }
+        a.message(Look.message(Look.embed("Yetkili karnesi: " + (days == 0 ? "bütün kayıtlar" : "son " + days + " gün"), String.join("\n", lines), Look.RED)));
     }
 
     /** @return anlasilmazsa -1 */

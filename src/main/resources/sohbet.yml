@@ -1,0 +1,106 @@
+# RoseAC susturma (mute) ve sohbet kontrolü. Değiştirince: /roseac yenile
+#
+#   /mute <oyuncu> [süre] [sebep]    30s, 10m, 2h, 7d; 0 = süresiz. Oyuncu çevrimdışı da olabilir
+#   /unmute <oyuncu> [sebep]
+#   /mutesebep <oyuncu>              neden susturulduğu, kalan süresi
+#   /muteler [oyuncu]                susturulanların ya da oyuncunun geçmişinin menüsü
+#   /sohbet                          sohbet kontrol menüsü: kilitle, yavaşlat, temizle, filtreleri aç kapat
+# İzinler (hepsi OP'larda var): roseac.mute, roseac.sohbet
+#   roseac.sohbet.muaf               filtreye, kilide ve yavaş moda takılmaz
+#
+# Kayıtlar susturmalar.db içinde, MySQL kullanıyorsan orada durur (bütün sunucularda ortak).
+# Eski MutePlugin'in kayıtları ve kelime listesi, jar'ı silinince ilk açılışta kendiliğinden alınır.
+# Discord'a düşmesi: config.yml > discord > mute
+
+# Komutlar kimin olsun:
+#   oto:   RoseAC'nin; MutePlugin, LiteBans gibi bir mute eklentisi varsa ona bırakılır
+#   evet:  her zaman RoseAC'nin
+#   hayir: hiçbir zaman (/roseac mute, unmute, mutesebep, muteler yine çalışır)
+komutlar: oto
+
+mute:
+  # Süre yazmadan atılan mute (0 = süresiz)
+  varsayilan-sure: 1h
+  sebep-zorunlu: false
+  # Yetkilinin attığı mute herkese duyurulsun
+  duyuru: false
+  # Susturulan oyuncu tabela ve kitap da yazamasın
+  tabela-kitap: true
+  # Susturulan oyuncunun kullanamayacağı komutlar
+  komutlar: [msg, tell, w, m, t, whisper, pm, dm, mesaj, ozelmesaj, fisilda, fısılda, emsg, etell, epm, ewhisper, r, reply, er, ereply, cevap, yanit, yanıt, me, eme, action, teammsg, tm, mail]
+
+# Yasaklı kelime yazan kendiliğinden susturulur, mesajı kimseye gitmez
+kufur:
+  aktif: true
+  # "s.i.k", "s i k", "s1k", "siiik" gibi gizlenmiş yazımlar da yakalansın (3 harf ve üstü kelimelerde)
+  gizlenmis: true
+  # Tabela ve kitaplara da bakılsın
+  tabela-kitap: true
+  # Özel mesajlara da bakılsın
+  ozel-mesaj: false
+  # Otomatik mute herkese duyurulsun (kapalıysa yalnızca yetkililer görür)
+  duyuru: true
+  # Tekrarladıkça süre katlanır: 2 ise 12 saat, 24 saat, 48 saat... (1 = hep aynı)
+  tekrar-kat: 2
+  # Bu kadar geriye bakılır ve süre bundan uzun olmaz
+  hatirlama: 30d
+  en-uzun: 7d
+  # Kelime tek başına yazılınca yakalanır: "am" yakalanır, "arabam" ve "sık sık" yakalanmaz.
+  # Sonuna * koyarsan onunla başlayan her kelime: "orospu*"
+  kelimeler:
+    - { kelime: "orospu*", sure: 1d, sebep: "Ailevi Küfür" }
+    - { kelime: "aminak*", sure: 1d, sebep: "Ailevi Küfür" }
+    - { kelime: "amına*", sure: 1d, sebep: "Ailevi Küfür" }
+    - { kelime: "kahpe*", sure: 1d, sebep: "Ailevi Küfür" }
+    - { kelime: "sik", sure: 1d, sebep: "Küfür" }
+    - { kelime: "siktir*", sure: 1d, sebep: "Küfür" }
+    - { kelime: "sikey*", sure: 1d, sebep: "Küfür" }
+    - { kelime: "yarrak*", sure: 1d, sebep: "Küfür" }
+    - { kelime: "amcık*", sure: 1d, sebep: "Küfür" }
+    - { kelime: "am", sure: 12h, sebep: "Küfür" }
+    - { kelime: "göt", sure: 12h, sebep: "Küfür" }
+    - { kelime: "amk", sure: 6h, sebep: "Küfür" }
+    - { kelime: "aq", sure: 6h, sebep: "Küfür" }
+    - { kelime: "bok", sure: 6h, sebep: "Küfür" }
+    - { kelime: "piç", sure: 12h, sebep: "Hakaret" }
+    - { kelime: "ibne*", sure: 12h, sebep: "Hakaret" }
+    - { kelime: "pezevenk*", sure: 12h, sebep: "Hakaret" }
+    - { kelime: "gavat*", sure: 12h, sebep: "Hakaret" }
+  # İçinde yasaklı kelime geçse de sayılmayacak sözler
+  izinli: ["sik sik"]
+
+# Başka sunucu adresi (site ya da IP) yazılan mesaj kimseye gitmez, yetkililere haber verilir
+reklam:
+  aktif: true
+  # Bu kadar susturulur (0 = yalnızca engellenir)
+  mute: 0
+  ozel-mesaj: true
+  # Kendi sunucunun adresini de buraya yaz
+  izinli: [youtube.com, youtu.be, discord.com, twitch.tv, spotify.com, minecraft.net, google.com]
+
+spam:
+  aktif: true
+  # Yarım dakika içinde aynı mesajın kaçıncısı engellensin (0 = sınır yok)
+  ayni-mesaj: 3
+  # 5 saniyede en fazla kaç mesaj (0 = sınır yok)
+  bes-saniyede: 5
+  # Bir dakikada bu kadar engellenen susturulur (0 = susturma)
+  mute-esik: 6
+  mute: 5m
+
+# Bağırarak yazılan mesaj küçük harfe çevrilir, engellenmez
+buyuk-harf:
+  aktif: true
+  # Harflerin yüzde kaçı büyükse
+  oran: 70
+  en-az-harf: 10
+
+# Yukarıdakilerin yakalayamadığı gizlenmiş küfürler için mesajlar Claude'a sorulur. Mesaj hemen gider, küfürse yazan susturulur.
+# DİKKAT: Anthropic API anahtarı gerekir ve her mesaj ücretli bir istektir. Sohbet mesajları (oyuncu adı olmadan) Anthropic'e gönderilir.
+yapay-zeka:
+  aktif: false
+  # https://console.anthropic.com adresinden alınır. Şifre gibidir, kimseyle paylaşma
+  anahtar: ""
+  model: "claude-haiku-5-5"
+  # Kaç saniye cevap beklensin
+  sure-asimi: 5

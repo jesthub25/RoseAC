@@ -163,6 +163,21 @@ final class ServerDesk {
             case "yasak":
                 bans.ban(a, who, extra, player, options);
                 return true;
+            case "mute":
+                bans.mute(a, who, extra, player, options);
+                return true;
+            case "unmute":
+                desk.result(a, who, desk.game(() -> staff.unmute(by, player, "")));
+                return true;
+            case "karne":
+                bans.cards(a, who, options);
+                return true;
+            case "sohbet": {
+                String what = Json.text(options, "islem"), n = Json.text(options, "saniye");
+                int seconds = n.matches("\\d{1,4}") ? Integer.parseInt(n) : 5;
+                desk.result(a, who, desk.game(() -> what.equals("temizle") ? staff.clearChat(by) : what.equals("yavas") ? staff.slowChat(by, seconds) : staff.lockChat(by, what.equals("kilitle"))));
+                return true;
+            }
             case "vanish":
                 bans.vanish(a, who, extra, player);
                 return true;

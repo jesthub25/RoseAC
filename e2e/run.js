@@ -611,9 +611,10 @@ async function main () {
     })
     await legitSuite(bot, '')
     if (only) { console.log('== Yalnizca secili testler: ' + process.env.SADECE) }
-    if (process.env.SADECE === 'vanish' || process.env.SADECE === 'yetkili') {
-      // Kisa yol: yalniz vanish ya da yetkili sohbeti
+    if (['vanish', 'yetkili', 'sohbet'].includes(process.env.SADECE)) {
+      // Kisa yol: yalniz vanish, yetkili sohbeti ya da susturma
       if (process.env.SADECE === 'vanish') await vanishTests({ server, run, connect, target, tp, F, discord: null }).catch(x => ok(false, 'Vanish: ' + (x.stack || x.message)))
+      else if (process.env.SADECE === 'sohbet') await chatTests({ server, run, connect, target }).catch(x => ok(false, 'Sohbet: ' + (x.stack || x.message)))
       else await staffTests({ server, run, connect, target, configFile }).catch(x => ok(false, 'Yetkili sohbeti: ' + (x.stack || x.message)))
       const bad = server.lines.filter(l => /Beklenmeyen hata|Could not pass event|RoseAC.*Exception/.test(l))
       ok(!bad.length, 'konsolda eklenti hatasi yok' + (bad.length ? ': ' + bad[0] : ''))
@@ -1030,7 +1031,7 @@ async function main () {
         await menu('/roseac help', 'Yardım')
         await sleep(700)
         const names = () => bot.currentWindow.slots.slice(0, 54).map(i => i ? i.name : '-')
-        ok(names()[10] === 'nether_star' && names().slice(9, 36).filter(n => n !== '-').length === 15, 'yardim konulari geldi')
+        ok(names()[10] === 'nether_star' && names().slice(9, 36).filter(n => n !== '-').length === 16, 'yardim konulari geldi')
         await click(10)
         await sleep(1700)
         ok(names().slice(18, 27).filter(n => n !== '-').length === 5, 'konunun adimlari sirayla acildi')
@@ -1196,6 +1197,8 @@ async function main () {
 
     await vanishTests({ server, run, connect, target, tp, F, discord }).catch(x => ok(false, 'Vanish: ' + (x.stack || x.message)))
     await banTests({ server, run, connect, target, configFile, hooks, discord }).catch(x => ok(false, 'Ban sistemi: ' + (x.stack || x.message)))
+
+    await chatTests({ server, run, connect, target }).catch(x => ok(false, 'Sohbet: ' + (x.stack || x.message)))
 
     await controlTests({ server, run, connect, target, tp, F, discord }).catch(x => ok(false, 'Hile kontrolu: ' + (x.stack || x.message)))
 
@@ -1542,6 +1545,113 @@ function listener () {
     said: (b, r, from = 0, ms) => until(b.username + ' <- ' + r, () => heard.get(b).slice(from).find(m => r.test(m)), ms).catch(x => { throw new Error(x.message + '\n      duyulan: ' + heard.get(b).slice(from).join(' | ').slice(0, 600)) }),
     silent: (b, r, from = 0) => !heard.get(b).slice(from).some(m => r.test(m))
   }
+}
+
+/** Susturma, sohbet filtresi, sohbet kontrolu, ceza menusu ve karne. */
+async function chatTests ({ server, run, connect, target }) {
+  console.log('== Susturma ve sohbet')
+  const { listen, mark, said, silent } = listener()
+  // Bir parca bozulsa da digerleri denensin
+  const part = (what, fn) => fn().catch(x => ok(false, what + ': ' + x.message))
+  const file = path.join(dir, 'plugins', 'RoseAC', 'sohbet.yml')
+  run('op Hedef')
+  listen(target)
+  const civil = listen(await connect('Sessiz', 25565))
+  const rude = listen(await connect('Kaba', 25565))
+  await sleep(1500)
+  const names = w => w.slots.slice(0, w.inventoryStart).map(i => i ? JSON.stringify(i) : '')
+  const menu = async (command, title) => {
+    if (target.currentWindow) target.closeWindow(target.currentWindow)
+    target.chat(command)
+    await until('menu ' + command, () => target.currentWindow && title.test(JSON.stringify(target.currentWindow.title)))
+    await sleep(500)
+  }
+  const press = async (slot, button = 0, mode = 0) => { await Promise.race([target.clickWindow(slot, button, mode).catch(() => {}), sleep(1000)]); await sleep(700) }
+
+  await part('mute', async () => {
+    let t = mark(target), c = mark(civil)
+    target.chat('/mute Sessiz 1h Deneme sebebi')
+    await said(target, /Sessiz susturuldu: 1 saat .Deneme sebebi/, t)
+    await said(civil, /Susturuldun. Sebep: Deneme sebebi/, c)
+    t = mark(target)
+    c = mark(civil)
+    civil.chat('duyan var mi')
+    await said(civil, /Susturuldun/, c)
+    c = mark(civil)
+    civil.chat('/msg Hedef ozelden')
+    await said(civil, /Susturuldun/, c)
+    c = mark(civil)
+    civil.chat('/me kendinden bahsediyor')
+    await said(civil, /Susturuldun/, c)
+    ok(silent(target, /duyan var|ozelden|kendinden/, t), 'susturulan sohbete, /msg ve /me ile yazamiyor')
+    target.chat('/mutesebep Sessiz')
+    await said(target, /Yetkili: Hedef/, t)
+    await menu('/muteler', /Susturulanlar/)
+    ok(names(target.currentWindow).some(n => /Sessiz/.test(n)), '/muteler menusu')
+    target.chat('/unmute Sessiz')
+    await said(civil, /Susturman bitti/, c)
+    await sleep(300)
+    civil.chat('yeniden buradayim')
+    await said(target, /yeniden buradayim/, t)
+    run('mute Sessiz 3s kisa')
+    await said(civil, /Sebep: kisa/, c)
+    c = mark(civil)
+    await said(civil, /Susturman bitti/, c, 12000)
+    ok(true, 'kaldirma ve suresi dolunca kendiliginden acilma')
+  })
+  await part('filtre', async () => {
+    let t = mark(target), k = mark(rude)
+    rude.chat('sık sık geliyorum buraya')
+    await said(target, /sık sık geliyorum/, t)
+    await sleep(1200)
+    rude.chat('gelin oyna.baskasunucu.com')
+    await said(rude, /Başka adres paylaşamazsın/, k)
+    await said(target, /Reklam engellendi, Kaba/, t)
+    t = mark(target)
+    await sleep(1200)
+    rude.chat('sen bir p.i.ç sin')
+    await said(target, /Kaba kendiliğinden susturuldu: Hakaret/, t)
+    await said(target, /Filtre, Kaba: sen bir p.i.ç sin/, t)
+    ok(silent(civil, /p\.i\.ç/), 'gizlenmis kufur kimseye gitmedi, yazan susturuldu, reklam engellendi')
+  })
+  await part('sohbet kontrolu', async () => {
+    let t = mark(target), c = mark(civil)
+    target.chat('/sohbet kilitle')
+    await said(civil, /Sohbet kilitlendi/, c)
+    civil.chat('kilitliyken yazi')
+    await said(civil, /Sohbet şu an kilitli/, c)
+    target.chat('/sohbet ac')
+    await said(civil, /yeniden açıldı/, c)
+    ok(silent(target, /kilitliyken yazi/, t), 'kilitle, ac')
+    t = mark(target)
+    await menu('/sohbet', /Sohbet kontrol/)
+    await press(19)
+    ok(/kufur:\n {2}aktif: false/.test(fs.readFileSync(file, 'utf8')), 'menuden filtre kapandi')
+    await press(19)
+    ok(/kufur:\n {2}aktif: true/.test(fs.readFileSync(file, 'utf8')) && /# Yasaklı kelime yazan/.test(fs.readFileSync(file, 'utf8')), 'menuden yeniden acildi, aciklamalar duruyor')
+  })
+  await part('ceza menusu', async () => {
+    const c = mark(civil)
+    await menu('/ceza Sessiz', /Ceza ver: Sessiz/)
+    ok(/Küfür/.test(names(target.currentWindow)[12]) && /1 saat/.test(names(target.currentWindow)[12]), 'sebepler ve siradaki ceza')
+    await press(12)
+    await press(49)
+    await said(civil, /Susturuldun. Sebep: Küfür/, c)
+    await menu('/ceza Sessiz', /Ceza ver: Sessiz/)
+    ok(/▶ 2/.test(names(target.currentWindow)[12]), 'ikinci seferde bir ust basamak oneriliyor')
+    target.closeWindow(target.currentWindow)
+    run('unmute Sessiz')
+  })
+  await part('karne', async () => {
+    await menu('/karne', /karnesi/)
+    ok(names(target.currentWindow).some(n => /Hedef/.test(n) && /Mute: /.test(n)), 'karnede yetkilinin sayilari')
+    target.closeWindow(target.currentWindow)
+  })
+  run('unmute Kaba')
+  run('deop Hedef')
+  civil.end()
+  rude.end()
+  await sleep(1000)
 }
 
 /** /ys, isaret, acik mod, vanish ile birlikte, Discord kanali. Kendi sahte Discord'unu acar. */
@@ -2645,7 +2755,7 @@ async function botTests ({ server, run, connect, target, tp, F, configFile, hook
   discord.guilds = [{ id: D.GUILD, name: 'Gül Bahçesi' }]
   await set({ kanal: `"${D.ALERTS}"`, 'ceza-kanal': `"${D.PUNISH}"`, 'yetkili-roller': `["${D.ADMIN_ROLE}"]`, 'izleyici-roller': `["${D.VIEW_ROLE}"]`, 'eslesen-rol': `"${D.LINK_ROLE}"` })
   const up = await status(/bağlı.*Gül Bahçesi[\s\S]*#uyarilar[\s\S]*#cezalar/)
-  ok(up.length > 0 && discord.commands && discord.commands.length === 9, 'bot baglandi, komutlar yuklendi, kanallar bulundu')
+  ok(up.length > 0 && discord.commands && discord.commands.length === 10, 'bot baglandi, komutlar yuklendi, kanallar bulundu')
   await until('selam', () => discord.messages.some(m => m.channel === D.ALERTS && /Bot bağlandı/.test(text(m))))
   await until('gul resmi', () => discord.avatar === 'gul')
   ok(true, 'baglanti haberi ve gul resmi')

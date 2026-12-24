@@ -313,6 +313,65 @@ konular:
           - "&7Boşsa cezaların gittiği yere düşer."
         komut: "/roseac discord dene"
 
+  - kimlik: mute
+    ad: "&#ffb703&lMute ve sohbet"
+    simge: FEATHER
+    renk: ORANGE
+    ozet:
+      - "&7Oyuncu sustur, küfür ve reklamı"
+      - "&7kendiliğinden engelle."
+    adimlar:
+      - ad: "&fSustur"
+        simge: FEATHER
+        metin:
+          - "&f/mute Ahmet 1h Küfür"
+          - "&7Süre: &f30s&7, &f10m&7, &f2h&7, &f7d&7; süresiz için &f0"
+          - "&7Oyunda olmasa da olur. Susturulan &f/msg&7, &f/me"
+          - "&7ile de yazamaz."
+        komut: "/mute "
+      - ad: "&fKaldır, sebebine bak"
+        simge: LIME_DYE
+        metin:
+          - "&f/unmute Ahmet"
+          - "&f/mutesebep Ahmet &7: neden, ne kadar kaldı"
+        komut: "/mutesebep "
+      - ad: "&fSusturulanlar"
+        simge: PLAYER_HEAD
+        metin:
+          - "&7Herkesi menüde görürsün. Shift + tıkla: kaldır."
+          - "&f/muteler Ahmet &7: bütün geçmişi"
+        komut: "/muteler"
+      - ad: "&fKüfür filtresi"
+        simge: PAPER
+        metin:
+          - "&7Yasaklı kelime yazan kendiliğinden susturulur,"
+          - "&7tekrarladıkça süresi katlanır."
+          - "&7Kelimeler ve süreler: &fsohbet.yml"
+      - ad: "&fReklam ve spam"
+        simge: OAK_SIGN
+        metin:
+          - "&7Başka sunucu adresi gitmez. Kendi adresini"
+          - "&fsohbet.yml > reklam > izinli &7listesine ekle."
+      - ad: "&fSohbet menüsü"
+        simge: WRITABLE_BOOK
+        metin:
+          - "&7Kilitle, yavaşlat, temizle, filtreleri aç kapat."
+          - "&7Kısası: &f/sohbet kilitle&7, &f/sohbet ac&7, &f/sohbet temizle"
+        komut: "/sohbet"
+      - ad: "&fCeza menüsü"
+        simge: ANVIL
+        metin:
+          - "&7Oyuncuyu seç, hazır sebebe tıkla, onayla."
+          - "&7Aynı suçu tekrarladıkça ceza artar."
+          - "&7Sebepler: &fceza-menusu.yml"
+        komut: "/ceza "
+      - ad: "&fYetkili karnesi"
+        simge: WRITTEN_BOOK
+        metin:
+          - "&7Kim kaç ban, mute, SS, rapor yaptı,"
+          - "&7kaç saat oynadı."
+        komut: "/karne"
+
   - kimlik: vanish
     ad: "&#ff8fab&lVanish"
     simge: ENDER_EYE
@@ -640,6 +699,7 @@ konular:
       - { ad: "&f/roseac at <oyuncu> [sebep]", simge: LEATHER_BOOTS, metin: ["&7Sunucudan at"], komut: "/roseac at " }
       - { ad: "&f/ban, /unban, /banlar", simge: IRON_AXE, metin: ["&7Yasakla, affet, yasaklılara bak"], ac: ban }
       - { ad: "&f/v", simge: ENDER_EYE, metin: ["&7Gizlen, tekrar yazınca görün"], ac: vanish }
+      - { ad: "&f/mute, /sohbet, /ceza, /karne", simge: FEATHER, metin: ["&7Susturma, sohbet kontrolü,", "&7ceza menüsü, yetkili karnesi"], ac: mute }
       - { ad: "&f/ys [mesaj]", simge: GOLDEN_HELMET, metin: ["&7Yalnızca yetkililerin gördüğü sohbet.", "&7Kısa yol: mesajın başına &f#", "&7Mesajsız &f/ys&7: hep oraya yaz, tekrar yazınca kapat", "&7Oyundaki yetkililer: &f/yetkililer"], komut: "/ys " }
       - { ad: "&f/roseac uyar <oyuncu> [sebep]", simge: BLAZE_POWDER, metin: ["&7Ekranında uyar, siciline işle"], komut: "/roseac uyar " }
       - { ad: "&f/roseac sicil <oyuncu>", simge: WRITTEN_BOOK, metin: ["&7Cezaları, uyarıları, notları", "&7Not ekle: /roseac not <oyuncu> <metin>"], komut: "/roseac sicil " }
@@ -647,8 +707,7 @@ konular:
       - { ad: "&f/roseac muaf <oyuncu> <süre>", simge: MILK_BUCKET, metin: ["&7Geçici muafiyet: 10m, 1h, kapat"], komut: "/roseac muaf " }
       - { ad: "&f/roseac sifirla <oyuncu>", simge: SPONGE, metin: ["&7Puanlarını sil"], komut: "/roseac sifirla " }
       - { ad: "&f/roseac kontrol", simge: COMPARATOR, metin: ["&7Tek korumanın ayarı"], ac: ayarlama }
-      - { ad: "&f/roseac durum", simge: CLOCK, metin: ["&7TPS ve eklentinin yükü"], komut: "/roseac durum" }
-      - { ad: "&f/roseac kayit", simge: HOPPER, metin: ["&7Kayıtların süresi ve kapladığı yer"], komut: "/roseac kayit" }
+      - { ad: "&f/roseac durum", simge: CLOCK, metin: ["&7TPS ve eklentinin yükü", "&f/roseac kayit&7: kayıtların süresi ve yeri"], komut: "/roseac durum" }
       - { ad: "&f/roseac discord", simge: FIREWORK_ROCKET, metin: ["&7Bot ve webhook durumu, davet bağlantısı"], ac: discord }
       - { ad: "&f/roseac bagla", simge: TRIPWIRE_HOOK, metin: ["&7Discord hesabını eşle"], komut: "/roseac bagla" }
       - { ad: "&f/roseac bakim / kapat", simge: IRON_DOOR, metin: ["&7bakim ac: yalnızca yetkililer girer", "&7kapat 5m: geri sayımla kapatır"], komut: "/roseac bakim ac" }
@@ -692,6 +751,12 @@ konular:
         metin:
           - "&7Gizlenir ve gizlileri görür. Yalnızca"
           - "&7görsün istersen: &froseac.vanish.gor"
+      - ad: "&froseac.mute, sohbet, ceza"
+        simge: FEATHER
+        metin:
+          - "&froseac.mute&7: susturur. &froseac.sohbet&7: sohbeti yönetir."
+          - "&froseac.ceza&7: ceza menüsü. &froseac.karne&7: karne."
+          - "&froseac.sohbet.muaf&7: filtreye takılmaz."
       - ad: "&froseac.yetkilisohbet"
         simge: GOLDEN_HELMET
         metin:

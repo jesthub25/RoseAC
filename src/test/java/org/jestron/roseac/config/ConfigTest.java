@@ -165,7 +165,8 @@ public class ConfigTest {
                     YamlConfiguration own = resource("plugin.yml");
                     assertTrue(s.command, own.isConfigurationSection("commands." + c)
                             || own.getConfigurationSection("commands").getKeys(false).stream().anyMatch(k -> own.getStringList("commands." + k + ".aliases").contains(c))
-                            || org.jestron.roseac.command.Commands.BANS.containsKey(c) || org.jestron.roseac.command.Commands.VANISH.containsKey(c));
+                            || org.jestron.roseac.command.Commands.BANS.containsKey(c) || org.jestron.roseac.command.Commands.VANISH.containsKey(c)
+                            || org.jestron.roseac.command.Commands.MUTES.containsKey(c));
                 }
             }
         }
@@ -240,9 +241,9 @@ public class ConfigTest {
             }
         }
         String all = code.toString();
-        for (String section : new String[]{"yasak", "vanish", "yetkilisohbet"}) {
+        for (String section : new String[]{"yasak", "vanish", "yetkilisohbet", "mute", "sohbetkontrol", "cezamenu", "karne"}) {
             for (String k : m.getConfigurationSection(section).getKeys(false)) {
-                assertTrue(section + "." + k, all.contains("\"" + section + "." + k + "\"") || k.startsWith("kullanim-") && all.contains("\"yasak.kullanim-\" + what"));
+                assertTrue(section + "." + k, all.contains("\"" + section + "." + k + "\"") || k.endsWith("-aciklama") && all.contains("\"" + section + "." + k.replace("-aciklama", "") + "\"") || k.startsWith("kullanim-") && all.contains("\"yasak.kullanim-\" + what"));
             }
         }
         for (String what : new HashSet<>(org.jestron.roseac.command.Commands.BANS.values())) {
@@ -342,10 +343,10 @@ public class ConfigTest {
     public void everyUsedMessageExists() throws Exception {
         YamlConfiguration m = resource("messages.yml");
         Set<String> used = new HashSet<>();
-        java.util.regex.Pattern p = java.util.regex.Pattern.compile("\"((?:bildirim|kick|ban|komut|dondurma|menu|duzey|yardim|discord|sohbet|rapor|uyari|sicil|duyuru|bakim|kapatma|beyazliste|izleme|rapormenu|kontrol|yasak|vanish|vanishmenu|yetkilisohbet)\\.[a-z-]*[a-z])\"");
+        java.util.regex.Pattern p = java.util.regex.Pattern.compile("\"((?:bildirim|kick|ban|komut|dondurma|menu|duzey|yardim|discord|sohbet|rapor|uyari|sicil|duyuru|bakim|kapatma|beyazliste|izleme|rapormenu|kontrol|yasak|vanish|vanishmenu|yetkilisohbet|mute|sohbetkontrol|cezamenu|karne)\\.[a-z-]*[a-z])\"");
         try (java.util.stream.Stream<java.nio.file.Path> s = Files.walk(new File("src/main/java").toPath())) {
             for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) s.filter(x -> x.toString().endsWith(".java"))::iterator) {
-                if (f.endsWith("Settings.java") || f.endsWith("Checks.java") || f.endsWith("Guide.java") || f.endsWith("ConfigFile.java") || f.endsWith("Punishments.java") || f.endsWith("BanRules.java") || f.endsWith("VanishRules.java")) {
+                if (f.endsWith("Settings.java") || f.endsWith("Checks.java") || f.endsWith("Guide.java") || f.endsWith("ConfigFile.java") || f.endsWith("Punishments.java") || f.endsWith("BanRules.java") || f.endsWith("VanishRules.java") || f.endsWith("ChatRules.java")) {
                     continue;
                 }
                 java.util.regex.Matcher x = p.matcher(new String(Files.readAllBytes(f), StandardCharsets.UTF_8));

@@ -361,6 +361,9 @@ public final class Reports {
         }, s -> {
             if (s != null) {
                 plugin.log().compactReports(s.count);
+                if (end == End.HAKLI || end == End.ASILSIZ) {
+                    plugin.log().report(s.name, s.id, flat(by), (end == End.HAKLI ? "Haklı" : "Asılsız") + ", " + s.count + " rapor");
+                }
                 Card c = cards.remove(s.id);
                 storeCards();
                 plugin.discord().closed(s, c, end, flat(by));

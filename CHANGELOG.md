@@ -1,5 +1,25 @@
 # Değişiklikler
 
+## 1.9.0
+
+### Susturma (MutePlugin artık RoseAC'nin içinde)
+- `/mute`, `/unmute`, `/mutesebep`, `/muteler`. Çevrimdışı oyuncu da susturulur, süresiz mute atılabilir
+- Susturulan oyuncu `/msg`, `/me`, `/r`, tabela ve kitapla da yazamaz
+- MutePlugin'in aktif muteleri, geçmişi ve kelime listesi, jar'ı silinince ilk açılışta kendiliğinden alınır. `/muteler gui <oyuncu>` yazımı da çalışır
+- Kayıtlar RoseAC'nin veritabanında: MySQL kullanan sunucularda ortak
+- Discord: kart, webhook ve botta `/mute`. Ayrı kanal: `config.yml` > `discord` > `mute`
+
+### Sohbet kontrolü
+- Küfür filtresi gizlenmiş yazımları da yakalar (`s.i.k`, `s1k`, `siiik`), tekrarlayanın süresi katlanır
+- Yeni: reklam, spam ve büyük harf filtresi
+- `/sohbet` menüsü: kilitle, yavaş mod, temizle, filtreleri aç kapat
+- Yapay zekâ denetimi (isteğe bağlı) artık sohbeti bekletmez
+
+### Ceza menüsü ve yetkili karnesi
+- `/ceza <oyuncu>`: hazır sebep seç, onayla. Süre aynı sebepten önceki cezalara göre artar. Sebepler: `ceza-menusu.yml`
+- `/karne`: her yetkilinin ban, mute, uyarı, atma, SS ve rapor sayıları, oyun süresi, son işlemleri. Botta `/yonet karne`
+- Oyun süresi bu sürümden itibaren tutulur
+
 ## 1.8.0
 
 - **Yeni: yetkili sohbeti.** `/ys <mesaj>` ya da mesajın başına `#`. Yalnızca `roseac.yetkilisohbet` izni olanlar görür

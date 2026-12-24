@@ -96,6 +96,16 @@ Reach, canavar ve end kristali gibi oyuncu olmayan hedeflerde de çalışır. Ü
 | `/v`, `/vanish [oyuncu\|liste]` | Gizlen ya da görün; başkasını gizle, gizlileri listele |
 | `/v ayar` | Menü: gizliyken neler yasak, neler serbest |
 
+| Susturma, sohbet, ceza | |
+|---|---|
+| `/mute <oyuncu> [süre] [sebep]` | Sustur: `30s`, `10m`, `2h`, `7d`, `0` = süresiz. Çevrimdışı oyuncu da olur |
+| `/unmute <oyuncu> [sebep]` | Susturmayı kaldır |
+| `/mutesebep <oyuncu>` | Neden susturulduğu, kalan süresi, yazdığı mesaj |
+| `/muteler [oyuncu]` | Susturulanların menüsü ya da oyuncunun bütün geçmişi |
+| `/sohbet` | Sohbet menüsü. Kısası: `kilitle`, `ac`, `temizle`, `yavas <saniye>` |
+| `/ceza <oyuncu>` | Hazır sebeplerle ceza menüsü; aynı suç tekrarlandıkça ceza artar |
+| `/karne [yetkili]` | Yetkililerin ban, mute, uyarı, SS ve rapor sayıları, oyun süreleri |
+
 | Yetkili sohbeti | |
 |---|---|
 | `/ys <mesaj>` | Yalnızca yetkililerin gördüğü sohbet. Kısa yolu: mesajın başına `#` |
@@ -126,6 +136,11 @@ Reach, canavar ve end kristali gibi oyuncu olmayan hedeflerde de çalışır. Ü
 | `roseac.vanish.gor` | op | Yalnızca gizlileri görür |
 | `roseac.vanish.ayar` | op | `/v ayar` menüsünden vanish ayarlarını değiştirir |
 | `roseac.vanish.baskasi` | op | Başka bir yetkiliyi gizler |
+| `roseac.mute` | op | Susturur, kaldırır, geçmişi görür |
+| `roseac.sohbet` | op | Sohbeti kilitler, yavaşlatır, temizler, filtreleri ayarlar |
+| `roseac.sohbet.muaf` | op | Filtreye, kilide ve yavaş moda takılmaz |
+| `roseac.ceza` | op | `/ceza` menüsü, uyarı ve atma. Mute için `roseac.mute`, ban için `roseac.ban` da gerekir |
+| `roseac.karne` | op | Yetkili karnesini görür |
 | `roseac.yetkilisohbet` | op | Yetkili sohbetini görür ve yazar, `/yetkililer` |
 | `roseac.rapor` | herkes | `/rapor` kullanabilir |
 | `roseac.muaf` | kimse | Hiç kontrol edilmez. `*` izni verilenlerde de geçerli olur |
@@ -139,6 +154,8 @@ Reach, canavar ve end kristali gibi oyuncu olmayan hedeflerde de çalışır. Ü
 - `kontrol.yml`: hile kontrolünün süreleri ve cezaları
 - `yasak.yml`: ban sistemi, yan hesap, komutların kime ait olduğu
 - `vanish.yml`: gizliyken uçuş, eşya, sandık, sohbet
+- `sohbet.yml`: mute, küfür, reklam, spam, büyük harf, yapay zekâ
+- `ceza-menusu.yml`: `/ceza` menüsündeki sebepler ve basamakları
 - `yardim.yml`: `/roseac help` konuları
 
 Ceza değiştirme örneği (`duzeyler/orta.yml`): Reach A yakalanınca 7 gün ban.
@@ -185,6 +202,14 @@ Banlar `plugins/RoseAC/yasaklar.db` dosyasında, kayıtlardan ayrı durur; `kayi
 - Kapı, düğme ve kol yalnızca eğilerek, elin boşken çalışır (`etkilesim`). Ok, inci, iksir atılmaz (`firlat`)
 - Yerden eşya almaz, eşya atmaz, hasar almaz, kimseye vuramazsın. Sandıklar kapağı oynamadan açılır
 - Sohbete yanlışlıkla yazmayasın diye mesaj gönderilmez; yazmak için başına `!` koy
+
+### Mute ve sohbet
+
+- Susturulan oyuncu sohbete, `/msg`, `/me`, `/r` gibi komutlara, tabelaya ve kitaba yazamaz. Süre çevrimdışıyken de işler.
+- Yasaklı kelime yazan kendiliğinden susturulur; `s.i.k`, `s i k`, `s1k`, `siiik` gibi yazımlar da yakalanır, `sık sık`, `arabam`, `götür` yakalanmaz. Her tekrarda süre katlanır (`tekrar-kat`), yetkilinin kaldırdığı mute sayılmaz.
+- Kendi sunucunun adresini `sohbet.yml` > `reklam` > `izinli` listesine ekle, yoksa oyuncular onu da yazamaz.
+- `sohbet.yml` > `yapay-zeka`: listenin yakalayamadıkları Claude'a sorulur. Kapalı gelir; API anahtarı ister, her mesaj ücretlidir ve Anthropic'e gönderilir.
+- **MutePlugin'den geçiş:** MutePlugin jar'ını sil, `plugins/MutePlugin` klasörünü bırak, sunucuyu yeniden başlat. Aktif muteler, geçmiş ve kelime listesi ilk açılışta alınır.
 
 ### Kayıtların süresi
 
@@ -259,6 +284,7 @@ Token şifre gibidir: kimseyle paylaşma, sızarsa **Reset Token** ile yenile. B
 | Ceza mesajı | Atılmalar: sebep, kontrol, ölçümler |
 | Ban mesajı | Her ban, af ve süresi dolan yasak; altında Affet ve Yasak geçmişi |
 | `/yasak` | ver, kaldir, liste, bilgi, ip |
+| `/mute` | ver, kaldir, liste, bilgi |
 | `/vanish` | liste, ac, kapat |
 | `/roseac` | durum, oyuncular, profil, gecmis, sicil, envanter, ozet, grafik, raporlar, dondur, at, ban, af, uyar, not, temiz, sifirla, muaf, mesaj, duyuru, koruma, duzey, yenile, yardim |
 | `/konsol` | Sunucu konsolunda komut çalıştırır, çıktısını gösterir. Yazarken tamamlar, tehlikeli komutta onay ister, kısayol düğmeleri vardır |
@@ -268,7 +294,7 @@ Token şifre gibidir: kimseyle paylaşma, sızarsa **Reset Token** ile yenile. B
 | Canlı panel | Açık/kapalı, oyuncular, TPS, son 24 saat; her dakika kendini günceller |
 | `/kontrol` | baslat, liste, mesaj, kod, sure, izin, temiz, ban, iptal, istatistik, alan |
 | `/rapor` | liste, goster, ekle, ustlen, hakli, asilsiz |
-| `/yonet` | bilgi, bakim, kapat (geri sayımlı), kapatma-iptal, beyazliste, banlar, yenihesap |
+| `/yonet` | bilgi, bakim, kapat (geri sayımlı), kapatma-iptal, beyazliste, banlar, yenihesap, sohbet, karne |
 | `/sunucu` | Herkes için: sunucu açık mı, kimler oyunda, adres |
 | Raporlar | Raporlanan her oyuncu için tek kart, altında bütün sebepler: Üstlen, Haklı, Asılsız, Kontrole al. Raporlayanlara sonuç bildirilir. Her hile kontrolü için canlı kart düşer |
 | Uyarılar | Birine OP verilince (geri alma düğmesiyle), TPS uzun süre düşünce, kısa sürede çok sayıda yeni hesap girince |

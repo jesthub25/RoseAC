@@ -42,6 +42,21 @@ commands:
     usage: /ys [mesaj]
     aliases: [ys, staffchat, sc]
     permission: roseac.yetkilisohbet
+  sohbet:
+    description: Sohbeti kilitle, yavaşlat, temizle, filtreleri ayarla
+    usage: /sohbet [kilitle|ac|temizle|yavas <saniye>]
+    aliases: [chat]
+    permission: roseac.sohbet
+  ceza:
+    description: Hazır sebeplerle ceza menüsü
+    usage: /ceza <oyuncu>
+    aliases: [cezaver]
+    permission: roseac.ceza
+  karne:
+    description: Yetkililerin yaptıkları ve oyun süreleri
+    usage: /karne [yetkili]
+    aliases: [yetkilikarne]
+    permission: roseac.karne
   yetkililer:
     description: Oyundaki yetkililer
     usage: /yetkililer
@@ -62,6 +77,11 @@ permissions:
       roseac.vanish.baskasi: true
       roseac.vanish.ayar: true
       roseac.yetkilisohbet: true
+      roseac.mute: true
+      roseac.sohbet: true
+      roseac.sohbet.muaf: true
+      roseac.ceza: true
+      roseac.karne: true
   roseac.izle:
     description: Profil, geçmiş, ışınlanma ve durum
     default: op
@@ -96,6 +116,21 @@ permissions:
     default: op
   roseac.yetkilisohbet:
     description: Yetkili sohbetini görür ve yazar, /yetkililer
+    default: op
+  roseac.mute:
+    description: Susturur, susturmayı kaldırır, geçmişi görür
+    default: op
+  roseac.sohbet:
+    description: Sohbeti kilitler, yavaşlatır, temizler, filtreleri ayarlar
+    default: op
+  roseac.sohbet.muaf:
+    description: Sohbet filtresine, kilide ve yavaş moda takılmaz
+    default: op
+  roseac.ceza:
+    description: /ceza menüsü; uyarı ve atma. Mute için roseac.mute, ban için roseac.ban da gerekir
+    default: op
+  roseac.karne:
+    description: Yetkililerin karnesini görür
     default: op
   roseac.bakim:
     description: Bakım modunda girebilir

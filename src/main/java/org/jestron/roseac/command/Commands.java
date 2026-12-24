@@ -31,6 +31,8 @@ public final class Commands {
     /** Takma ad -> asil komut. */
     public static final Map<String, String> BANS = new LinkedHashMap<>();
     public static final Map<String, String> VANISH = new LinkedHashMap<>();
+    public static final Map<String, String> MUTES = new LinkedHashMap<>();
+    private static final List<String> MUTE_PLUGINS = Arrays.asList("MutePlugin", "LiteBans", "AdvancedBan", "BanManager", "LibertyBans", "MaxBansPlus", "MaxBans", "UltraBans", "NextGenBans", "UltraPunishments");
     private static final List<String> BAN_PLUGINS = Arrays.asList("LiteBans", "AdvancedBan", "BanManager", "LibertyBans", "MaxBansPlus", "MaxBans", "BanSystem", "UltraBans", "NextGenBans");
     private static final List<String> VANISH_PLUGINS = Arrays.asList("SuperVanish", "PremiumVanish", "VelocityVanish", "VanishNoPacket", "SayanVanish", "AdvancedVanish");
 
@@ -51,6 +53,14 @@ public final class Commands {
         BANS.put("baninfo", "bansorgu");
         VANISH.put("vanish", "vanish");
         VANISH.put("v", "vanish");
+        for (String s : new String[]{"mute", "tempmute", "sustur"}) {
+            MUTES.put(s, "mute");
+        }
+        MUTES.put("unmute", "unmute");
+        MUTES.put("mutesebep", "mutesebep");
+        MUTES.put("muteinfo", "mutesebep");
+        MUTES.put("muteler", "muteler");
+        MUTES.put("mutelist", "muteler");
     }
 
     /** Komut haritasina konan komut. */
@@ -128,6 +138,8 @@ public final class Commands {
         BanCommand ban = new BanCommand(plugin);
         VanishCommand vanish = new VanishCommand(plugin);
         BANS.forEach((label, name) -> mine.put(label, new Own(plugin, label, name, "roseac.ban", ban)));
+        MuteCommand mute = new MuteCommand(plugin);
+        MUTES.forEach((label, name) -> mine.put(label, new Own(plugin, label, name, "roseac.mute", mute)));
         VANISH.forEach((label, name) -> mine.put(label, new Own(plugin, label, name, "roseac.vanish", vanish)));
     }
 
@@ -206,12 +218,15 @@ public final class Commands {
             plugin.getLogger().warning("Bu sunucu komut listesini değiştirtmiyor; /ban ve /vanish yerine /roseac ban ve /roseac vanish kullan.");
         }
         if (tell && !left.isEmpty()) {
-            plugin.getLogger().info("Bu komutlar artık RoseAC'nin: " + String.join(", ", left) + ". İstemezsen yasak.yml ve vanish.yml > komutlar: hayir");
+            plugin.getLogger().info("Bu komutlar artık RoseAC'nin: " + String.join(", ", left) + ". İstemezsen yasak.yml, vanish.yml ve sohbet.yml > komutlar: hayir");
         }
         String rival = present(BAN_PLUGINS);
         if (tell && rival != null && !plugin.staff().foreign()) {
             plugin.getLogger().info(rival + " bulundu: /ban komutları onda kaldı. RoseAC'nin banları da onda dursun istiyorsan cezalar.yml > yetkili bölümünü doldur,"
                     + " komutlar RoseAC'nin olsun istiyorsan yasak.yml > komutlar: evet yap.");
+        }
+        if (tell && Bukkit.getPluginManager().getPlugin("MutePlugin") != null) {
+            plugin.getLogger().info("MutePlugin bulundu: /mute komutları onda kaldı. Hepsi artık RoseAC'de var; MutePlugin jar'ını silip yeniden başlatınca kayıtları ve kelime listesi kendiliğinden alınır.");
         }
         if (changed[0]) {
             Bukkit.getOnlinePlayers().forEach(p -> Sched.player(plugin, p, p::updateCommands));
@@ -226,6 +241,8 @@ public final class Commands {
         boolean bans = wanted(plugin.banRules().commands, BAN_PLUGINS, plugin.staff().foreign()), vanish = wanted(plugin.vanishRules().commands, VANISH_PLUGINS, false);
         BANS.keySet().forEach(l -> e.at(l, bans));
         VANISH.keySet().forEach(l -> e.at(l, vanish));
+        boolean mutes = wanted(plugin.chatRules().commands, MUTE_PLUGINS, false);
+        MUTES.keySet().forEach(l -> e.at(l, mutes));
     }
 
     /** Adi verilen komut; hangi eklentinin olursa olsun. Yoksa null. */

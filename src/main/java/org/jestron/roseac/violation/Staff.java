@@ -11,10 +11,12 @@ import org.jestron.roseac.compat.Compat;
 import org.jestron.roseac.compat.Sched;
 import org.jestron.roseac.config.BanRules;
 import org.jestron.roseac.config.Messages;
+import org.jestron.roseac.config.Penalties;
 import org.jestron.roseac.config.Punishments;
 import org.jestron.roseac.data.PlayerData;
 import org.jestron.roseac.server.Countdown;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -261,6 +263,128 @@ public final class Staff {
             plugin.discord().unban(b, false);
         }
         return done(by, "komut.affedildi", "oyuncu", number || ip ? ended.get(0).shown() : ended.get(0).name);
+    }
+
+    // ------------------------------------------------------------------ susturma
+
+    /** @param ms 0 = suresiz */
+    public Result mute(Actor by, String wanted, long ms, String why) {
+        Player p = find(wanted);
+        Result no = blocked(by, wanted, p);
+        if (no != null) {
+            return no;
+        }
+        String name = p == null ? wanted : p.getName(), reason = reason(why), duration = Punishments.format(ms);
+        UUID id = p == null ? Compat.cachedId(wanted) : p.getUniqueId();
+        boolean again = plugin.mutes().of(name) != null;
+        Ban b = new Ban(id == null ? null : id.toString(), name, "", reason, by.name, source(by), System.currentTimeMillis(), ms);
+        plugin.mutes().place(b);
+        plugin.log().punishment(new Violations.Record(name, b.uuid, by.name, duration), "mute", reason);
+        plugin.discord().mute(b);
+        if (plugin.chatRules().announce) {
+            Compat.broadcast(plugin.messages().text("mute.duyuru", plugin.mutes().args(b)));
+        } else {
+            inform(by, "mute.haber", plugin.mutes().args(b));
+        }
+        Result out = done(by, again ? "mute.degisti" : "mute.susturuldu", plugin.mutes().args(b));
+        return id == null && Compat.knowsPlayers() ? new Result(true, out.text + "\n" + plugin.messages().text("mute.hic-girmemis", "oyuncu", name)) : out;
+    }
+
+    /** Sohbet filtresinin karari. */
+    public void autoMute(UUID id, String name, long ms, String reason, String message) {
+        Ban b = new Ban(id.toString(), name, "", reason, Ban.SELF, Mutes.FILTER, System.currentTimeMillis(), ms);
+        b.message = message;
+        plugin.mutes().place(b);
+        plugin.log().punishment(new Violations.Record(name, b.uuid, Ban.SELF, message), "oto-mute", reason);
+        plugin.discord().mute(b);
+        if (plugin.chatRules().autoAnnounce) {
+            Compat.broadcast(plugin.messages().text("mute.oto-duyuru", plugin.mutes().args(b)));
+        }
+        List<Object> args = new ArrayList<>(Arrays.asList(plugin.mutes().args(b)));
+        args.addAll(Arrays.asList("mesaj", message));
+        news("mute.oto-haber", args.toArray());
+    }
+
+    /** @param what oyuncu adi ya da #numara */
+    public Result unmute(Actor by, String what, String why) {
+        if (!valid(what) && !what.matches("#\\d{1,18}")) {
+            return fail("komut.gecersiz", "deger", what);
+        }
+        String reason = why == null || why.trim().isEmpty() ? "" : reason(why);
+        List<Ban> ended = plugin.mutes().remove(what, by.name, reason);
+        if (ended.isEmpty()) {
+            return fail("mute.susturulu-degil", "oyuncu", what);
+        }
+        for (Ban b : ended) {
+            plugin.log().punishment(new Violations.Record(b.name, b.uuid, by.name, ""), "unmute", reason.isEmpty() ? "Susturması kaldırıldı" : reason);
+            plugin.discord().unmute(b, false);
+            Player p = Mutes.online(b);
+            if (p != null) {
+                plugin.messages().send(p, "mute.bitti");
+            }
+        }
+        inform(by, "mute.kaldirildi-haber", "oyuncu", ended.get(0).name, "yetkili", by.name);
+        return done(by, "mute.kaldirildi", "oyuncu", ended.get(0).name);
+    }
+
+    /** Sohbet filtresinin haberleri: susturma izni olanlara ve konsola. */
+    public void news(String key, Object... args) {
+        inform(null, key, args);
+        plugin.getLogger().info(plugin.messages().plain(key, args));
+    }
+
+    /** Susturma izni olan diger yetkililere. */
+    private void inform(Actor by, String key, Object... args) {
+        // Discord'dan yapilan is bildirimleri acik yetkililere zaten duyurulur
+        boolean told = by != null && by.sender == null;
+        String text = plugin.messages().text(key, args);
+        for (Player p : Bukkit.getOnlinePlayers()) {
+            if (p.hasPermission("roseac.mute") && (by == null || !p.equals(by.sender)) && !(told && plugin.alerts().enabled(p))) {
+                p.sendMessage(text);
+            }
+        }
+    }
+
+    // ------------------------------------------------------------------ sohbet kontrolu
+
+    public Result lockChat(Actor by, boolean on) {
+        if (plugin.chatGuard().locked() == on) {
+            return fail(on ? "sohbetkontrol.zaten-kilitli" : "sohbetkontrol.zaten-acik");
+        }
+        plugin.chatGuard().lock(on);
+        Compat.broadcast(plugin.messages().text(on ? "sohbetkontrol.kilitlendi" : "sohbetkontrol.acildi", "yetkili", by.name));
+        return done(by, on ? "sohbetkontrol.kilitledin" : "sohbetkontrol.actin");
+    }
+
+    /** @param seconds 0 = kapali */
+    public Result slowChat(Actor by, int seconds) {
+        plugin.chatGuard().slow(seconds);
+        int now = plugin.chatGuard().slow();
+        Compat.broadcast(plugin.messages().text(now > 0 ? "sohbetkontrol.yavaslatildi" : "sohbetkontrol.yavas-bitti", "yetkili", by.name, "sure", now));
+        return done(by, now > 0 ? "sohbetkontrol.yavaslattin" : "sohbetkontrol.yavas-kapattin", "sure", now);
+    }
+
+    public Result clearChat(Actor by) {
+        plugin.chatGuard().clear();
+        Compat.broadcast(plugin.messages().text("sohbetkontrol.temizlendi", "yetkili", by.name));
+        return done(by, "sohbetkontrol.temizledin");
+    }
+
+    /** Ceza menusunden bir basamak. */
+    public Result apply(Actor by, String name, Penalties.Step step, String reason) {
+        switch (step.kind) {
+            case BAN:
+                return ban(by, name, step.ms, reason);
+            case MUTE:
+                return mute(by, name, step.ms, reason);
+            case KICK:
+                return kick(by, name, reason);
+            default: {
+                // Uyari komutu yonetime ozeldir; menuyu kullanan moderator yonetimi uyaramaz
+                Result no = blocked(by, name, find(name));
+                return no != null ? no : warn(by, name, reason);
+            }
+        }
     }
 
     /** Cevrimici yetkiliyi gizler ya da gosterir. @param on null: tersine cevir */

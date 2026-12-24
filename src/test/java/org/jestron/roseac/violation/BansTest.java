@@ -140,7 +140,7 @@ public class BansTest {
         t.save(old);
         old.removedBy = "Y";
         old.removedAt = 1500;
-        old.removedReason = "Yeni yasak verildi";
+        old.removedReason = "Yerine yenisi verildi";
         Ban next = ban(id, "Ali", 1500, 1000);
         t.save(old);
         t.save(next);

@@ -2,6 +2,7 @@ package org.jestron.roseac.violation;
 
 import org.jestron.roseac.RoseAC;
 import org.jestron.roseac.config.Settings;
+import org.jestron.roseac.server.Duty;
 
 import java.io.BufferedWriter;
 import java.io.File;
@@ -17,6 +18,7 @@ import java.sql.SQLException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -393,6 +395,11 @@ public final class Log {
         punishment(new Violations.Record(player, uuid, by, how), "kontrol", result);
     }
 
+    /** Kapatilan raporlar yetkilinin karnesine; oyuncunun sicilinde gorunmez. */
+    public void report(String player, String uuid, String by, String result) {
+        punishment(new Violations.Record(player, uuid, by, ""), "rapor", result);
+    }
+
     /** Oyuncunun onceki hile kontrolleri. */
     public static final class Past {
         public int controls;
@@ -474,6 +481,105 @@ public final class Log {
         });
     }
 
+    // ------------------------------------------------------------------ yetkili karnesi
+
+    /** Yetkilinin yaptiklari. */
+    public static final class Card {
+        public final String name;
+        /** Oyun suresi tutulduysa bilinir; yoksa null. */
+        public String uuid;
+        public int bans;
+        public int mutes;
+        public int warnings;
+        public int kicks;
+        public int controls;
+        public int reports;
+        public int notes;
+        /** Kaldirdigi ban ve susturma. */
+        public int lifted;
+        public int minutes;
+        public int active;
+        public int hidden;
+        /** Son islemi; yoksa 0. */
+        public long last;
+
+        Card(String name) {
+            this.name = name;
+        }
+
+        public int total() {
+            return bans + mutes + warnings + kicks + controls + reports;
+        }
+    }
+
+    /** Oyun dakikalarini gunlerine ekler. */
+    public void duty(List<Duty.Shift> all) {
+        String day = Store.day(System.currentTimeMillis());
+        submit(() -> {
+            if (!usable) {
+                return;
+            }
+            try {
+                store.duty(day, all);
+            } catch (SQLException | ClassNotFoundException | IOException e) {
+                error(e);
+            }
+        });
+    }
+
+    /** Butun yetkililer, cok is yapandan aza; okunamazsa null. Sonuc arka plan is parcaciginda gelir. @param since 0 = hepsi */
+    public void cards(long since, Consumer<List<Card>> result) {
+        submit(() -> {
+            List<Card> out = null;
+            if (usable) {
+                try {
+                    out = store.cards(since);
+                } catch (SQLException | ClassNotFoundException | IOException e) {
+                    error(e);
+                }
+            }
+            result.accept(out);
+        });
+    }
+
+    /** Yetkilinin tek islemi. */
+    public static final class Deed {
+        public long time;
+        public String kind;
+        public String player;
+        public String reason;
+    }
+
+    /** Yetkilinin son islemleri, yeniden eskiye; okunamazsa bos. */
+    public void deeds(String by, int limit, Consumer<List<Deed>> result) {
+        submit(() -> {
+            List<Deed> out = new ArrayList<>();
+            if (usable) {
+                try {
+                    out = store.deeds(by, limit);
+                } catch (SQLException | ClassNotFoundException | IOException e) {
+                    error(e);
+                }
+            }
+            result.accept(out);
+        });
+    }
+
+    /** Oyuncunun ayni sebepten kac cezasi var: sebep -> adet. Okunamazsa bos. */
+    public void causes(String player, String uuid, long since, Consumer<Map<String, Integer>> result) {
+        submit(() -> {
+            Map<String, Integer> out = new HashMap<>();
+            if (usable) {
+                try {
+                    out = store.causes(player, uuid, since);
+                } catch (SQLException | ClassNotFoundException | IOException e) {
+                    error(e);
+                }
+            }
+            result.accept(out);
+        });
+    }
+
     // ------------------------------------------------------------------ okuma (sonuc arka plan is parcaciginda gelir)
 
     void punishments(String uuid, String kind, long since, IntConsumer result) {
@@ -500,7 +606,7 @@ public final class Log {
         submit(() -> {
             List<Mark> out = new ArrayList<>();
             if (usable) {
-                try (PreparedStatement s = store.connect().prepareStatement("SELECT zaman, tur, kontrol, sebep, detay FROM roseac_ceza WHERE LOWER(oyuncu)=? ORDER BY id DESC LIMIT ?")) {
+                try (PreparedStatement s = store.connect().prepareStatement("SELECT zaman, tur, kontrol, sebep, detay FROM roseac_ceza WHERE LOWER(oyuncu)=? AND tur<>'rapor' ORDER BY id DESC LIMIT ?")) {
                     s.setString(1, player.toLowerCase(Locale.ROOT));
                     s.setInt(2, limit);
                     try (ResultSet rs = s.executeQuery()) {

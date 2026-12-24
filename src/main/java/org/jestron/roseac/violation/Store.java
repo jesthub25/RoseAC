@@ -1,5 +1,7 @@
 package org.jestron.roseac.violation;
 
+import org.jestron.roseac.server.Duty;
+
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -15,6 +17,9 @@ import java.sql.Statement;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.HashMap;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -28,6 +33,8 @@ final class Store {
 
     static final String VIOLATIONS = "roseac_ihlal";
     static final String PUNISHMENTS = "roseac_ceza";
+    /** Yetkililerin gunluk oyun suresi. */
+    static final String DUTY = "roseac_mesai";
 
     private final String url;
     private final Properties login;
@@ -36,25 +43,25 @@ final class Store {
     /** Kaydin omru (ms); 0 = silinmez. */
     final long keepViolations;
     final long keepPunishments;
-    /** Yalnizca yasak tablosu: yasaklar kayitlardan ayri dosyada durur, kayit silmek banlari kaldirmaz. */
-    private final boolean bans;
+    /** Yalnizca yasak ya da susturma tablosu: kayitlardan ayri dosyada durur, kayit silmek banlari kaldirmaz. Kayit deposunda null. */
+    private final String ledger;
     private Connection connection;
     /** Son sikistirmadan beri silinen satir (MySQL). */
     private int removed;
     private long lastOptimize = System.currentTimeMillis();
 
-    private Store(String url, Properties login, boolean mysql, File file, long keepViolations, long keepPunishments, boolean bans) {
+    private Store(String url, Properties login, boolean mysql, File file, long keepViolations, long keepPunishments, String ledger) {
         this.url = url;
         this.login = login;
         this.mysql = mysql;
         this.file = file;
         this.keepViolations = keepViolations;
         this.keepPunishments = keepPunishments;
-        this.bans = bans;
+        this.ledger = ledger;
     }
 
     static Store sqlite(File file, long keepViolations, long keepPunishments) {
-        return new Store("jdbc:sqlite:" + file.getAbsolutePath(), new Properties(), false, file, keepViolations, keepPunishments, false);
+        return new Store("jdbc:sqlite:" + file.getAbsolutePath(), new Properties(), false, file, keepViolations, keepPunishments, null);
     }
 
     static Store mysql(String host, int port, String database, String user, String password, long keepViolations, long keepPunishments) {
@@ -66,17 +73,21 @@ final class Store {
         p.setProperty("useUnicode", "true");
         p.setProperty("characterEncoding", "utf8");
         p.setProperty("connectTimeout", "8000");
-        return new Store("jdbc:mysql://" + host + ":" + port + "/" + database, p, true, null, keepViolations, keepPunishments, false);
+        return new Store("jdbc:mysql://" + host + ":" + port + "/" + database, p, true, null, keepViolations, keepPunishments, null);
     }
 
     /** Yalnizca yasaklarin dosyasi. */
     static Store bans(File file) {
-        return new Store("jdbc:sqlite:" + file.getAbsolutePath(), new Properties(), false, file, 0, 0, true);
+        return ledger(file, BanTable.NAME);
     }
 
-    /** Ayni MySQL'e ayri baglanan, yalnizca yasaklari tutan depo. */
-    Store forBans() {
-        return new Store(url, login, true, null, 0, 0, true);
+    static Store ledger(File file, String table) {
+        return new Store("jdbc:sqlite:" + file.getAbsolutePath(), new Properties(), false, file, 0, 0, table);
+    }
+
+    /** Ayni MySQL'e ayri baglanan, yalnizca verilen tabloyu tutan depo. */
+    Store ledger(String table) {
+        return new Store(url, login, true, null, 0, 0, table);
     }
 
     boolean shared() {
@@ -105,15 +116,16 @@ final class Store {
                 shrinkable(s);
                 s.execute("PRAGMA journal_mode=WAL");
                 // Yasak guc kesintisinde de kaybolmasin
-                s.execute("PRAGMA synchronous=" + (bans ? "FULL" : "NORMAL"));
+                s.execute("PRAGMA synchronous=" + (ledger != null ? "FULL" : "NORMAL"));
                 // Silinen satirin icerigi sifirlanir, dosyadan geri getirilemez
                 s.execute("PRAGMA secure_delete=ON");
             }
-            if (bans) {
-                s.execute("CREATE TABLE IF NOT EXISTS " + BanTable.NAME + " (id " + id + ", zaman BIGINT, uuid VARCHAR(36), oyuncu VARCHAR(32), ad VARCHAR(32), ip VARCHAR(45), "
-                        + "sebep VARCHAR(255), yetkili VARCHAR(32), kaynak VARCHAR(48), bitis BIGINT, kaldiran VARCHAR(32), kaldirma_zamani BIGINT, kaldirma_sebebi VARCHAR(255)" + end);
-                index(s, "roseac_yasak_ad", BanTable.NAME + "(ad)");
-                index(s, "roseac_yasak_uuid", BanTable.NAME + "(uuid)");
+            if (ledger != null) {
+                s.execute("CREATE TABLE IF NOT EXISTS " + ledger + " (id " + id + ", zaman BIGINT, uuid VARCHAR(36), oyuncu VARCHAR(32), ad VARCHAR(32), ip VARCHAR(45), "
+                        + "sebep VARCHAR(255), yetkili VARCHAR(32), kaynak VARCHAR(48), bitis BIGINT, kaldiran VARCHAR(32), kaldirma_zamani BIGINT, kaldirma_sebebi VARCHAR(255)"
+                        + (ledger.equals(BanTable.MUTES) ? ", ileti VARCHAR(255)" : "") + end);
+                index(s, ledger + "_ad", ledger + "(ad)");
+                index(s, ledger + "_uuid", ledger + "(uuid)");
                 return connection;
             }
             s.execute("CREATE TABLE IF NOT EXISTS " + VIOLATIONS + " (id " + id + ", zaman BIGINT, uuid VARCHAR(36), oyuncu VARCHAR(32), kontrol VARCHAR(32), "
@@ -122,6 +134,7 @@ final class Store {
                     + "tur VARCHAR(32), sebep VARCHAR(255), detay VARCHAR(255)" + end);
             s.execute("CREATE TABLE IF NOT EXISTS " + ReportTable.NAME + " (id " + id + ", zaman BIGINT, hedef_uuid VARCHAR(36), hedef VARCHAR(32), uuid VARCHAR(36), "
                     + "oyuncu VARCHAR(32), sebep VARCHAR(255), yer VARCHAR(128), olcum VARCHAR(128)" + end);
+            s.execute("CREATE TABLE IF NOT EXISTS " + DUTY + " (gun VARCHAR(10), uuid VARCHAR(36), oyuncu VARCHAR(32), dakika INT, aktif INT, gizli INT, PRIMARY KEY (gun, uuid)" + end);
             index(s, "roseac_ihlal_oyuncu", VIOLATIONS + "(oyuncu, zaman)");
             index(s, "roseac_ceza_uuid", PUNISHMENTS + "(uuid, zaman)");
             index(s, "roseac_ihlal_zaman", VIOLATIONS + "(zaman)");
@@ -256,10 +269,10 @@ final class Store {
         try (Statement s = connection.createStatement()) {
             o.violations = (int) number(s, "SELECT COUNT(*) FROM " + VIOLATIONS + " WHERE zaman>" + from);
             o.players = (int) number(s, "SELECT COUNT(DISTINCT uuid) FROM " + VIOLATIONS + " WHERE zaman>" + from);
-            o.punishments = (int) number(s, "SELECT COUNT(*) FROM " + PUNISHMENTS + " WHERE tur NOT IN ('not', 'kontrol', 'af') AND zaman>" + since);
+            o.punishments = (int) number(s, "SELECT COUNT(*) FROM " + PUNISHMENTS + " WHERE tur NOT IN ('not', 'kontrol', 'af', 'unmute', 'rapor') AND zaman>" + since);
             top(s, o.topPlayers, "oyuncu", VIOLATIONS + " WHERE zaman>" + from);
             top(s, o.topChecks, "kontrol", VIOLATIONS + " WHERE zaman>" + from);
-            top(s, o.kinds, "tur", PUNISHMENTS + " WHERE tur NOT IN ('not', 'kontrol', 'af') AND zaman>" + since);
+            top(s, o.kinds, "tur", PUNISHMENTS + " WHERE tur NOT IN ('not', 'kontrol', 'af', 'unmute', 'rapor') AND zaman>" + since);
         }
         return o;
     }
@@ -270,6 +283,140 @@ final class Store {
                 to.put(r.getString(1), r.getInt(2));
             }
         }
+    }
+
+    // ------------------------------------------------------------------ yetkililer
+
+    void duty(String day, List<Duty.Shift> all) throws SQLException, ClassNotFoundException, IOException {
+        connect();
+        for (Duty.Shift t : all) {
+            // Iki surucude de ayni yazim: once ekle, satir yoksa ac
+            try (PreparedStatement s = connection.prepareStatement("UPDATE " + DUTY + " SET oyuncu=?, dakika=dakika+?, aktif=aktif+?, gizli=gizli+? WHERE gun=? AND uuid=?")) {
+                s.setString(1, t.name);
+                s.setInt(2, t.minutes);
+                s.setInt(3, t.active);
+                s.setInt(4, t.hidden);
+                s.setString(5, day);
+                s.setString(6, t.uuid);
+                if (s.executeUpdate() > 0) {
+                    continue;
+                }
+            }
+            try (PreparedStatement s = connection.prepareStatement("INSERT INTO " + DUTY + " (gun, uuid, oyuncu, dakika, aktif, gizli) VALUES (?,?,?,?,?,?)")) {
+                s.setString(1, day);
+                s.setString(2, t.uuid);
+                s.setString(3, t.name);
+                s.setInt(4, t.minutes);
+                s.setInt(5, t.active);
+                s.setInt(6, t.hidden);
+                s.executeUpdate();
+            }
+        }
+    }
+
+    /** Yetkilinin sayilan isleri; kendiliginden verilen cezalarin turu bunlarin disindadir. */
+    private static final String DEEDS = "('yetkili-ban', 'ip-ban', 'mute', 'uyari', 'yetkili-kick', 'kontrol', 'rapor', 'not', 'af', 'unmute')";
+
+    List<Log.Card> cards(long since) throws SQLException, ClassNotFoundException, IOException {
+        connect();
+        Map<String, Log.Card> all = new LinkedHashMap<>();
+        try (PreparedStatement s = connection.prepareStatement("SELECT kontrol, tur, COUNT(*), MAX(zaman) FROM " + PUNISHMENTS + " WHERE zaman>? AND tur IN " + DEEDS + " GROUP BY kontrol, tur")) {
+            s.setLong(1, since);
+            try (ResultSet r = s.executeQuery()) {
+                while (r.next()) {
+                    String by = r.getString(1);
+                    if (by == null || by.equals(Ban.SELF)) {
+                        continue;
+                    }
+                    Log.Card c = all.computeIfAbsent(by.toLowerCase(Locale.ROOT), k -> new Log.Card(by));
+                    int n = r.getInt(3);
+                    c.last = Math.max(c.last, r.getLong(4));
+                    switch (r.getString(2)) {
+                        case "yetkili-ban":
+                        case "ip-ban":
+                            c.bans += n;
+                            break;
+                        case "mute":
+                            c.mutes += n;
+                            break;
+                        case "uyari":
+                            c.warnings += n;
+                            break;
+                        case "yetkili-kick":
+                            c.kicks += n;
+                            break;
+                        case "kontrol":
+                            c.controls += n;
+                            break;
+                        case "rapor":
+                            c.reports += n;
+                            break;
+                        case "not":
+                            c.notes += n;
+                            break;
+                        default:
+                            c.lifted += n;
+                    }
+                }
+            }
+        }
+        try (PreparedStatement s = connection.prepareStatement("SELECT uuid, MAX(oyuncu), SUM(dakika), SUM(aktif), SUM(gizli) FROM " + DUTY + " WHERE gun>=? GROUP BY uuid")) {
+            s.setString(1, since <= 0 ? "" : day(since));
+            try (ResultSet r = s.executeQuery()) {
+                while (r.next()) {
+                    String name = r.getString(2);
+                    Log.Card c = all.computeIfAbsent(name.toLowerCase(Locale.ROOT), k -> new Log.Card(name));
+                    c.uuid = r.getString(1);
+                    c.minutes += r.getInt(3);
+                    c.active += r.getInt(4);
+                    c.hidden += r.getInt(5);
+                }
+            }
+        }
+        List<Log.Card> out = new ArrayList<>(all.values());
+        out.sort(Comparator.comparingInt((Log.Card c) -> -c.total()).thenComparingInt(c -> -c.active).thenComparing(c -> c.name));
+        return out;
+    }
+
+    List<Log.Deed> deeds(String by, int limit) throws SQLException, ClassNotFoundException, IOException {
+        connect();
+        List<Log.Deed> out = new ArrayList<>();
+        try (PreparedStatement s = connection.prepareStatement("SELECT zaman, tur, oyuncu, sebep FROM " + PUNISHMENTS + " WHERE LOWER(kontrol)=? AND tur IN " + DEEDS + " ORDER BY id DESC LIMIT ?")) {
+            s.setString(1, by.toLowerCase(Locale.ROOT));
+            s.setInt(2, limit);
+            try (ResultSet r = s.executeQuery()) {
+                while (r.next()) {
+                    Log.Deed d = new Log.Deed();
+                    d.time = r.getLong(1);
+                    d.kind = r.getString(2);
+                    d.player = r.getString(3);
+                    d.reason = r.getString(4);
+                    out.add(d);
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Sebep (kucuk harf) -> kac kez cezalandirildi. */
+    Map<String, Integer> causes(String player, String uuid, long since) throws SQLException, ClassNotFoundException, IOException {
+        connect();
+        Map<String, Integer> out = new HashMap<>();
+        boolean id = uuid != null && !uuid.equals(Ban.UNKNOWN);
+        try (PreparedStatement s = connection.prepareStatement("SELECT sebep, COUNT(*) FROM " + PUNISHMENTS + " WHERE (LOWER(oyuncu)=?" + (id ? " OR uuid=?" : "") + ") AND zaman>? "
+                + "AND tur IN ('yetkili-ban', 'mute', 'oto-mute', 'uyari', 'yetkili-kick') GROUP BY sebep")) {
+            s.setString(1, player.toLowerCase(Locale.ROOT));
+            if (id) {
+                s.setString(2, uuid);
+            }
+            s.setLong(id ? 3 : 2, since);
+            try (ResultSet r = s.executeQuery()) {
+                while (r.next()) {
+                    out.merge(String.valueOf(r.getString(1)).toLowerCase(Locale.ROOT), r.getInt(2), Integer::sum);
+                }
+            }
+        }
+        return out;
     }
 
     void close() {

@@ -25,6 +25,7 @@ final class Webhook {
     private final Deque<JsonObject> punishments = new ArrayDeque<>();
     /** Yasaklar ve aflar. */
     private final Deque<JsonObject> bans = new ArrayDeque<>();
+    private final Deque<JsonObject> mutes = new ArrayDeque<>();
     private final Set<String> dressed = new HashSet<>();
     private long pauseUntil;
     private long lastLog;
@@ -50,6 +51,11 @@ final class Webhook {
     /** Yasaklar kendi adresine (discord.aktif kapaliyken de), yoksa cezalarin adresine gider. */
     void ban(JsonObject embed) {
         put(bans, embed);
+    }
+
+    /** Yalniz kendi adresi doluysa. */
+    void mute(JsonObject embed) {
+        put(mutes, embed);
     }
 
     private void add(Deque<JsonObject> queue, String url, JsonObject embed) {
@@ -78,6 +84,7 @@ final class Webhook {
     void flush() {
         Settings s = plugin.settings();
         flush(s, bans, !s.banWebhook.isEmpty() ? s.banWebhook : s.discord ? s.punishWebhook : "", s.banPing);
+        flush(s, mutes, s.muteWebhook, "");
         // Cezalar once: Discord sinirina takilinca uyarilar bekler.
         flush(s, punishments, s.punishWebhook, s.discordPing);
         flush(s, alerts, s.alertWebhook, "");
