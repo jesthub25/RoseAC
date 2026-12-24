@@ -87,13 +87,15 @@ public final class StaffChat implements Listener, TabExecutor {
     @EventHandler
     public void onJoin(PlayerJoinEvent e) {
         Player p = e.getPlayer();
-        if (mode.contains(p.getUniqueId())) {
-            if (p.hasPermission(PERMISSION)) {
-                plugin.messages().send(p, "yetkilisohbet.hala-acik");
-            } else {
-                mode.remove(p.getUniqueId());
-            }
+        if (!mode.contains(p.getUniqueId())) {
+            return;
         }
+        // Giris yazilarinin arasinda kaybolmasin
+        Sched.later(plugin, () -> {
+            if (p.isOnline() && mode.contains(p.getUniqueId()) && p.hasPermission(PERMISSION)) {
+                plugin.messages().send(p, "yetkilisohbet.hala-acik");
+            }
+        }, 40);
     }
 
     // ------------------------------------------------------------------ gonderme
