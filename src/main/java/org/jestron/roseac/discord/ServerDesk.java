@@ -525,6 +525,10 @@ final class ServerDesk {
         switch (what) {
             case "ekle":
             case "cikar":
+                if (Staff.valid(player) && Bukkit.getPlayerExact(player) == null) {
+                    // Sunucu hic gormedigi adi Mojang'a sorar; yanit burada beklenir, oyun ici cagri onbellekten okur
+                    Bukkit.getOfflinePlayer(player);
+                }
                 desk.result(a, who, desk.game(() -> plugin.staff().whitelist(by, player, what.equals("ekle"))));
                 return;
             case "ac":

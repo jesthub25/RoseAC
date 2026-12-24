@@ -167,6 +167,9 @@ final class VanishListener implements Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPing(ServerListPingEvent e) {
+        if (vanish.online().isEmpty()) {
+            return;
+        }
         try {
             for (Iterator<Player> i = e.iterator(); i.hasNext(); ) {
                 if (vanish.is(i.next())) {

@@ -1,5 +1,12 @@
 # Değişiklikler
 
+## 1.12.1
+
+### Hız
+- Sunucudan oyuncuya giden paketler daha ucuza eleniyor: canlıların hareketi ve başkasının geri tepmesi için artık hiç nesne oluşturulmuyor. Paket başına işlem süresi yaklaşık üçte bire, bellek 152 bayttan 16 bayta indi
+- Discord'dan beyaz listeye ad eklerken oyuncu sorgusu oyunu bekletmiyor
+- Gizli yetkili yokken sunucu listesi isteklerinde oyuncular tek tek gezilmiyor
+
 ## 1.12.0
 
 ### Botun görünümü ayarlanabiliyor (yeni)

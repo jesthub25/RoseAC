@@ -49,7 +49,9 @@ jobs:
             exit 1
           fi
           git archive --format=zip --prefix="RoseAC-$surum/" -o "RoseAC-$surum-kaynak.zip" HEAD
-          awk -v s="## $surum" '$0==s{f=1;next} /^## /{f=0} f' CHANGELOG.md > notlar.md
+          # Son yayından bu yana biriken bütün sürümlerin notları
+          onceki="$(gh release view --json tagName --jq .tagName 2>/dev/null | sed 's/^v//' || true)"
+          awk -v s="## $surum" -v o="## $onceki" '$0==s{f=1;next} f&&/^## /{ if (o=="## " || $0==o) exit } f' CHANGELOG.md > notlar.md
           dosyalar=("jar/RoseAC-$surum.jar" "RoseAC-$surum-kaynak.zip")
           if varlik="$(gh release view "$etiket" --json assets --jq '.assets[].name' 2>/dev/null)"; then
             if grep -qx "RoseAC-$surum.jar" <<< "$varlik"; then
