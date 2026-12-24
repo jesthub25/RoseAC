@@ -8,6 +8,7 @@
 - Kapı, düğme, kol, yatak, binek ve köylü kullanılmaz. Kapı, düğme ve kolu eğilerek, elin boşken yine kullanabilirsin
 - Ok, kartopu, inci, iksir ve olta atılmaz; hayvan ve canavarlara da vurulmaz
 - Gizlenince bindiğin araçtan inersin, peşindeki canavarlar senden vazgeçer; köyde baskın başlatmazsın
+- 1.16 ve yakın sürümlerde gizliyken `/give` ile alınan eşya bir fazla gelebiliyor, boşuna "eşya atamazsın" uyarısı çıkabiliyordu: düzeltildi
 - Engellenen işin uyarısı tuşa basılı tutunca sohbeti doldurmaz
 - Hepsi `vanish.yml` içinde ayrı ayrı açılabilir: `blok`, `etkilesim`, `firlat`, `canliya-vur`
 

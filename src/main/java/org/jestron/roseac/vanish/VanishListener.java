@@ -256,10 +256,23 @@ final class VanishListener implements Listener {
 
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onDrop(PlayerDropItemEvent e) {
-        if (!vanish.rules().drop && vanish.is(e.getPlayer())) {
+        if (!vanish.rules().drop && vanish.is(e.getPlayer()) && !given()) {
             e.setCancelled(true);
             refuse(e.getPlayer(), "vanish.esya-atamazsin");
         }
+    }
+
+    /**
+     * Eski surumlerde /give, eline gecsin diye bir an yere sahte esya atar. O engellenirse esya envantere bir kez daha
+     * eklenir ve yetkiliye bosuna uyari gider. Gizliyken esya atmak seyrek oldugu icin cagri yigini okunabilir.
+     */
+    private static boolean given() {
+        for (StackTraceElement s : new Throwable().getStackTrace()) {
+            if (s.getClassName().endsWith("CommandGive") || s.getClassName().endsWith("GiveCommand")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // ------------------------------------------------------------------ dunya
@@ -335,10 +348,15 @@ final class VanishListener implements Listener {
         keep(e.getPlayer(), e);
     }
 
-    /** Catlaklar da cikmasin, kirilacak sanilmasin. */
+    /**
+     * Kazmaya baslarken yalniz uyarilir: burada iptal edilirse sunucu sonunda duzeltme yollamaz, blok yetkilinin ekraninda
+     * kirilmis kalabilir. Catlaklari zaten yalniz onu gorebilenler gorur.
+     */
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
     public void onDig(BlockDamageEvent e) {
-        keep(e.getPlayer(), e);
+        if (!vanish.rules().build && vanish.is(e.getPlayer())) {
+            refuse(e.getPlayer(), "vanish.blok-yasak");
+        }
     }
 
     /** Yatak ve kapi gibi cok bloklular da bu olaydan gecer. */

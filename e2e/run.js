@@ -1617,6 +1617,9 @@ async function vanishTests ({ server, run, connect, target, tp, F, discord }) {
   ok(!has(ghost, 'diamond'), 'yerden esya almiyor')
   run('give Gozcu emerald 3')
   await until('verilen esya', () => has(ghost, 'emerald'))
+  await sleep(1000)
+  const emeralds = () => ghost.inventory.items().filter(i => i.name === 'emerald').reduce((n, i) => n + i.count, 0)
+  ok(emeralds() === 3 && silent(ghost, /eşya atamazsın/), '/give tam sayida veriyor, bosuna uyarmiyor: ' + emeralds())
   at = mark(ghost)
   // Bot kutuphanesinin envanter tiki eski surumlerde arada bir kaybolur
   for (let i = 0; i < 4 && silent(ghost, /eşya atamazsın/, at); i++) {
@@ -1675,7 +1678,7 @@ async function vanishTests ({ server, run, connect, target, tp, F, discord }) {
     await race(ghost.dig(ghost.blockAt(new Vec3(9, F, 23)), true), 4000)
     await said(ghost, /blok koyamaz, kıramazsın/, at)
     await sleep(800)
-    ok(block(9, F, 23) === 'dirt' && ghost.blockAt(new Vec3(9, F, 23)).name === 'dirt', 'blok kiramiyor')
+    ok(block(9, F, 23) === 'dirt' && ghost.blockAt(new Vec3(9, F, 23)).name === 'dirt', 'blok kiramiyor: ' + block(9, F, 23) + ', kendi ekraninda ' + ghost.blockAt(new Vec3(9, F, 23)).name)
     run('gamemode creative Gozcu')
     await sleep(800)
     await race(ghost.dig(ghost.blockAt(new Vec3(9, F, 23)), true), 1500)
