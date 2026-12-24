@@ -248,4 +248,72 @@ public class PacketReaderTest {
         assertEquals(-0.5, e.z, 0);
         assertNull(PacketReader.read("ilgisiz"));
     }
+
+    // ------------------------------------------------------------------ istemciye giden, cok sik paketler
+
+    public static class PacketPlayOutEntity {
+        protected int a;
+        protected short b;
+        protected short c;
+        protected short d;
+
+        public static class PacketPlayOutRelEntityMove extends PacketPlayOutEntity {
+            PacketPlayOutRelEntityMove(int id, int dx) {
+                a = id;
+                b = (short) dx;
+            }
+        }
+    }
+
+    public static class PacketPlayOutEntityVelocity {
+        private final int a;
+        private final int b = 8000;
+        private final int c = 0;
+        private final int d = 0;
+
+        PacketPlayOutEntityVelocity(int id) {
+            a = id;
+        }
+    }
+
+    public abstract static class BundlePacket {
+        private final Iterable<Object> packets;
+
+        BundlePacket(Object... all) {
+            packets = java.util.Arrays.asList(all);
+        }
+    }
+
+    public static class ClientboundBundlePacket extends BundlePacket {
+        ClientboundBundlePacket(Object... all) {
+            super(all);
+        }
+    }
+
+    @Test
+    public void sentOnlyTracksPlayers() throws Exception {
+        java.util.Set<Integer> players = new java.util.HashSet<>(java.util.Arrays.asList(7, 1000));
+        Pkt p = PacketReader.sent(new PacketPlayOutEntity.PacketPlayOutRelEntityMove(1000, 4096), 7, players);
+        assertEquals(Pkt.Type.O_ENTITY_MOVE, p.type);
+        assertEquals(1000, p.id);
+        assertEquals(1, p.x, 0);
+        // Inek, kendisi
+        assertNull(PacketReader.sent(new PacketPlayOutEntity.PacketPlayOutRelEntityMove(5000, 4096), 7, players));
+        assertNull(PacketReader.sent(new PacketPlayOutEntity.PacketPlayOutRelEntityMove(7, 4096), 7, players));
+        // Geri tepme yalniz kendisininki
+        assertEquals(1, PacketReader.sent(new PacketPlayOutEntityVelocity(7), 7, players).x, 0);
+        assertNull(PacketReader.sent(new PacketPlayOutEntityVelocity(1000), 7, players));
+        // Kimlige bakilmayanlar eskisi gibi
+        assertEquals(Pkt.Type.O_EXPLOSION, PacketReader.sent(new PacketPlayOutExplosion(), 7, players).type);
+        assertNull(PacketReader.sent("baska", 7, players));
+    }
+
+    @Test
+    public void bundles() throws Exception {
+        Object a = new PacketPlayOutEntityVelocity(7);
+        java.util.List<Object> in = new java.util.ArrayList<>();
+        PacketReader.bundle(new ClientboundBundlePacket(a, "b")).forEach(in::add);
+        assertEquals(java.util.Arrays.asList(a, "b"), in);
+        assertNull(PacketReader.bundle(a));
+    }
 }

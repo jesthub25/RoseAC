@@ -332,22 +332,20 @@ public final class Connection extends ChannelDuplexHandler {
     }
 
     private boolean outbound(ChannelHandlerContext ctx, Object msg) throws ReflectiveOperationException {
-        if (msg.getClass().getSimpleName().equals("ClientboundBundlePacket")) {
+        Iterable<?> many = PacketReader.bundle(msg);
+        if (many != null) {
             boolean after = false;
-            for (Object inner : PacketReader.bundle(msg)) {
+            for (Object inner : many) {
                 after |= outbound(ctx, inner);
             }
             return after;
         }
-        Pkt p = PacketReader.read(msg);
+        Pkt p = PacketReader.sent(msg, entityId, PLAYERS);
         if (p == null) {
             return false;
         }
         switch (p.type) {
             case O_VELOCITY:
-                if (p.id != entityId) {
-                    return false;
-                }
                 ping(ctx, false);
                 push(p);
                 return true;
@@ -360,10 +358,6 @@ public final class Connection extends ChannelDuplexHandler {
                 return true;
             case O_ENTITY_MOVE:
             case O_ENTITY_POS:
-                if (PLAYERS.contains(p.id) && p.id != entityId) {
-                    push(p);
-                }
-                return false;
             case O_POSITION:
             case O_LOOK:
             case O_BLOCK:

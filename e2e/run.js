@@ -276,7 +276,7 @@ async function main () {
     for (const rule of atLeast(21, 11) ? ['minecraft:advance_time', 'minecraft:advance_weather', 'minecraft:spawn_monsters', 'minecraft:spawn_mobs'] : ['doMobSpawning', 'doDaylightCycle', 'doWeatherCycle']) server.send(`gamerule ${rule} false`)
     server.send('kill @e[type=!minecraft:player]')
 
-    if (crowd) return await load(server, connect)
+    if (crowd) return await load(server, connect, configFile)
     const bot = await connect('Bot', 25565)
     const target = await connect('Hedef', 25565)
     await sleep(3000)
@@ -3023,13 +3023,26 @@ async function botTests ({ server, run, connect, target, tp, F, configFile, hook
 
 // Bot kutuphanesi giris sirasinda erken gelen paketlerde hata firlatabiliyor; bu eklentinin hatasi degildir
 /** Yuk: N bot dolasir, dovusur; eklentinin tik basina suresi yazilir. */
-async function load (server, connect) {
+async function load (server, connect, configFile) {
   server.send('gamerule fallDamage false')
+  // Gercege yakin: bot, canli konsol, sohbet koprusu, panel ve kalabalik bir ciftlik
+  const discord = new D.FakeDiscord(8198)
+  discord.guilds = [{ id: D.GUILD, name: 'Gül Bahçesi' }]
+  let c = fs.readFileSync(configFile, 'utf8')
+  const put = (section, key, value) => { const at = c.search(new RegExp('^  ' + section + ':$', 'm')); c = c.slice(0, at) + c.slice(at).replace(new RegExp('^    ' + key + ': .*$', 'm'), '    ' + key + ': ' + value) }
+  put('bot', 'aktif', 'true'); put('bot', 'token', `"${D.TOKEN}"`); put('bot', 'kanal', `"${D.ALERTS}"`); put('konsol', 'aktif', 'true'); put('konsol', 'kanal', `"${D.CONSOLE}"`); put('sohbet', 'kanal', `"${D.CHAT}"`); put('panel', 'kanal', `"${D.PANEL}"`)
+  fs.writeFileSync(configFile, c)
+  await server.ask('roseac yenile', /Ayarlar yenilendi/)
+  await until('bot', () => discord.commands, 20000)
   const all = []
   for (let i = 0; i < crowd; i++) { all.push(await connect('Yuk' + i, 25565)); await sleep(150) }
   await sleep(4000)
   const p = all[0].entity.position
   server.send(`fill ${Math.floor(p.x) - 20} ${Math.floor(p.y)} ${Math.floor(p.z) - 20} ${Math.floor(p.x) + 20} ${Math.floor(p.y) + 5} ${Math.floor(p.z) + 20} air`)
+  for (let i = 0; i < 150; i++) server.send(`summon minecraft:${['cow', 'zombie', 'sheep'][i % 3]} ${(p.x + Math.random() * 36 - 18).toFixed(1)} ${Math.floor(p.y) + 1} ${(p.z + Math.random() * 36 - 18).toFixed(1)}`)
+  server.send('effect give @a minecraft:resistance 100000 10 true')
+  setInterval(() => { const b = all[Math.floor(Math.random() * all.length)]; if (b.entity) b.chat('merhaba ' + Math.floor(Math.random() * 1e6)) }, 700)
+  setInterval(() => { for (let i = 0; i < 10; i++) server.send('list') }, 1000)
   for (const b of all) {
     const step = () => {
       if (!b.entity) return
@@ -3048,6 +3061,7 @@ async function load (server, connect) {
     await sleep(700)
     console.log(`== Yuk, ${crowd} oyuncu: ` + server.lines.slice(from).filter(l => /yükü|olcum|TPS/.test(l)).map(l => l.replace(/^.*?\]: /, '')).join(' | '))
   }
+  console.log(`== Discord: ${discord.messages.length} ileti, konsol ${discord.messages.filter(m => m.channel === D.CONSOLE).length}`)
   await server.stop()
   await profile()
   process.exit(0)

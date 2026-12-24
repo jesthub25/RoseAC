@@ -23,6 +23,12 @@ public final class PacketReader {
     }
 
     private static final Reader NONE = p -> null;
+    /** Paket demeti (1.19.4+): icindekiler tek tek okunur. */
+    private static final Reader BUNDLE = p -> null;
+    /** Her varlik icin her izleyene giden paketler: kimin oldugu nesne olusturmadan once bakilir. */
+    private static final Reader VELOCITY = PacketReader::velocity;
+    private static final Reader ENTITY_MOVE = PacketReader::entityMove;
+    private static final Reader ENTITY_POS = PacketReader::entityPos;
     private static final Map<String, Reader> NAMES = new HashMap<>();
     private static final Map<Class<?>, Method> ACTION_TYPES = new HashMap<>();
     private static final ClassValue<Reader> CACHE = new ClassValue<Reader>() {
@@ -54,12 +60,13 @@ public final class PacketReader {
         put(p -> new Pkt(Type.TICK_END), "ServerboundClientTickEndPacket");
         put(PacketReader::vehicle, "PacketPlayInVehicleMove", "ServerboundMoveVehiclePacket");
         // Istemciye gidenler
-        put(PacketReader::velocity, "PacketPlayOutEntityVelocity", "ClientboundSetEntityMotionPacket");
+        put(BUNDLE, "ClientboundBundlePacket");
+        put(VELOCITY, "PacketPlayOutEntityVelocity", "ClientboundSetEntityMotionPacket");
         put(PacketReader::explosion, "PacketPlayOutExplosion", "ClientboundExplodePacket");
         put(PacketReader::position, "PacketPlayOutPosition", "ClientboundPlayerPositionPacket");
         put(p -> new Pkt(Type.O_LOOK), "ClientboundPlayerRotationPacket", "PacketPlayOutLookAt", "ClientboundPlayerLookAtPacket");
-        put(PacketReader::entityMove, "PacketPlayOutEntity", "ClientboundMoveEntityPacket");
-        put(PacketReader::entityPos, "PacketPlayOutEntityTeleport", "ClientboundTeleportEntityPacket", "ClientboundEntityPositionSyncPacket",
+        put(ENTITY_MOVE, "PacketPlayOutEntity", "ClientboundMoveEntityPacket");
+        put(ENTITY_POS, "PacketPlayOutEntityTeleport", "ClientboundTeleportEntityPacket", "ClientboundEntityPositionSyncPacket",
                 "PacketPlayOutNamedEntitySpawn", "ClientboundAddPlayerPacket", "PacketPlayOutSpawnEntity", "ClientboundAddEntityPacket");
         put(PacketReader::block, "PacketPlayOutBlockChange", "ClientboundBlockUpdatePacket");
         put(PacketReader::blocks, "PacketPlayOutMultiBlockChange", "ClientboundSectionBlocksUpdatePacket");
@@ -92,14 +99,36 @@ public final class PacketReader {
         return CACHE.get(packet.getClass()).read(packet);
     }
 
-    /** Paket demetinin icindekiler (1.19.4+). */
+    /**
+     * Istemciye giden paket. Canlilarin ve baskalarinin hareketi okunmadan gecilir: kalabalik dunyada giden paketlerin cogu budur.
+     *
+     * @param self    baglantinin sahibi
+     * @param players izlenen varliklar
+     * @return ilgilendirmiyorsa null
+     */
+    public static Pkt sent(Object packet, int self, Set<Integer> players) throws ReflectiveOperationException {
+        Reader r = CACHE.get(packet.getClass());
+        if (r == NONE) {
+            return null;
+        }
+        if (r == VELOCITY || r == ENTITY_MOVE || r == ENTITY_POS) {
+            Field[] ints = Fields.of(packet).ints;
+            int id = ints.length == 0 ? 0 : ints[0].getInt(packet);
+            if (r == VELOCITY ? id != self : id == self || !players.contains(id)) {
+                return null;
+            }
+        }
+        return r.read(packet);
+    }
+
+    /** Paket demetinin icindekiler (1.19.4+); demet degilse null. */
     public static Iterable<?> bundle(Object packet) throws ReflectiveOperationException {
-        for (Class<?> c = packet.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
-            for (Field f : c.getDeclaredFields()) {
-                if (Iterable.class.isAssignableFrom(f.getType())) {
-                    f.setAccessible(true);
-                    return (Iterable<?>) f.get(packet);
-                }
+        if (CACHE.get(packet.getClass()) != BUNDLE) {
+            return null;
+        }
+        for (Field f : Fields.of(packet).objects) {
+            if (Iterable.class.isAssignableFrom(f.getType())) {
+                return (Iterable<?>) f.get(packet);
             }
         }
         return java.util.Collections.emptyList();
