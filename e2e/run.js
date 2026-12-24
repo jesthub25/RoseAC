@@ -2094,12 +2094,20 @@ async function vanishTests ({ server, run, connect, target, tp, F, discord }) {
     ok(['blok', 'etkilesim', 'firlat', 'oyuncuya-vur', 'canliya-vur', 'esya-al', 'esya-at', 'hasar-al'].every(k => saved(k) === 'false') && saved('sohbet-isareti') === '"!"' && comments() === notes, 'hepsi yasak, aciklamalar duruyor')
     ghost.closeWindow(ghost.currentWindow)
     await sleep(3200)
-    at = mark(ghost)
-    await tp(ghost, 9.5, F, 25.5)
-    await race(ghost.dig(ghost.blockAt(new Vec3(9, F, 23)), true), 4000)
-    await said(ghost, /blok koyamaz, kıramazsın/, at)
-    await sleep(600)
-    ok(block(9, F, 23) === 'dirt', 'yeniden yasaklaninca kiramiyor')
+    // Bes kez: sunucunun kendi blogu sorulur, istemcilerin ekrani o an eksik olabilir
+    for (let n = 1; n <= 5; n++) {
+      at = mark(ghost)
+      await tp(ghost, 9.5, F, 25.5)
+      const seen = () => `sivil ${block(9, F, 23)}, kendi ${(ghost.blockAt(new Vec3(9, F, 23)) || {}).name}`
+      const before = seen()
+      await race(ghost.dig(ghost.blockAt(new Vec3(9, F, 23)), true), 4000)
+      if (n === 1) await said(ghost, /blok koyamaz, kıramazsın/, at)
+      const answer = server.lines.length
+      run(`execute if block 9 ${F} 23 dirt`)
+      await sleep(700)
+      const real = server.lines.slice(answer).some(l => /Test passed/.test(l))
+      ok(real, `yeniden yasaklaninca kiramiyor (${n}/5)` + (real && /sivil dirt, kendi dirt/.test(seen()) ? '' : `: once ${before}; sonra ${seen()}; sunucuda ${real ? 'toprak duruyor' : 'toprak yok'}`))
+    }
     plain = mark(civil)
     civil.chat('/v ayar')
     await said(civil, /iznin yok|Unknown|permission/i, plain)
