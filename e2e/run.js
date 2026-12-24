@@ -116,6 +116,7 @@ class Server {
     const args = ['-Xmx2G', '-Dfile.encoding=UTF-8', '-Dstdout.encoding=UTF-8', '-Dterminal.jline=false', '-Dterminal.ansi=false']
     if (process.env.TR_LOCALE === 'true') args.push('-Duser.language=tr', '-Duser.country=TR')
     args.push(crowd ? '-Droseac.olcum=true' : '-Droseac.iz=Bot,Uzak')
+    if (crowd) args.push(`-XX:StartFlightRecording=filename=${path.join(dir, 'profil.jfr')},settings=profile`, '-XX:FlightRecorderOptions=stackdepth=96')
     args.push('-Droseac.discord=http://127.0.0.1:8198/api/v10')
     args.push('-jar', 'server.jar', 'nogui')
     this.proc = spawn('java', args, { cwd: dir })
@@ -3048,7 +3049,42 @@ async function load (server, connect) {
     console.log(`== Yuk, ${crowd} oyuncu: ` + server.lines.slice(from).filter(l => /yükü|olcum|TPS/.test(l)).map(l => l.replace(/^.*?\]: /, '')).join(' | '))
   }
   await server.stop()
+  await profile()
   process.exit(0)
+}
+
+/** Java'nin kendi kaydindan: eklentinin islemci ve bellek payi, en cok harcayan metotlar. */
+async function profile () {
+  const file = path.join(dir, 'profil.jfr')
+  for (const [event, title] of [['jdk.ExecutionSample', 'Islemci'], ['jdk.ObjectAllocationSample', 'Bellek']]) {
+    const p = spawn('jfr', ['print', '--events', event, '--stack-depth', '96', file])
+    const lines = require('readline').createInterface({ input: p.stdout })
+    const threads = {}; const mine = {}; const own = {}; const entry = {}
+    let stack = null; let thread = '?'; let weight = 1
+    const add = (o, k) => { o[k] = (o[k] || 0) + weight }
+    const end = () => {
+      if (!stack) return
+      const t = thread.replace(/[-#\d]+/g, '#')
+      add(threads, t)
+      const i = stack.findIndex(f => f.startsWith('org.jestron'))
+      if (i >= 0) {
+        add(mine, t)
+        add(own, stack[i].replace('org.jestron.roseac.', '') + (i ? '  <- ' + stack[0].split('(')[0].split('.').slice(-2).join('.') : ''))
+        add(entry, stack.filter(f => f.startsWith('org.jestron')).slice(-3).reverse().map(f => f.replace('org.jestron.roseac.', '').split('(')[0]).join(' > '))
+      }
+      stack = null
+    }
+    for await (const l of lines) {
+      const x = l.trim()
+      if (x.startsWith('jdk.')) { end(); stack = []; thread = '?'; weight = 1 } else if (/^(sampledThread|eventThread) = /.test(x)) thread = x.split('"')[1] || '?'
+      else if (x.startsWith('weight = ')) weight = parseFloat(x.slice(9)) * ({ kB: 1, MB: 1024, GB: 1048576 }[x.split(' ').pop()] || 0.001)
+      else if (stack && /line:/.test(x)) stack.push(x.replace(/\s*line:.*/, ''))
+    }
+    end()
+    const sum = o => Object.values(o).reduce((a, b) => a + b, 0)
+    const top = (o, n) => Object.entries(o).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => `   ${Math.round(v)} (%${(100 * v / sum(threads)).toFixed(2)}) ${k}`).join('\n')
+    console.log(`\n== ${title}: toplam ${Math.round(sum(threads))}, eklenti ${Math.round(sum(mine))} (%${(100 * sum(mine) / sum(threads)).toFixed(2)})\n is parcaciklari\n${top(threads, 8)}\n eklentinin payi\n${top(mine, 8)}\n en cok harcayan\n${top(own, 30)}\n giris noktalari\n${top(entry, 25)}`)
+  }
 }
 
 process.on('uncaughtException', error => {
