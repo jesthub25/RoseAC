@@ -1,5 +1,13 @@
 # Değişiklikler
 
+## 1.7.2
+
+- **Yeni: `/v ayar` menüsü.** Vanish'te neyin yasak olduğu tek tıkla değişir: blok, kapı ve düğme, fırlatma, oyuncuya ve canavara vurma, eşya alma ve atma, hasar, sohbet. Uçuş, sessiz sandık, sahte giriş çıkış mesajı, oyuna gizli girme ve yetkililere haber de aynı menüde
+- Yasaklar kırmızı, serbestler yeşil görünür. "Hepsini yasakla" ve "Hepsini serbest bırak" düğmeleri var
+- Değişiklik hemen uygulanır, `vanish.yml`'e açıklamalar bozulmadan yazılır ve diğer vanish yetkililerine haber verilir
+- `/roseac menu` içindeki vanish simgesine sağ tıklayınca da açılır. İzni: `roseac.vanish.ayar`
+- Uçuş ayarı değişince o an gizli olan yetkililere de hemen işler
+
 ## 1.7.1
 
 ### Vanish'te iz bırakmama

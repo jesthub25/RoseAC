@@ -43,9 +43,12 @@ public final class Vanish {
     private final Map<UUID, UUID> partners = new ConcurrentHashMap<>();
     private VanishListener listener;
     private int beats;
+    /** Son gecerli ucus ayari. */
+    private boolean flying;
 
     public Vanish(RoseAC plugin) {
         this.plugin = plugin;
+        this.flying = plugin.vanishRules().fly;
         for (String s : plugin.state().list(KEY)) {
             try {
                 hidden.add(UUID.fromString(s));
@@ -78,6 +81,19 @@ public final class Vanish {
     /** Ayarlar yenilendi. */
     public void reload() {
         listen();
+        if (rules().fly == flying) {
+            return;
+        }
+        // Ucus ayari degisti: o an gizli olanlara da hemen islesin
+        flying = rules().fly;
+        for (Player p : online()) {
+            if (flying) {
+                Sched.player(plugin, p, () -> fly(p));
+            } else {
+                landing.put(p.getUniqueId(), System.currentTimeMillis() + LANDING);
+                Sched.player(plugin, p, () -> drop(p));
+            }
+        }
     }
 
     VanishRules rules() {
@@ -214,7 +230,14 @@ public final class Vanish {
 
     private void ground(Player p) {
         p.setFallDistance(0);
-        if (rules().fly && !flies(p.getGameMode())) {
+        if (rules().fly) {
+            drop(p);
+        }
+    }
+
+    private void drop(Player p) {
+        p.setFallDistance(0);
+        if (!flies(p.getGameMode())) {
             p.setFlying(false);
             p.setAllowFlight(false);
         }

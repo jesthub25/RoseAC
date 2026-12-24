@@ -80,6 +80,10 @@ public final class MainMenu extends Menu {
         if (viewer.hasPermission("roseac.vanish")) {
             boolean on = plugin.vanish().is(viewer);
             set(34, item(material(on ? "ENDER_EYE" : "ENDER_PEARL", Material.ENDER_PEARL), text("menu.vanish-ad", "durum", text(on ? "menu.acik" : "menu.kapali")), lines("menu.vanish")), k -> {
+                if (k.isRightClick() && viewer.hasPermission(VanishMenu.PERMISSION)) {
+                    VanishMenu.show(plugin, viewer);
+                    return;
+                }
                 viewer.sendMessage(plugin.staff().vanish(new Staff.Actor(viewer), viewer.getName(), null).text);
                 redraw(viewer);
             });

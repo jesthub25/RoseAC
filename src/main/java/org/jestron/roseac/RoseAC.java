@@ -41,6 +41,7 @@ import org.jestron.roseac.server.OpWatch;
 import org.jestron.roseac.server.Reports;
 import org.jestron.roseac.server.State;
 import org.jestron.roseac.vanish.Vanish;
+import org.jestron.roseac.vanish.VanishOption;
 import org.jestron.roseac.vanish.VanishRules;
 import org.jestron.roseac.violation.Alerts;
 import org.jestron.roseac.violation.Bans;
@@ -53,6 +54,9 @@ import org.jestron.roseac.world.BukkitWorldView;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
+import java.nio.file.Files;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -260,6 +264,28 @@ public final class RoseAC extends JavaPlugin {
         messages = m;
         punishments = p;
         checks = k;
+    }
+
+    /** Sohbet yasagi kapatilmadan onceki isaret; yeniden yasaklaninca geri gelir. */
+    private String chatMark = "!";
+
+    /** Vanish ayarlarini dosyaya yazar ve hemen uygular. @return basarili mi; degilse eskiler gecerli kalir */
+    public synchronized boolean saveVanish(Map<VanishOption, Boolean> values) {
+        Path f = new File(getDataFolder(), "vanish.yml").toPath();
+        try {
+            if (!vanishRules.chatMark().isEmpty()) {
+                chatMark = vanishRules.chatMark();
+            }
+            // Dosya elle bozulduysa uzerine yazilmaz
+            VanishRules.load(this);
+            Files.write(f, VanishRules.write(Files.readAllLines(f, StandardCharsets.UTF_8), values, chatMark), StandardCharsets.UTF_8);
+            vanishRules = VanishRules.load(this);
+        } catch (IOException | InvalidConfigurationException | RuntimeException e) {
+            getLogger().warning("vanish.yml yazılamadı, eski ayarlar geçerli: " + e.getMessage());
+            return false;
+        }
+        vanish.reload();
+        return true;
     }
 
     /** @return basarili mi; basarisizsa eski ayarlar gecerli kalir */

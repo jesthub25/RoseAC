@@ -348,17 +348,19 @@ konular:
         metin:
           - "&7Kova, çakmak, tablo, tekne de çalışmaz."
           - "&7Kapı ve düğme: eğil, elin boşken tıkla."
-          - "&7Serbest olsun istersen vanish.yml: &fblok: true"
+          - "&7Serbest olsun istersen: &f/v ayar"
       - ad: "&fBaşkasını gizle"
         simge: PLAYER_HEAD
         metin:
           - "&f/v <oyuncu> &7ya da kimler gizli: &f/v liste"
         komut: "/v liste"
-      - ad: "&fAyarları"
+      - ad: "&fNeler yasak olsun"
         simge: COMPARATOR
         metin:
-          - "&7Hepsi &fvanish.yml &7içinde: uçuş, eşya, sandık,"
-          - "&7sahte \"oyundan ayrıldı\" mesajı..."
+          - "&7Menüden tek tek yasakla ya da serbest bırak:"
+          - "&7blok, kapı, fırlatma, vurma, eşya, uçuş..."
+          - "&7Aynı ayarlar &fvanish.yml &7içinde de durur."
+        komut: "/v ayar"
 
   - kimlik: korumalar
     ad: "&#c77dff&lBütün korumalar"

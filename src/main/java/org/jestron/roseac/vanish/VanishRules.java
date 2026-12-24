@@ -5,11 +5,14 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.jestron.roseac.config.BanRules;
 import org.jestron.roseac.config.ConfigFile;
+import org.jestron.roseac.config.YamlEditor;
 
 import java.io.IOException;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.logging.Logger;
 
@@ -39,6 +42,8 @@ public final class VanishRules {
     final Set<String> nameCommands;
     final Set<String> replies;
 
+    private final Set<VanishOption> on = EnumSet.noneOf(VanishOption.class);
+
     VanishRules(YamlConfiguration y, Logger log) {
         commands = BanRules.take(y, "vanish.yml", log);
         fly = y.getBoolean("ucus");
@@ -56,8 +61,35 @@ public final class VanishRules {
         onJoin = y.getBoolean("giriste-gizli");
         reminder = y.getBoolean("hatirlatma");
         chatMark = String.valueOf(y.getString("sohbet-isareti")).trim();
+        for (VanishOption o : VanishOption.values()) {
+            if (o == VanishOption.CHAT ? chatMark.isEmpty() : y.getBoolean(o.key)) {
+                on.add(o);
+            }
+        }
         nameCommands = names(y.getStringList("oyuncu-komutlari"));
         replies = names(y.getStringList("cevap-komutlari"));
+    }
+
+    /** Menudeki ayarin degeri; true: serbest ya da acik. */
+    public boolean get(VanishOption o) {
+        return on.contains(o);
+    }
+
+    /**
+     * Ayarlari aciklamalari bozmadan dosyaya yazar.
+     *
+     * @param mark sohbet yeniden yasaklaninca konacak isaret
+     */
+    public static List<String> write(List<String> lines, Map<VanishOption, Boolean> values, String mark) {
+        for (Map.Entry<VanishOption, Boolean> e : values.entrySet()) {
+            String v = e.getKey() != VanishOption.CHAT ? String.valueOf(e.getValue()) : e.getValue() ? "\"\"" : "\"" + mark.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+            lines = YamlEditor.setTop(lines, e.getKey().key, v);
+        }
+        return lines;
+    }
+
+    public String chatMark() {
+        return chatMark;
     }
 
     public boolean tellStaff() {

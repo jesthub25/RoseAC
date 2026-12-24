@@ -138,12 +138,12 @@ vanish:
   haber-kapali: "{onek}&f{oyuncu} &7vanish'ten çıktı."
   liste: "{onek}&7Vanish'te &f{adet}&7: &f{oyuncular}"
   liste-bos: "{onek}&7Vanish'te kimse yok."
-  kullanim: "{onek}&7Kullanım: &f/vanish <oyuncu>&7, &f/vanish liste"
+  kullanim: "{onek}&7Kullanım: &f/vanish <oyuncu>&7, &f/vanish liste&7, &f/vanish ayar"
   sohbet: "{onek}&eVanish'tesin, mesajın gönderilmedi. &7Yine de yazmak için başına &f{isaret} &7koy."
   esya-atamazsin: "{onek}&cVanish'te eşya atamazsın."
   vuramazsin: "{onek}&cVanish'te oyuncuya vuramazsın."
   canliya-vuramazsin: "{onek}&cVanish'te hayvana ve canavara vuramazsın."
-  blok-yasak: "{onek}&cVanish'te blok koyamaz, kıramazsın. &7Çıkmak için: &f/v"
+  blok-yasak: "{onek}&cVanish'te blok koyamaz, kıramazsın. &7Çıkmak için: &f/v&7, izin vermek için: &f/v ayar"
   etkilesim-yasak: "{onek}&cVanish'te bunu kullanamazsın. &7Kapı, düğme ve kol için: eğil, elin boşken tıkla."
   firlatamazsin: "{onek}&cVanish'te bir şey fırlatamazsın."
   sandik: "&8Sessiz bakış"
@@ -153,6 +153,88 @@ vanish:
   # vanish.yml > sahte-giris-cikis açıksa herkese yazılan
   sahte-cikis: "&e{oyuncu} oyundan ayrıldı"
   sahte-giris: "&e{oyuncu} oyuna katıldı"
+
+# /v ayar menüsü. Değişiklik vanish.yml dosyasına yazılır
+vanishmenu:
+  baslik: "{baslik} &8• &0Vanish ayarları"
+  bilgi-ad: "&#ff8fab&lVanish ayarları"
+  bilgi:
+    - "&7Gizliyken neler yasak, neler serbest?"
+    - "&7Gizlenen bütün yetkililer için geçerlidir,"
+    - "&7hemen uygulanır ve kalıcıdır."
+  ad: "&f&l{ad}: {durum}"
+  yasak: "&c&lYASAK"
+  serbest: "&a&lSERBEST"
+  acik: "&a&lAÇIK"
+  kapali: "&7&lKAPALI"
+  tikla-yasakla: "&eTıkla: yasakla"
+  tikla-serbest: "&eTıkla: serbest bırak"
+  tikla-ac: "&eTıkla: aç"
+  tikla-kapat: "&eTıkla: kapat"
+  adlar:
+    blok: "Blok koyma ve kırma"
+    etkilesim: "Kapı, düğme, binek"
+    firlat: "Bir şey fırlatma"
+    oyuncuya-vur: "Oyuncuya vurma"
+    canliya-vur: "Hayvana, canavara vurma"
+    esya-al: "Yerden eşya alma"
+    esya-at: "Eşya atma"
+    hasar-al: "Hasar alma"
+    sohbet-isareti: "Sohbete yazma"
+    ucus: "Otomatik uçuş"
+    sessiz-sandik: "Sessiz sandık"
+    sahte-giris-cikis: "Sahte giriş, çıkış mesajı"
+    giriste-gizli: "Oyuna gizli girme"
+    yetkililere-bildir: "Yetkililere haber"
+  aciklamalar:
+    blok:
+      - "&7Kova, çakmak, tablo, tekne gibi"
+      - "&7dünyayı değiştirenler de buna dahil"
+    etkilesim:
+      - "&7Kapı, düğme, kol, yatak, binek, köylü."
+      - "&7Yasakken de eğilip boş elle kapı, düğme açılır"
+    firlat:
+      - "&7Ok, kartopu, inci, iksir, olta"
+    oyuncuya-vur:
+      - "&7Oyuncular kimin vurduğunu göremez"
+    canliya-vur:
+      - "&7Hayvan, canavar, köylü"
+    esya-al:
+      - "&7Eşya, ok ve deneyim küresi"
+    esya-at:
+      - "&7Serbestken ölürsen eşyaların da düşer"
+    hasar-al:
+      - "&7Yasakken hiçbir şey canını azaltmaz"
+    sohbet-isareti:
+      - "&7Yasakken yalnızca başına işaret koyduğun"
+      - "&7mesaj gider, dalgınlıkla yazmazsın"
+    ucus:
+      - "&7Gizlenince uçuş açılır, çıkınca kapanır"
+    sessiz-sandik:
+      - "&7Kapağı oynamadan içini gösterir"
+    sahte-giris-cikis:
+      - "&7Gizlenince \"oyundan ayrıldı\","
+      - "&7çıkınca \"oyuna katıldı\" yazar"
+    giriste-gizli:
+      - "&7Vanish izni olan herkes oyuna gizli girer"
+    yetkililere-bildir:
+      - "&7Biri gizlenince diğer yetkililere yazılır"
+  hepsi-yasak: "&c&lHepsini yasakla"
+  hepsi-yasak-aciklama:
+    - "&7Üst sıradakiler, hasar ve sohbet"
+    - ""
+    - "&eTıkla"
+  hepsi-serbest: "&a&lHepsini serbest bırak"
+  hepsi-serbest-aciklama:
+    - "&7Üst sıradakiler, hasar ve sohbet"
+    - ""
+    - "&eShift + tıkla"
+  kendin:
+    - "&eTıkla: gizlen ya da görün"
+  haber: "{onek}&f{yetkili}&7, vanish ayarı: &f{ad} {durum}"
+  haber-hepsi-yasak: "{onek}&f{yetkili} &7vanish'te her şeyi &c&lYASAK &7yaptı."
+  haber-hepsi-serbest: "{onek}&f{yetkili} &7vanish'te her şeyi &a&lSERBEST &7bıraktı."
+  yazilamadi: "{onek}&cAyar kaydedilemedi. Konsola bak."
 
 komut:
   izin-yok: "{onek}&cBunun için iznin yok."
@@ -226,7 +308,7 @@ komut:
     - "&f/ban <oyuncu> [süre] [sebep] &8- &7Yasakla (7d, 12h; 0 = süresiz)"
     - "&f/unban <oyuncu> &8- &7Yasağı kaldır"
     - "&f/banlar &8- &7Yasaklılar, &f/bansorgu <oyuncu> &7eski yasakları, &f/banip &7IP yasağı"
-    - "&f/v &8- &7Gizlen (vanish), tekrar yazınca görün"
+    - "&f/v &8- &7Gizlen (vanish), tekrar yazınca görün; &f/v ayar &7neler yasak"
     - "&f/roseac uyar <oyuncu> [sebep] &8- &7Ekranında uyar, siciline işle"
     - "&f/roseac sicil <oyuncu> &8- &7Cezaları, uyarıları, notları"
     - "&f/roseac not <oyuncu> <metin> &8- &7Siciline yetkili notu ekle"
@@ -742,7 +824,8 @@ menu:
     - "&7Gizlenince seni kimse göremez, sana yazamaz;"
     - "&7giriş ve çıkışın da görünmez."
     - ""
-    - "&eTıkla: aç, kapat"
+    - "&eSol tık: aç, kapat"
+    - "&eSağ tık: neler yasak olsun"
   discord-ad: "&#8ea1ff&lDiscord"
   discord:
     - ""

@@ -50,6 +50,7 @@ permissions:
       roseac.ban: true
       roseac.vanish: true
       roseac.vanish.baskasi: true
+      roseac.vanish.ayar: true
   roseac.izle:
     description: Profil, geçmiş, ışınlanma ve durum
     default: op
@@ -75,6 +76,9 @@ permissions:
       roseac.vanish.gor: true
   roseac.vanish.gor:
     description: Gizlenen yetkilileri görür
+    default: op
+  roseac.vanish.ayar:
+    description: Vanish'te neyin yasak olduğunu /v ayar menüsünden değiştirir
     default: op
   roseac.vanish.baskasi:
     description: Başka bir yetkiliyi gizleyebilir

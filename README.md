@@ -94,6 +94,7 @@ Reach, canavar ve end kristali gibi oyuncu olmayan hedeflerde de çalışır. Ü
 | `/bansorgu <oyuncu>` | Şu anki yasağı ve eski yasakları |
 | `/banip <oyuncu\|IP> [süre] [sebep]` | IP yasağı |
 | `/v`, `/vanish [oyuncu\|liste]` | Gizlen ya da görün; başkasını gizle, gizlileri listele |
+| `/v ayar` | Menü: gizliyken neler yasak, neler serbest |
 
 | Rapor ve hile kontrolü | |
 |---|---|
@@ -117,6 +118,7 @@ Reach, canavar ve end kristali gibi oyuncu olmayan hedeflerde de çalışır. Ü
 | `roseac.ban` | op | Yasaklar, affeder, yasaklıları görür. `roseac.admin`'i yoksa yetkilileri yasaklayamaz |
 | `roseac.vanish` | op | Gizlenir ve gizlileri görür |
 | `roseac.vanish.gor` | op | Yalnızca gizlileri görür |
+| `roseac.vanish.ayar` | op | `/v ayar` menüsünden vanish ayarlarını değiştirir |
 | `roseac.vanish.baskasi` | op | Başka bir yetkiliyi gizler |
 | `roseac.rapor` | herkes | `/rapor` kullanabilir |
 | `roseac.muaf` | kimse | Hiç kontrol edilmez. `*` izni verilenlerde de geçerli olur |

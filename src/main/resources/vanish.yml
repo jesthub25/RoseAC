@@ -3,11 +3,13 @@
 #   /v ya da /vanish       aç, kapat
 #   /v <oyuncu>            başka bir yetkiliyi gizle ya da göster
 #   /v liste               kimler gizli
+#   /v ayar                aşağıdaki yasakları oyundan menüyle aç, kapat
 #
 # İzinler (hepsi OP'larda var):
 #   roseac.vanish            gizlenebilir
 #   roseac.vanish.gor        gizlileri görür
 #   roseac.vanish.baskasi    başkasını gizler
+#   roseac.vanish.ayar       /v ayar menüsünü kullanır
 #
 # Gizliyken: iznin olmayan kimse seni göremez, listede ve komut tamamlamada adını bulamaz, sana /msg atamaz
 # ("oyuncu bulunamadı" cevabını alır), sunucu listesindeki oyuncu sayısında görünmezsin.
