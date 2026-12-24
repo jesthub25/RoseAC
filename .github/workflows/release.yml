@@ -8,6 +8,9 @@ on:
       surumler:
         description: 'Denenecek sürümler: hepsi, hizli ya da liste'
         default: 'hepsi'
+      sadece:
+        description: 'Yalnızca adı bu desene uyan testler (boş = hepsi)'
+        default: ''
   push:
     tags: ['v*']
 
@@ -20,6 +23,7 @@ jobs:
     uses: ./.github/workflows/build.yml
     with:
       surumler: ${{ inputs.surumler || 'hepsi' }}
+      sadece: ${{ inputs.sadece || '' }}
 
   yayinla:
     name: Yayınla

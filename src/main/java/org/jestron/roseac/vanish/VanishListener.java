@@ -4,7 +4,9 @@ import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.block.BlockState;
 import org.bukkit.block.Container;
+import org.bukkit.entity.ArmorStand;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.LivingEntity;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
 import org.bukkit.event.Cancellable;
@@ -13,31 +15,50 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDamageEvent;
+import org.bukkit.event.block.BlockIgniteEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.block.EntityBlockFormEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityPickupItemEvent;
+import org.bukkit.event.entity.EntityPlaceEvent;
+import org.bukkit.event.entity.EntityShootBowEvent;
 import org.bukkit.event.entity.EntityTargetEvent;
 import org.bukkit.event.entity.FoodLevelChangeEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.entity.ProjectileLaunchEvent;
+import org.bukkit.event.hanging.HangingBreakByEntityEvent;
+import org.bukkit.event.hanging.HangingPlaceEvent;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerAdvancementDoneEvent;
+import org.bukkit.event.player.PlayerBucketEmptyEvent;
+import org.bukkit.event.player.PlayerBucketFillEvent;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerGameModeChangeEvent;
+import org.bukkit.event.player.PlayerInteractAtEntityEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerPickupArrowEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.event.player.PlayerTakeLecternBookEvent;
+import org.bukkit.event.raid.RaidTriggerEvent;
 import org.bukkit.event.server.ServerListPingEvent;
 import org.bukkit.event.server.TabCompleteEvent;
+import org.bukkit.event.vehicle.VehicleDamageEvent;
+import org.bukkit.event.vehicle.VehicleEnterEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.projectiles.ProjectileSource;
 import org.jestron.roseac.RoseAC;
 
 import java.lang.reflect.Method;
@@ -46,7 +67,9 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /** Gizli yetkilinin iz birakmamasi. Yalnizca gizli biri varken kayitlidir. */
 final class VanishListener implements Listener {
@@ -66,6 +89,8 @@ final class VanishListener implements Listener {
 
     private final RoseAC plugin;
     private final Vanish vanish;
+    /** Son uyarilar; Folia'da her oyuncu baska is parcaciginda. */
+    private final Map<String, Long> told = new ConcurrentHashMap<>();
 
     VanishListener(RoseAC plugin, Vanish vanish) {
         this.plugin = plugin;
@@ -75,6 +100,26 @@ final class VanishListener implements Listener {
     private void stop(Entity who, Cancellable e) {
         if (who instanceof Player && vanish.is((Player) who)) {
             e.setCancelled(true);
+        }
+    }
+
+    /** Engellenen isi soyler; basili tutulan tus sohbeti doldurmasin diye arada bir. */
+    private void refuse(Player p, String key) {
+        long now = System.currentTimeMillis();
+        String id = p.getUniqueId() + key;
+        Long last = told.get(id);
+        if (last == null || now - last > 3000) {
+            told.values().removeIf(t -> now - t > 3000);
+            told.put(id, now);
+            plugin.messages().send(p, key);
+        }
+    }
+
+    /** Gizli yetkilinin dunyayi degistirmesi. */
+    private void keep(Entity who, Cancellable e) {
+        if (who instanceof Player && !vanish.rules().build && vanish.is((Player) who)) {
+            e.setCancelled(true);
+            refuse((Player) who, "vanish.blok-yasak");
         }
     }
 
@@ -213,7 +258,7 @@ final class VanishListener implements Listener {
     public void onDrop(PlayerDropItemEvent e) {
         if (!vanish.rules().drop && vanish.is(e.getPlayer())) {
             e.setCancelled(true);
-            plugin.messages().send(e.getPlayer(), "vanish.esya-atamazsin");
+            refuse(e.getPlayer(), "vanish.esya-atamazsin");
         }
     }
 
@@ -242,9 +287,23 @@ final class VanishListener implements Listener {
         if (by instanceof Projectile && ((Projectile) by).getShooter() instanceof Entity) {
             by = (Entity) ((Projectile) by).getShooter();
         }
-        if (!vanish.rules().hit && e.getEntity() instanceof Player && by instanceof Player && vanish.is((Player) by)) {
-            e.setCancelled(true);
-            plugin.messages().send(by, "vanish.vuramazsin");
+        if (!(by instanceof Player) || by.equals(e.getEntity()) || !vanish.is((Player) by)) {
+            return;
+        }
+        Entity to = e.getEntity();
+        if (to instanceof Player) {
+            if (!vanish.rules().hit) {
+                e.setCancelled(true);
+                refuse((Player) by, "vanish.vuramazsin");
+            }
+        } else if (to instanceof LivingEntity && !(to instanceof ArmorStand)) {
+            if (!vanish.rules().hitMobs) {
+                e.setCancelled(true);
+                refuse((Player) by, "vanish.canliya-vuramazsin");
+            }
+        } else {
+            // Zirh askisi, cerceve, end kristali
+            keep(by, e);
         }
     }
 
@@ -269,17 +328,176 @@ final class VanishListener implements Listener {
         }
     }
 
-    private static boolean loud(Material m) {
-        return m == Material.CHEST || m == Material.TRAPPED_CHEST || m == Material.BARREL || m.name().endsWith("SHULKER_BOX") || m.name().endsWith("COPPER_CHEST");
+    // ------------------------------------------------------------------ blok
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onBreak(BlockBreakEvent e) {
+        keep(e.getPlayer(), e);
     }
 
-    /** Sandik kapagi ve sesi cevredekilere belli olmasin: icindekilerin kopyasi gosterilir. */
+    /** Catlaklar da cikmasin, kirilacak sanilmasin. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onDig(BlockDamageEvent e) {
+        keep(e.getPlayer(), e);
+    }
+
+    /** Yatak ve kapi gibi cok bloklular da bu olaydan gecer. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onPlace(BlockPlaceEvent e) {
+        keep(e.getPlayer(), e);
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onEmpty(PlayerBucketEmptyEvent e) {
+        keep(e.getPlayer(), e);
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onFill(PlayerBucketFillEvent e) {
+        keep(e.getPlayer(), e);
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onIgnite(BlockIgniteEvent e) {
+        keep(e.getPlayer(), e);
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onHang(HangingPlaceEvent e) {
+        keep(e.getPlayer(), e);
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onUnhang(HangingBreakByEntityEvent e) {
+        keep(e.getRemover(), e);
+    }
+
+    /** Zirh askisi, tekne, maden arabasi, end kristali. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onEntityPlace(EntityPlaceEvent e) {
+        keep(e.getPlayer(), e);
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onVehicle(VehicleDamageEvent e) {
+        keep(e.getAttacker(), e);
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onBook(PlayerTakeLecternBookEvent e) {
+        keep(e.getPlayer(), e);
+    }
+
+    /** Buz yuruyusu buyusu suyu dondurmasin. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onFrost(EntityBlockFormEvent e) {
+        if (!vanish.rules().build) {
+            stop(e.getEntity(), e);
+        }
+    }
+
+    // ------------------------------------------------------------------ etkilesim
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onMount(VehicleEnterEvent e) {
+        touch(e.getEntered(), e);
+    }
+
+    private void touch(Entity who, Cancellable e) {
+        if (who instanceof Player && !vanish.rules().touch && vanish.is((Player) who)) {
+            e.setCancelled(true);
+            refuse((Player) who, "vanish.etkilesim-yasak");
+        }
+    }
+
+    /** Oyuncuya sag tik serbest: yetkili araclari ona baglidir. Diger eklentiler isini once gorsun diye en sonda. */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onEntity(PlayerInteractEntityEvent e) {
+        if (!(e.getRightClicked() instanceof Player)) {
+            touch(e.getPlayer(), e);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onEntityAt(PlayerInteractAtEntityEvent e) {
+        onEntity(e);
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onRaid(RaidTriggerEvent e) {
+        stop(e.getPlayer(), e);
+    }
+
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onBow(EntityShootBowEvent e) {
+        shoot(e.getEntity(), e);
+    }
+
+    /** Kartopu, inci, iksir, olta, uc catal. */
+    @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
+    public void onLaunch(ProjectileLaunchEvent e) {
+        ProjectileSource by = e.getEntity().getShooter();
+        if (by instanceof Player) {
+            shoot((Player) by, e);
+        }
+    }
+
+    private void shoot(Entity who, Cancellable e) {
+        if (who instanceof Player && !vanish.rules().shoot && vanish.is((Player) who)) {
+            e.setCancelled(true);
+            refuse((Player) who, "vanish.firlatamazsin");
+        }
+    }
+
+    /** Diger eklentilerin blok araclari (secim baltasi gibi) isini once gorsun diye en sonda. */
     @EventHandler(priority = EventPriority.HIGHEST)
-    public void onChest(PlayerInteractEvent e) {
+    public void onUse(PlayerInteractEvent e) {
         Player p = e.getPlayer();
-        if (e.getAction() != Action.RIGHT_CLICK_BLOCK || e.getClickedBlock() == null || !vanish.rules().quietChests || !vanish.is(p) || p.isSneaking()
-                || e.useInteractedBlock() == Event.Result.DENY) {
+        if (e.getClickedBlock() == null || !vanish.is(p)) {
             return;
+        }
+        VanishRules r = vanish.rules();
+        if (e.getAction() == Action.LEFT_CLICK_BLOCK) {
+            if (!r.touch) {
+                // Nota blogu calmasin, ejderha yumurtasi kacmasin
+                e.setUseInteractedBlock(Event.Result.DENY);
+            }
+            return;
+        }
+        if (e.getAction() != Action.RIGHT_CLICK_BLOCK || look(e) || e.useItemInHand() == Event.Result.DENY && e.useInteractedBlock() == Event.Result.DENY) {
+            return;
+        }
+        Material m = e.getClickedBlock().getType(), item = e.getItem() == null ? Material.AIR : e.getItem().getType();
+        boolean builds = Hands.builds(item);
+        if (!r.build && builds) {
+            e.setUseItemInHand(Event.Result.DENY);
+            if (!Hands.window(m)) {
+                refuse(p, "vanish.blok-yasak");
+            }
+        }
+        if (Hands.window(m) && !(m == Material.LECTERN && builds) || !Hands.reacts(m)) {
+            // Yasak esya yukarida durdu; tiklanan blok ya pencere acar ya da tepki vermez
+            if (!r.build && builds && !Hands.window(m)) {
+                e.setUseInteractedBlock(Event.Result.DENY);
+            }
+            return;
+        }
+        // Egilerek ve eli bosken kapi, dugme ve kol bilerek kullanilir
+        boolean bare = p.isSneaking() && p.getInventory().getItemInMainHand().getType() == Material.AIR && p.getInventory().getItemInOffHand().getType() == Material.AIR;
+        // Egilip esyayla tiklamak blogu degil esyayi kullanir
+        if (!r.touch && !(bare && Hands.passage(m)) && !(r.build && p.isSneaking() && item != Material.AIR) && e.useInteractedBlock() != Event.Result.DENY) {
+            e.setUseInteractedBlock(Event.Result.DENY);
+            if (!builds || r.build) {
+                refuse(p, "vanish.etkilesim-yasak");
+            }
+        }
+    }
+
+    /** Sandik kapagi ve sesi cevredekilere belli olmasin: icindekilerin kopyasi gosterilir. @return bu tik sandiga miydi */
+    private boolean look(PlayerInteractEvent e) {
+        Player p = e.getPlayer();
+        if (!vanish.rules().quietChests || p.isSneaking() || e.useInteractedBlock() == Event.Result.DENY) {
+            return false;
         }
         Material m = e.getClickedBlock().getType();
         if (m == Material.ENDER_CHEST) {
@@ -287,18 +505,18 @@ final class VanishListener implements Listener {
             if (e.getHand() == EquipmentSlot.HAND) {
                 p.openInventory(p.getEnderChest());
             }
-            return;
+            return true;
         }
-        if (!loud(m)) {
-            return;
+        if (!Hands.loud(m)) {
+            return false;
         }
         BlockState s = e.getClickedBlock().getState();
         if (!(s instanceof Container)) {
-            return;
+            return false;
         }
         e.setCancelled(true);
         if (e.getHand() != EquipmentSlot.HAND) {
-            return;
+            return true;
         }
         Inventory from = ((Container) s).getInventory();
         Look look = new Look();
@@ -309,6 +527,7 @@ final class VanishListener implements Listener {
         }
         p.openInventory(look.inventory);
         plugin.messages().send(p, "vanish.sessiz-bakis");
+        return true;
     }
 
     @EventHandler(priority = EventPriority.LOW)

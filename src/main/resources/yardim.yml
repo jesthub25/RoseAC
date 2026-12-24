@@ -342,7 +342,13 @@ konular:
         simge: HOPPER
         metin:
           - "&7Yerden eşya almaz, eşya atmazsın. Hasar almaz,"
-          - "&7oyuncuya vurmazsın. Sandık sessiz açılır."
+          - "&7kimseye vurmazsın. Sandık sessiz açılır."
+      - ad: "&fBlok koyup kıramazsın"
+        simge: GRASS_BLOCK
+        metin:
+          - "&7Kova, çakmak, tablo, tekne de çalışmaz."
+          - "&7Kapı ve düğme: eğil, elin boşken tıkla."
+          - "&7Serbest olsun istersen vanish.yml: &fblok: true"
       - ad: "&fBaşkasını gizle"
         simge: PLAYER_HEAD
         metin:

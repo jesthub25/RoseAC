@@ -26,10 +26,11 @@ public final class ConfigFile {
     private static final Map<String, List<Long>> SHIPPED = new HashMap<>();
 
     static {
-        SHIPPED.put("config.yml", Arrays.asList(3924764169L, 4001322284L, 2212436067L, 3721986526L, 0x5f8dfc5bL, 172854444L));
-        SHIPPED.put("messages.yml", Arrays.asList(1350701959L, 2892821311L, 3952830542L, 3783340648L, 0x810e4309L, 2237266711L, 2261769073L, 2703787595L));
-        SHIPPED.put("cezalar.yml", Arrays.asList(1066168258L, 2942075626L, 1298473694L));
-        SHIPPED.put("yardim.yml", Arrays.asList(3173601689L, 1610671581L, 866514177L, 0x101987L, 3345685813L, 860247322L, 819517429L));
+        SHIPPED.put("config.yml", Arrays.asList(3924764169L, 4001322284L, 2212436067L, 3721986526L, 0x5f8dfc5bL, 172854444L, 1807035785L));
+        SHIPPED.put("messages.yml", Arrays.asList(1350701959L, 2892821311L, 3952830542L, 3783340648L, 0x810e4309L, 2237266711L, 2261769073L, 2703787595L, 2175279963L));
+        SHIPPED.put("cezalar.yml", Arrays.asList(1066168258L, 2942075626L, 1298473694L, 3529251211L));
+        SHIPPED.put("yardim.yml", Arrays.asList(3173601689L, 1610671581L, 866514177L, 0x101987L, 3345685813L, 860247322L, 819517429L, 3968159229L));
+        SHIPPED.put("vanish.yml", Arrays.asList(1612909299L));
         SHIPPED.put("kontrol.yml", Arrays.asList(1745852193L, 3951557440L, 3875477239L));
     }
 
@@ -71,6 +72,16 @@ public final class ConfigFile {
         return s.replace("#{no} ", "").replace(" #{no}", "");
     }
 
+    /** 1.7.1: sahibinin degistirdigi vanish.yml'e yeni ayarlar aciklamasiyla eklenir. */
+    static String hands(String s) {
+        if (Pattern.compile("(?m)^blok:").matcher(s).find()) {
+            return s;
+        }
+        return s + (s.endsWith("\n") ? "" : "\n") + "\n# Gizliyken blok koyma, kırma ve dünyayı değiştiren her şey (kova, çakmak, tablo, tekne...)\nblok: false\n"
+                + "# Kapı, düğme, binek, köylü kullanma. Kapı, düğme ve kol eğilerek, el boşken yine çalışır\netkilesim: false\n"
+                + "# Ok, kartopu, inci, iksir, olta atma\nfirlat: false\n# Hayvan ve canavarlara vurma\ncanliya-vur: false\n";
+    }
+
     static String rose(String s) {
         if (Pattern.compile("(?m)^logo:").matcher(s).find()) {
             return s;
@@ -103,6 +114,12 @@ public final class ConfigFile {
         }
         if (name.equals("messages.yml")) {
             upgrade(f);
+        }
+        if (name.equals("vanish.yml")) {
+            String s = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8), next = hands(s);
+            if (!next.equals(s)) {
+                Files.write(f.toPath(), next.getBytes(StandardCharsets.UTF_8));
+            }
         }
         YamlConfiguration y = new YamlConfiguration();
         try {

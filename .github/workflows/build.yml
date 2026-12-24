@@ -20,6 +20,9 @@ on:
       surumler:
         type: string
         default: 'hepsi'
+      sadece:
+        type: string
+        default: ''
 
 permissions:
   contents: read

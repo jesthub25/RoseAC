@@ -282,6 +282,20 @@ public class ConfigTest {
         assertTrue(ban.get(0), ban.get(0).startsWith("  # Banlar ve aflar") && ban.contains("    webhook: \"\""));
     }
 
+    /** Degistirilmis eski vanish.yml yeni ayarlari alir, sahibinin yazdiklari durur; ikinci kez eklenmez. */
+    @Test
+    public void vanishFileGetsNewSettings() throws Exception {
+        String old = "ucus: false\noyuncuya-vur: true", next = ConfigFile.hands(old);
+        YamlConfiguration y = new YamlConfiguration();
+        y.loadFromString(next);
+        assertTrue(next.startsWith(old) && !y.getBoolean("ucus") && y.getBoolean("oyuncuya-vur"));
+        YamlConfiguration shipped = resource("vanish.yml");
+        for (String k : new String[]{"blok", "etkilesim", "firlat", "canliya-vur"}) {
+            assertTrue(k, y.isBoolean(k) && !y.getBoolean(k) && shipped.isBoolean(k) && !shipped.getBoolean(k));
+        }
+        assertEquals(next, ConfigFile.hands(next));
+    }
+
     @Test
     public void editorKeepsComments() {
         List<String> top = YamlEditor.setTop(Arrays.asList("# a", "koruma-duzeyi: orta # not", "x: 1"), "koruma-duzeyi", "zor");

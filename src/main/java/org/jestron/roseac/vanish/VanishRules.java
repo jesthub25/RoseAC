@@ -22,6 +22,12 @@ public final class VanishRules {
     final boolean drop;
     final boolean damage;
     final boolean hit;
+    final boolean hitMobs;
+    /** Blok koyma, kirma ve dunyayi degistiren butun esyalar. */
+    final boolean build;
+    /** Kapi, dugme, binek, koylu. */
+    final boolean touch;
+    final boolean shoot;
     final boolean quietChests;
     final boolean fakeMessages;
     final boolean tellStaff;
@@ -40,6 +46,10 @@ public final class VanishRules {
         drop = y.getBoolean("esya-at");
         damage = y.getBoolean("hasar-al");
         hit = y.getBoolean("oyuncuya-vur");
+        hitMobs = y.getBoolean("canliya-vur");
+        build = y.getBoolean("blok");
+        touch = y.getBoolean("etkilesim");
+        shoot = y.getBoolean("firlat");
         quietChests = y.getBoolean("sessiz-sandik");
         fakeMessages = y.getBoolean("sahte-giris-cikis");
         tellStaff = y.getBoolean("yetkililere-bildir");

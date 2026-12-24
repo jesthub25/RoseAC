@@ -142,6 +142,10 @@ vanish:
   sohbet: "{onek}&eVanish'tesin, mesajın gönderilmedi. &7Yine de yazmak için başına &f{isaret} &7koy."
   esya-atamazsin: "{onek}&cVanish'te eşya atamazsın."
   vuramazsin: "{onek}&cVanish'te oyuncuya vuramazsın."
+  canliya-vuramazsin: "{onek}&cVanish'te hayvana ve canavara vuramazsın."
+  blok-yasak: "{onek}&cVanish'te blok koyamaz, kıramazsın. &7Çıkmak için: &f/v"
+  etkilesim-yasak: "{onek}&cVanish'te bunu kullanamazsın. &7Kapı, düğme ve kol için: eğil, elin boşken tıkla."
+  firlatamazsin: "{onek}&cVanish'te bir şey fırlatamazsın."
   sandik: "&8Sessiz bakış"
   sessiz-bakis: "{onek}&7Sessiz bakış: eşya alınmaz. &8Almak için eğilerek, elin boşken aç."
   # Yetkisi olmayanın, gizli birine /r yazınca gördüğü

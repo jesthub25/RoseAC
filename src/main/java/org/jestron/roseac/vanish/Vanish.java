@@ -5,6 +5,8 @@ import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Mob;
 import org.bukkit.entity.Player;
 import org.bukkit.event.HandlerList;
 import org.bukkit.metadata.FixedMetadataValue;
@@ -132,7 +134,10 @@ public final class Vanish {
         if (on) {
             landing.remove(id);
             listen();
-            Sched.player(plugin, p, () -> enter(p));
+            Sched.player(plugin, p, () -> {
+                enter(p);
+                calm(p);
+            });
         } else {
             landing.put(id, System.currentTimeMillis() + LANDING);
             Sched.player(plugin, p, () -> leave(p));
@@ -163,6 +168,20 @@ public final class Vanish {
         p.setCollidable(false);
         p.setSleepingIgnored(true);
         fly(p);
+    }
+
+    /** Tekneden iner, pesindeki canavarlar vazgecer: bos havaya kosan canavar yerini soyler. */
+    private void calm(Player p) {
+        if (p.isInsideVehicle()) {
+            p.leaveVehicle();
+        }
+        p.eject();
+        double r = Sched.FOLIA ? 16 : 48;
+        for (Entity e : p.getNearbyEntities(r, r, r)) {
+            if (e instanceof Mob && p.equals(((Mob) e).getTarget())) {
+                ((Mob) e).setTarget(null);
+            }
+        }
     }
 
     void mark(Player p) {

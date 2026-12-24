@@ -1,5 +1,20 @@
 # Değişiklikler
 
+## 1.7.1
+
+### Vanish'te iz bırakmama
+
+- **Blok koymak ve kırmak yasak.** Kova, çakmak, kemik tozu, çapa, tablo, çerçeve, zırh askısı, tekne, end kristali ve araç kırma da buna dahil; buz yürüyüşü suyu dondurmaz
+- Kapı, düğme, kol, yatak, binek ve köylü kullanılmaz. Kapı, düğme ve kolu eğilerek, elin boşken yine kullanabilirsin
+- Ok, kartopu, inci, iksir ve olta atılmaz; hayvan ve canavarlara da vurulmaz
+- Gizlenince bindiğin araçtan inersin, peşindeki canavarlar senden vazgeçer; köyde baskın başlatmazsın
+- Engellenen işin uyarısı tuşa basılı tutunca sohbeti doldurmaz
+- Hepsi `vanish.yml` içinde ayrı ayrı açılabilir: `blok`, `etkilesim`, `firlat`, `canliya-vur`
+
+### Yükseltme
+
+Jar'ı değiştir, yeter. Yeni ayarlar `vanish.yml` dosyana kendiliğinden eklenir.
+
 ## 1.7.0
 
 ### Yeni: vanish

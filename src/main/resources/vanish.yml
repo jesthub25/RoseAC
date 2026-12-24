@@ -26,9 +26,20 @@ ucus: true
 esya-al: false
 esya-at: false
 
-# Gizliyken hasar alma ve oyunculara vurma
+# Gizliyken hasar alma; oyunculara, hayvan ve canavarlara vurma
 hasar-al: false
 oyuncuya-vur: false
+canliya-vur: false
+
+# Gizliyken blok koyma ve kırma. Kova, çakmak, kemik tozu, çapa, tablo, zırh askısı, tekne, araç da buna dahil
+blok: false
+
+# Gizliyken kapı, düğme, kol, yatak, binek, köylü gibi şeyleri kullanma. Kapı, düğme ve kolu eğilerek,
+# elin boşken yine kullanabilirsin. Çalışma masası, fırın, huni gibi yalnızca sana pencere açanlar hep serbest
+etkilesim: false
+
+# Gizliyken ok, kartopu, inci, iksir, olta atma
+firlat: false
 
 # Sandık, varil ve shulker kutusu sessiz açılır: kapağı oynamaz, sesi çıkmaz, içindekileri yalnızca görürsün.
 # İçinden eşya almak için eğilerek, elin boşken aç

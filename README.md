@@ -172,7 +172,9 @@ Banlar `plugins/RoseAC/yasaklar.db` dosyasında, kayıtlardan ayrı durur; `kayi
 
 - Uçuş kendiliğinden açılır, çıkınca kapanır; havada çıkarsan düşme hasarı almazsın
 - Gizliyken oyundan çıkıp girsen de gizli kalırsın, giriş ve çıkış mesajın kimseye görünmez
-- Yerden eşya almaz, eşya atmaz, hasar almaz, oyuncuya vuramazsın. Sandıklar kapağı oynamadan açılır
+- Blok koyamaz, kıramazsın; kova, çakmak, tablo, tekne gibi dünyayı değiştiren şeyler de çalışmaz (`blok`)
+- Kapı, düğme ve kol yalnızca eğilerek, elin boşken çalışır (`etkilesim`). Ok, inci, iksir atılmaz (`firlat`)
+- Yerden eşya almaz, eşya atmaz, hasar almaz, kimseye vuramazsın. Sandıklar kapağı oynamadan açılır
 - Sohbete yanlışlıkla yazmayasın diye mesaj gönderilmez; yazmak için başına `!` koy
 
 ### Kayıtların süresi
