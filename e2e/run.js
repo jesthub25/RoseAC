@@ -1688,6 +1688,11 @@ async function appealTests ({ server, run, connect, target, configFile }) {
   const admin = { id: '1001', name: 'gulyetkili', shown: 'Gül Yetkili', roles: [D.ADMIN_ROLE] }, guest = { id: '2001', name: 'itirazci', roles: [] }
   run('op Hedef')
   listen(target)
+  await sleep(500)
+  // Girdikten sonra yetkili oldu: bildirimleri kendisi acar
+  let on = mark(target)
+  target.chat('/roseac bildirim')
+  if (/kapat|kapan/.test(await said(target, /[Bb]ildirim/, on))) { on = mark(target); target.chat('/roseac bildirim'); await said(target, /[Bb]ildirim/, on) }
   const bad = await connect('Itirazci', 25565)
   await sleep(1000)
   run('ban Itirazci 7d Deneme bani')
