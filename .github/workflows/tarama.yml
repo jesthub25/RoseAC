@@ -1,0 +1,34 @@
+# Actions > "Kod taraması" > Run workflow
+# Bütün kodu SpotBugs ile tarar, bulduklarını günlüğe yazar. Hiçbir şeyi değiştirmez.
+name: Kod taraması
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tara:
+    name: SpotBugs
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: zulu
+          java-version: '21'
+          cache: maven
+      - name: Tara
+        run: |
+          mvn -B -ntp -q compile com.github.spotbugs:spotbugs-maven-plugin:4.8.6.6:spotbugs -Dspotbugs.effort=Max -Dspotbugs.threshold=Low
+          python3 - <<'PY'
+          import xml.etree.ElementTree as E, collections
+          bugs = E.parse('target/spotbugsXml.xml').getroot().findall('BugInstance')
+          print('TOPLAM', len(bugs))
+          for k, n in collections.Counter(b.get('type') for b in bugs).most_common(): print('TUR', n, k)
+          for b in sorted(bugs, key=lambda b: (b.get('category'), b.get('type'))):
+              l = b.find('SourceLine') if b.find('SourceLine') is not None else b.find('Class/SourceLine')
+              m = b.find('Method'); f = b.find('Field') if b.find('Field') is not None else b.find('LocalVariable')
+              print('BUL', b.get('category'), b.get('type'), 'P' + b.get('priority'), (l.get('sourcefile') or '') + ':' + str(l.get('start')), m.get('name') if m is not None else '', f.get('name') if f is not None else '')
+          PY
