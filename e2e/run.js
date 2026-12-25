@@ -1902,7 +1902,22 @@ async function fightTests ({ server, run, connect, target, tp, F, discord }) {
     return b
   }
   const seen = (b, n) => Object.values(b.entities).find(e => e.username === n)
-  const hit = async (a, b) => { const e = await until(a.username + ' goruyor: ' + b.username, () => seen(a, b.username)); await a.lookAt(e.position.offset(0, 1.2, 0), true); a.attack(e); await sleep(700) }
+  const hit = async (a, b) => {
+    // Onceki vurusun itmesi menzilden cikarabilir
+    const v = b.entity.position
+    if (a.entity.position.distanceTo(v) > 2.2) await tp(a, v.x - 1.5, v.y, v.z)
+    const e = await until(a.username + ' goruyor: ' + b.username, () => seen(a, b.username))
+    await a.lookAt(e.position.offset(0, 1.2, 0), true)
+    await sleep(100)
+    a.attack(e)
+    await sleep(700)
+  }
+  const part = async (name, fn) => {
+    const from = server.lines.length
+    try { await fn() } catch (e) { ok(false, `savas, ${name}: ${e.message}`); console.log(server.lines.slice(from).filter(l => !/ iz /.test(l)).slice(-15).map(l => '      ' + l).join('\n')) }
+    run('savas bitir hepsi')
+    await sleep(400)
+  }
   const fighting = async () => { const from = server.lines.length; await server.ask('savas liste', /Savaşta: \d+ oyuncu|kimse savaşta değil/); await sleep(200); return server.lines.slice(from).map(l => (l.match(/ - (\S+) \d+ sn/) || [])[1]).filter(x => x).sort().join() }
   const heal = () => run('effect give @a minecraft:instant_health 1 5')
   const place = async () => { let i = 0; for (const n in all) if (!all[n].gone) await tp(all[n], 40.5 + 1.5 * i++, F, 20.5); heal() }
@@ -1913,6 +1928,7 @@ async function fightTests ({ server, run, connect, target, tp, F, discord }) {
   await place()
 
   let x = mark(a); let y = mark(b)
+  await part('temel', async () => {
   await hit(a, b)
   await said(a, /Savaşa girdin: Buz. 15 saniye/, x)
   await said(b, /Savaşa girdin: Ates/, y)
@@ -1937,6 +1953,8 @@ async function fightTests ({ server, run, connect, target, tp, F, discord }) {
   await said(b, /Savaş bitti/, y)
   ok(await fighting() === '', 'yetkili bitirince ikisi de cikti')
 
+  })
+  await part('sure', async () => {
   await set(['sure', '4'])
   x = mark(a)
   await hit(b, a)
@@ -1948,6 +1966,8 @@ async function fightTests ({ server, run, connect, target, tp, F, discord }) {
   ok(silent(a, /Savaştayken/, x), 'suresi dolunca kendiliginden bitti, komutlar acildi')
   await set(['sure', '15'])
 
+  })
+  await part('ok ve kristal', async () => {
   // Ok: sahibi baska yerde
   const uid = n => { const h = offlineId(n).replace(/-/g, ''); return '[I;' + [0, 8, 16, 24].map(i => parseInt(h.slice(i, i + 8), 16) | 0).join() + ']' }
   heal()
@@ -1974,6 +1994,8 @@ async function fightTests ({ server, run, connect, target, tp, F, discord }) {
   run('effect clear @a minecraft:resistance')
   await place()
 
+  })
+  await part('klan', async () => {
   if (clanSword) {
     // Dost atesi ACIK: vurus iptal olmaz, yani asagidaki sonuc RoseAC'nin klan bagindan gelir
     const clanFile = path.join(dir, 'plugins', 'ClanSwordPlugin', 'config.yml')
@@ -2010,6 +2032,8 @@ async function fightTests ({ server, run, connect, target, tp, F, discord }) {
     run('savas bitir hepsi')
   }
 
+  })
+  await part('kacma', async () => {
   // Kacma
   run('scoreboard objectives add olduren playerKillCount')
   run('clear Cam')
@@ -2032,6 +2056,8 @@ async function fightTests ({ server, run, connect, target, tp, F, discord }) {
   await server.ask('savas bak Cam', /Cam: son 7 gün içinde 1 kez savaştan kaçmış. Şu an savaşta değil/).then(() => ok(true, 'sicile islendi'), e => ok(false, e.message))
   if (discord) ok(discord.messages.some(m => m.channel === D.ALERTS && /Cam savaştan kaçtı/.test(JSON.stringify(m.body))), 'Discord kartı dustu')
 
+  })
+  await part('atilma', async () => {
   // Atilan olmez
   await place()
   run('give Cam emerald 2')
@@ -2045,6 +2071,8 @@ async function fightTests ({ server, run, connect, target, tp, F, discord }) {
   await sleep(1000)
   ok(silent(b, /savaştan kaçtı/, y) && has(c, 'emerald'), 'sunucudan atilan olmedi, esyasi duruyor')
 
+  })
+  await part('bozuk paket', async () => {
   // Bozuk paketle kendini attiran kurtulamaz
   await place()
   await hit(a, c)
@@ -2054,6 +2082,8 @@ async function fightTests ({ server, run, connect, target, tp, F, discord }) {
   await said(b, /Cam savaştan kaçtı/, y).then(() => ok(true, 'bozuk paketle kendini attiran oldu'), e => ok(false, e.message))
   c = await join('Cam')
 
+  })
+  await part('olum', async () => {
   // Rakip olunce savas biter; olum normal
   await place()
   await hit(a, c)
@@ -2064,6 +2094,8 @@ async function fightTests ({ server, run, connect, target, tp, F, discord }) {
   await sleep(1500)
   await place()
 
+  })
+  await part('elytra', async () => {
   // Elytra
   run(atLeast(17) ? 'item replace entity Ates armor.chest with elytra' : 'replaceitem entity Ates armor.chest elytra')
   await hit(a, b).catch(() => {})
@@ -2079,6 +2111,8 @@ async function fightTests ({ server, run, connect, target, tp, F, discord }) {
   await sleep(1500)
   heal()
 
+  })
+  await part('bolge', async () => {
   if (worldGuard) {
     run('op Buz')
     await sleep(500)
@@ -2106,6 +2140,8 @@ async function fightTests ({ server, run, connect, target, tp, F, discord }) {
     ok(await fighting() === '', 'pvp kapali bolgede vurus savasa sokmuyor')
   }
 
+  })
+  await part('kapatma', async () => {
   await place()
   await hit(a, c)
   await set(['aktif', 'false'])
@@ -2114,6 +2150,7 @@ async function fightTests ({ server, run, connect, target, tp, F, discord }) {
   ok(silent(a, /Savaşa girdin/, x), 'kapatinca savas yok')
   await server.ask('savas liste', /Savaş sistemi kapalı/)
   await set(['aktif', 'true'])
+  })
   for (const n in all) all[n].end()
   if (target.username) run('op ' + target.username)
   await sleep(1500)
