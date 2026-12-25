@@ -7,12 +7,12 @@ import java.lang.reflect.Array;
 import java.lang.reflect.Method;
 import java.util.logging.Logger;
 
-/** WorldGuard: bir yerde pvp kapali mi (bolgeler, __global__ ve varsayilan birlikte). */
+/** WorldGuard: bir yerde pvp kapali mi (bolgeler ve __global__ birlikte). Bayrak hic konmamissa cevap bostur: pvp serbest. */
 final class ZoneBond extends Bond {
 
     private Method adapt;
     private Method query;
-    private Method test;
+    private Method state;
     private Object container;
     private Object flags;
 
@@ -31,7 +31,7 @@ final class ZoneBond extends Bond {
         Class<?> flag = Class.forName("com.sk89q.worldguard.protection.flags.StateFlag", true, l);
         flags = Array.newInstance(flag, 1);
         Array.set(flags, 0, Class.forName("com.sk89q.worldguard.protection.flags.Flags", true, l).getField("PVP").get(null));
-        test = method(query.getReturnType(), "testState", adapt.getReturnType(), Class.forName("com.sk89q.worldguard.protection.association.RegionAssociable", true, l), flags.getClass());
+        state = method(query.getReturnType(), "queryState", adapt.getReturnType(), Class.forName("com.sk89q.worldguard.protection.association.RegionAssociable", true, l), flags.getClass());
     }
 
     /** Bu yerde oyuncular dovusemiyor. */
@@ -41,7 +41,7 @@ final class ZoneBond extends Bond {
             return false;
         }
         try {
-            return Boolean.FALSE.equals(test.invoke(query.invoke(container), adapt.invoke(null, at), null, flags));
+            return "DENY".equals(String.valueOf(state.invoke(query.invoke(container), adapt.invoke(null, at), null, flags)));
         } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
             fail(p, e);
             return false;
