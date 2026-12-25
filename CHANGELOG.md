@@ -1,5 +1,20 @@
 # Değişiklikler
 
+## 1.13.0
+
+### Savaş, combat log (yeni)
+- Oyuncu oyuncuya vurunca ikisi de 15 saniye savaşa girer. Ok, TNT, kristal, canlanma çapası, zararlı iksir, kurt ve kılıç efektinin çıkardığı mermi, mob da vuruş sayılır
+- Savaştayken çıkan ölür, eşyaları yere düşer, öldürme rakibine yazılır. Bağlantısını koparan ya da aynı adla ikinci kez bağlanıp kendini attıran da kurtulamaz; yetkilinin attığı ölmez
+- **ClanSwordPlugin**: aynı klandan ve dost klandan oyuncular savaşa girmez
+- **WorldGuard**: savaştaki oyuncu pvp'ye kapalı bölgeye giremez
+- 1v1Arena, DuelSira ve Event maçlarına karışmaz
+- Savaştayken `/home`, `/spawn`, `/tpa` gibi komutlar (takma adlarıyla), elytra açma, uçuş ve geçitler kapalı. Hepsi `savas.yml` dosyasından ayarlanır
+- Kaçışlar sicile işlenir, Discord'a kart düşer; "7 günde 3. kaçışında şu komut" gibi artan ceza yazılabilir
+- `/savas`, `/savas liste`, `bak`, `bitir`; aynıları Discord'da. Eklentiler için `RoseCombatEvent` ve `fights().in(uuid)`
+
+### Düzeltmeler
+- Elytra açması başka bir eklentice iptal edilen yüksek pingli oyuncu, cevap gelene kadar süzüldüğü için geri çekilebiliyordu
+
 ## 1.12.1
 
 ### Hız

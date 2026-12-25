@@ -116,6 +116,13 @@ Reach, canavar ve end kristali gibi oyuncu olmayan hedeflerde de çalışır. Ü
 | `/vpn izin <oyuncu>`, `izinkaldir` | VPN ile girebilsin ya da izni geri al |
 | `/vpn mod <engelle\|uyar\|kapali>` | Modu değiştir |
 
+| Savaş (combat log) | |
+|---|---|
+| `/savas` | Herkes: kalan süresi ve rakipleri |
+| `/savas liste` | Kimler savaşta |
+| `/savas bak <oyuncu>` | Kaç kez savaştan kaçmış, şu an savaşta mı |
+| `/savas bitir <oyuncu\|hepsi>` | Savaştan çıkar |
+
 | Yetkili sohbeti | |
 |---|---|
 | `/ys <mesaj>` | Yalnızca yetkililerin gördüğü sohbet. Kısa yolu: mesajın başına `#` |
@@ -156,6 +163,8 @@ Reach, canavar ve end kristali gibi oyuncu olmayan hedeflerde de çalışır. Ü
 | `roseac.destek.yetkili` | op | Destek taleplerini görür, cevaplar, kapatır |
 | `roseac.vpn` | op | VPN engelini yönetir, izin verir |
 | `roseac.vpn.muaf` | kimse | VPN denetimine takılmaz |
+| `roseac.savas` | op | Savaştakileri görür, savaştan çıkarır |
+| `roseac.savas.muaf` | kimse | Savaşa girmez, ona vuran da girmez. `*` izni verilenlerde de geçerli olur |
 | `roseac.yetkilisohbet` | op | Yetkili sohbetini görür ve yazar, `/yetkililer` |
 | `roseac.rapor` | herkes | `/rapor` kullanabilir |
 | `roseac.muaf` | kimse | Hiç kontrol edilmez. `*` izni verilenlerde de geçerli olur |
@@ -174,6 +183,7 @@ Reach, canavar ve end kristali gibi oyuncu olmayan hedeflerde de çalışır. Ü
 - `destek.yml`: destek talebi konuları, görecek roller, kanallar
 - `discord-gorunum.yml`: botun kartları, düğmeleri, renkleri ve yazıları
 - `yetki-siniri.yml`: yetkilinin belli sürede verebileceği ban, mute, atma, af
+- `savas.yml`: savaş (combat log): süre, kaçana ceza, yasak komutlar, klan
 - `vpn.yml`: VPN engeli: mod, proxycheck.io anahtarı, izinli adresler
 - `yardim.yml`: `/roseac help` konuları
 
@@ -199,6 +209,18 @@ yetkili:
   ban-komutlari: ["ban {oyuncu} {sure-kisa} {sebep}"]
   af-komutlari: ["unban {oyuncu}"]
 ```
+
+### Savaş (combat log)
+
+Bir oyuncu başka bir oyuncuya vurunca ikisi de 15 saniye savaşa girer, her vuruşta süre baştan başlar. Bu sürede çıkan ölür: eşyaları yere düşer, öldürme rakibine yazılır.
+
+- Yetkilinin ya da eklentinin attığı oyuncu ölmez. Bağlantısını koparan, spam yapıp ya da aynı adla yeniden bağlanıp kendini attıran ölür
+- Rakibin ölünce ya da kaçınca, başka rakibin yoksa savaşın hemen biter
+- **[ClanSwordPlugin](https://github.com/jesthub25/Klan-KilicEfekt)** kuruluysa aynı klandan ve dost klandan oyuncular birbiriyle savaşa girmez (`klan: true`). Ayar gerekmez
+- **WorldGuard** kuruluysa savaştaki oyuncu `pvp deny` olan bölgeye giremez
+- **1v1Arena, DuelSira ve Event** maçındakilere karışmaz: çıkanı o eklentiler cezalandırır. Başka bir arena eklentisi için dünyasını `kapali-dunyalar` listesine ekle
+- Yasak komutta adı ya da takma adı yazman yeter: `home`, `/ehome` ve `/essentials:home` yazımlarını da kapatır
+- Kaçışlar oyuncunun siciline işlenir. Tekrarlayana ceza: `savas.yml` > `tekrar`
 
 ### VPN engeli
 
@@ -405,7 +427,7 @@ Bot ve webhook birlikte ayarlıysa kayıtlar botun kanalına gider; bot yazamazs
 
 ## Geliştiriciler için
 
-`org.jestron.roseac.api.RoseFlagEvent` ve `RosePunishEvent` olayları iptal edilebilir.
+`org.jestron.roseac.api.RoseFlagEvent` ve `RosePunishEvent` olayları iptal edilebilir. `RoseCombatEvent` iki oyuncu savaşa girmeden önce bir kez çağrılır, iptal edilirse girmezler. Oyuncu savaşta mı: `((RoseAC) eklenti).fights().in(uuid)`.
 
 ## Derleme
 

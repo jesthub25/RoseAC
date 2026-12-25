@@ -174,7 +174,8 @@ public final class Fights {
             return false;
         }
         PlayerData d = plugin.data(p);
-        if (d == null || d.frozen || plugin.vanish().is(p) || plugin.controls().of(p.getUniqueId()) != null || p.hasPermission(EXEMPT)) {
+        // NPC'ler cevrimici listesinde yoktur; baglantisi izlenemeyen gercek oyuncu savastan muaf olmasin
+        if ((d == null ? !p.equals(Bukkit.getPlayer(p.getUniqueId())) : d.frozen) || plugin.vanish().is(p) || plugin.controls().of(p.getUniqueId()) != null || p.hasPermission(EXEMPT)) {
             return false;
         }
         if (r.arenas) {
