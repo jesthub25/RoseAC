@@ -19,6 +19,7 @@
 
 ### Düzeltmeler
 - Hile yakalanan oyuncu tam o anda başka bir eklentiyle ya da komutla ışınlanırsa eski yerine geri çekilip ışınlanma bozulabiliyordu
+- Paper 1.20.6'da gizli yetkilinin adı, sunucu listesinde oyuncu sayısının üstüne gelince görünebiliyordu
 - Elytra açması başka bir eklentice iptal edilen yüksek pingli oyuncu, cevap gelene kadar süzüldüğü için geri çekilebiliyordu
 - Destek talebi kapanırken Discord geçici hata verirse döküm yarım kalıp kanal siliniyordu, yazışma kayboluyordu. Artık döküm tamamlanana kadar kanal durur
 - Discord'un kabul etmediği tek bir kart (örneğin `discord-gorunum.yml` içinde geçersiz bir ayar) uyarı kanalını 5 dakikada bir durduruyordu; artık yalnızca o kart atlanır

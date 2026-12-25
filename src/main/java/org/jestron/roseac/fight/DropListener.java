@@ -140,13 +140,14 @@ final class DropListener implements Listener {
             if (now.isDead()) {
                 return false;
             }
+            // Yenisi dunyada: asil birakilan hemen iptal edilir ki sonrasi ne olursa olsun esya cogalmasin
+            e.setCancelled(true);
             now.setPickupDelay(item.getPickupDelay());
             push(d.scatter, now, d.moved);
-            e.setCancelled(true);
             return true;
         } catch (RuntimeException x) {
             // Folia: orasi baska bir bolgenin
-            return false;
+            return e.isCancelled();
         } finally {
             placing.set(false);
         }
