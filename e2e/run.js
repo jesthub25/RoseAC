@@ -1658,11 +1658,22 @@ async function chatTests ({ server, run, connect, target }) {
     ok(silent(target, /kilitliyken yazi/, t), 'kilitle, ac')
     t = mark(target)
     await menu('/sohbet', /Sohbet kontrol/)
-    const paper = target.currentWindow.slots[19]
-    const click = await Promise.race([target.clickWindow(19, 0, 0).then(() => 'gitti', x => 'hata: ' + (x.stack || x.message).slice(0, 700)), sleep(1500).then(() => 'yanit yok')])
-    console.log('    TANI ' + click + ' ' + JSON.stringify(paper).slice(0, 1500) + ' duyulan: ' + heardText(target, t))
-    await sleep(700)
-    try { console.log('    TANI log ' + fs.readFileSync(path.join(dir, 'logs', 'latest.log'), 'utf8').split('\n').slice(-12).join('\n      ')) } catch (x) { console.log('    TANI ' + x.message) }
+    const tail = () => { const l = fs.readFileSync(path.join(dir, 'logs', 'latest.log'), 'utf8').split('\n'); return l.slice(-4).join(' // ') }
+    const write = target._client.write
+    target._client.write = function (n, d) { if (/window/.test(n)) console.log('    TANI giden ' + n + ' ' + JSON.stringify(d, (k, v) => typeof v === 'bigint' ? String(v) : v).slice(0, 700)); return write.apply(this, arguments) }
+    const spy = (d, m) => { if (/window|disconnect/.test(m.name) && m.name !== 'window_items') console.log('    TANI gelen ' + m.name + ' ' + JSON.stringify(d).slice(0, 160)) }
+    target._client.on('packet', spy)
+    for (const slot of [13, 20, 19, 13, 19]) {
+      console.log('    TANI --- ' + slot + ' pencere ' + target.currentWindow.id + ' yer ' + target.entity.position + ' mod ' + target.game.gameMode)
+      await press(slot)
+      console.log('    TANI log ' + tail())
+    }
+    await menu('/sohbet', /Sohbet kontrol/)
+    await sleep(2500)
+    await press(19)
+    console.log('    TANI yeniden acinca ' + tail())
+    target._client.write = write
+    target._client.removeListener('packet', spy)
     await until('menuden filtre kapandi', () => /kufur:\n {2}aktif: false/.test(fs.readFileSync(file, 'utf8')), 5000)
     ok(true, 'menuden filtre kapandi')
     await press(19)

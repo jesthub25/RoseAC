@@ -123,8 +123,15 @@ jobs:
         run: |
           sudo systemctl start mysql.service
           mysql -uroot -proot -e 'CREATE DATABASE roseac'
-      - name: Spigot derle
+      - name: Derlenmiş Spigot
+        id: spigot
         if: matrix.yazilim == 'spigot'
+        uses: actions/cache@v5
+        with:
+          path: spigot/cikti
+          key: spigot-${{ matrix.mc }}-1
+      - name: Spigot derle
+        if: matrix.yazilim == 'spigot' && steps.spigot.outputs.cache-hit != 'true'
         run: |
           mkdir spigot && cd spigot
           curl -fsSLo BuildTools.jar https://hub.spigotmc.org/jenkins/job/BuildTools/lastSuccessfulBuild/artifact/target/BuildTools.jar
