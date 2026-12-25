@@ -2005,8 +2005,9 @@ async function fightTests ({ server, run, connect, target, tp, F, discord }) {
   // Zehir iksiri: hasar olayi yok, etkisi var
   await place()
   await sleep(600)
-  run(atLeast(20, 5) ? 'give Ates splash_potion[potion_contents={potion:"minecraft:poison"}]' : 'give Ates splash_potion{Potion:"minecraft:poison"}')
-  await a.equip(await until('iksir', () => a.inventory.items().find(i => i.name === 'splash_potion')).catch(e => { throw new Error(e.message + ' ' + a.inventory.items().map(i => i.name)) }), 'hand')
+  // Bot kutuphanesi 1.20.6'da iksiri okuyamiyor: dogrudan eline verilir
+  const poison = atLeast(20, 5) ? 'splash_potion[potion_contents={potion:"minecraft:poison"}]' : 'splash_potion{Potion:"minecraft:poison"}'
+  run(atLeast(17) ? 'item replace entity Ates weapon.mainhand with ' + poison : 'replaceitem entity Ates weapon.mainhand ' + poison)
   await tp(a, b.entity.position.x - 1.5, F, b.entity.position.z)
   await a.lookAt(b.entity.position.offset(0, 0.2, 0), true)
   x = mark(b)
