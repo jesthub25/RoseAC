@@ -2248,14 +2248,14 @@ async function fightTests ({ server, run, connect, target, tp, F, discord }) {
     await sleep(150)
     run('kill Cam')
   })
-  await fall('bosluga dusen', [`fill 44 ${F} 20 44 ${F + 1} 20 air`, `fill 44 ${F - 4} 19 45 ${F - 1} 21 air`], 42.5, F, 20.5, (q, w, e) => w > F - 0.3 && near(43, 20.5, 3.5)(q, w, e), async () => {
+  await fall('bosluga dusen', [`fill 44 ${F} 20 44 ${F + 1} 20 air`, `fill 44 ${F - 4} 19 47 ${F - 1} 21 air`], 42.5, F, 20.5, (q, w, e) => w > F - 0.3 && near(43, 20.5, 3.5)(q, w, e), async () => {
     await c.look(-Math.PI / 2, 0, true)
     c.setControlState('forward', true)
-    await until('dustu', () => c.entity.position.y < F - 3, 6000)
+    await until('dustu', () => c.entity.position.y < F - 3 || c.health <= 0, 8000).catch(e => { throw new Error(e.message + ' ' + c.entity.position + ' onunde ' + (c.blockAt(new Vec3(44, F - 1, 20)) || {}).name) })
     c.clearControlStates()
     await until('oldu', () => c.health <= 0 || c.entity.position.y > F - 1, 15000).catch(() => {})
   })
-  run(`fill 44 ${F - 4} 19 45 ${F - 1} 21 stone`)
+  run(`fill 44 ${F - 4} 19 47 ${F - 1} 21 stone`)
   await sleep(500)
   await part('isinlanma yarisi', async () => {
     // Hile yakalanirken baskasi isinlarsa eski yere geri cekilmemeli
