@@ -24,7 +24,7 @@ final class BorderListener implements Listener {
         if (b == null || a.getBlockX() == b.getBlockX() && a.getBlockY() == b.getBlockY() && a.getBlockZ() == b.getBlockZ()) {
             return;
         }
-        if (Boolean.getBoolean("roseac.savas.iz")) System.out.println("SINIR " + b.getX() + " savasta=" + fights.in(e.getPlayer().getUniqueId()) + " girer=" + fights.enters(a, b) + " iptal=" + e.isCancelled());
+        if (Boolean.getBoolean("roseac.savas.iz")) System.out.println("SINIR " + b.getX() + " savasta=" + fights.in(e.getPlayer().getUniqueId()) + " girer=" + fights.enters(a, b) + " iptal=" + e.isCancelled() + (b.getX() > 49 && b.getX() < 52 ? fights.trace(b).replace("\n", " SINIR ") : ""));
         if (fights.in(e.getPlayer().getUniqueId()) && fights.enters(a, b)) {
             e.setCancelled(true);
             fights.refuse(e.getPlayer(), "bolge-yok");

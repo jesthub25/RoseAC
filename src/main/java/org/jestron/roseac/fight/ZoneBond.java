@@ -34,6 +34,32 @@ final class ZoneBond extends Bond {
         test = method(query.getReturnType(), "testState", adapt.getReturnType(), Class.forName("com.sk89q.worldguard.protection.association.RegionAssociable", true, l), flags.getClass());
     }
 
+    String trace(Location at) {
+        StringBuilder b = new StringBuilder();
+        try {
+            Object q = query.invoke(container), w = adapt.invoke(null, at);
+            b.append(w).append(" test=").append(test.invoke(q, w, null, flags)).append(" m=").append(test);
+            for (Method m : q.getClass().getMethods()) {
+                if (m.getName().matches("queryState|queryValue|getApplicableRegions|testState")) {
+                    b.append("\n   ").append(m);
+                    try {
+                        if (m.getParameterCount() == 1) {
+                            Object set = m.invoke(q, w);
+                            b.append(" -> ").append(set).append(" ").append(set.getClass().getMethod("size").invoke(set));
+                        } else if (m.getParameterCount() == 3) {
+                            b.append(" -> ").append(m.invoke(q, w, null, m.getName().equals("queryValue") ? Array.get(flags, 0) : flags));
+                        }
+                    } catch (ReflectiveOperationException | RuntimeException e) {
+                        b.append(" !! ").append(e).append(" ").append(e.getCause());
+                    }
+                }
+            }
+        } catch (ReflectiveOperationException e) {
+            b.append(e).append(e.getCause());
+        }
+        return b.toString();
+    }
+
     /** Bu yerde oyuncular dovusemiyor. */
     boolean safe(Location at) {
         Plugin p = on();

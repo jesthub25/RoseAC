@@ -464,6 +464,10 @@ public final class Fights {
         }
     }
 
+    String trace(Location at) {
+        return zone.trace(at);
+    }
+
     boolean enters(Location from, Location to) {
         return !rules().safeZone && zone.safe(to) && !zone.safe(from);
     }
