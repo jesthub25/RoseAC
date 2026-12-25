@@ -362,9 +362,10 @@ public final class Fights {
 
     /** @return cikarilan oyuncu sayisi */
     public int stopAll() {
-        int n = 0;
-        for (Tag t : new ArrayList<>(tags.values())) {
-            n += stop(t.id) ? 1 : 0;
+        // Birini cikarmak rakibininkini de bitirir: once sayilir
+        int n = list().size();
+        for (UUID id : new ArrayList<>(tags.keySet())) {
+            stop(id);
         }
         return n;
     }
