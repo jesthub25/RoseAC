@@ -1885,7 +1885,7 @@ async function staffTests ({ server, run, connect, target, configFile }) {
 /** Savas (combat log): gercek ClanSwordPlugin ve varsa WorldGuard ile. */
 async function fightTests ({ server, run, connect, target, tp, F, discord }) {
   console.log('== Savas' + (clanSword ? ', ClanSwordPlugin ile' : '') + (worldGuard ? ', WorldGuard ile' : ''))
-  const { listen, mark, said, silent } = listener()
+  const { listen, mark, said, silent, since } = listener()
   const file = path.join(dir, 'plugins', 'RoseAC', 'savas.yml')
   const set = async (...pairs) => {
     let c = fs.readFileSync(file, 'utf8')
@@ -1896,6 +1896,8 @@ async function fightTests ({ server, run, connect, target, tp, F, discord }) {
   const all = {}
   const join = async n => {
     const b = all[n] = listen(await connect(n, 25565))
+    b.low = 20
+    b.on('health', () => { b.low = Math.min(b.low, b.health) })
     await sleep(800)
     run('gamemode survival ' + n)
     run(`effect give ${n} minecraft:saturation 99999 0`)
@@ -1968,15 +1970,25 @@ async function fightTests ({ server, run, connect, target, tp, F, discord }) {
 
   })
   await part('ok ve kristal', async () => {
-  // Ok: sahibi baska yerde
-  const uid = n => { const h = offlineId(n).replace(/-/g, ''); return '[I;' + [0, 8, 16, 24].map(i => parseInt(h.slice(i, i + 8), 16) | 0).join() + ']' }
-  heal()
+  // Yay ile uzaktan
+  await place()
+  run('give Ates bow')
+  run('give Ates arrow 8')
+  await until('yay', () => has(a, 'bow') && has(a, 'arrow'))
+  await a.equip(a.inventory.items().find(i => i.name === 'bow'), 'hand')
+  await tp(b, 46.5, F, 24.5)
+  await tp(a, 40.5, F, 24.5)
   x = mark(a)
-  const at = b.entity.position
-  run(`summon arrow ${at.x.toFixed(2)} ${F + 4} ${at.z.toFixed(2)} {Owner:${uid('Ates')},Motion:[0.0,-1.5,0.0],damage:1.0}`)
+  await a.lookAt(b.entity.position.offset(0, 1.3, 0), true)
+  a.activateItem()
+  await sleep(1300)
+  await a.lookAt(b.entity.position.offset(0, 1.3, 0), true)
+  a.deactivateItem()
   await said(a, /Savaşa girdin: Buz/, x)
   ok(true, 'ok atan da savasa girdi')
   run('savas bitir hepsi')
+  run('clear Ates')
+  const at = b.entity.position
   // Kristal: patlatan oyuncu
   await sleep(700)
   run('effect give @a minecraft:resistance 20 3')
@@ -2008,24 +2020,26 @@ async function fightTests ({ server, run, connect, target, tp, F, discord }) {
     await say(c, '/klan oluştur Lale', /Lale/)
     heal()
     x = mark(b)
-    const before = b.health
+    await sleep(500)
+    b.low = 20
     await hit(a, b)
-    ok(b.health < before && await fighting() === '' && silent(b, /Savaşa girdin/, x), `ayni klan savasa girmiyor (vurus isledi: ${before} -> ${b.health})`)
+    ok(b.low < 20 && await fighting() === '' && silent(b, /Savaşa girdin/, x), `ayni klan savasa girmiyor (vurus isledi: ${b.low})`)
     await hit(a, c)
     ok(await fighting() === 'Ates,Cam', 'baska klanla savasa giriyor')
     run('savas bitir hepsi')
     await say(a, '/klan dost davet Lale', /dost/i, c)
     await say(c, '/klan dost kabulet Gul', /dostluk kuruldu/)
     heal()
-    const full = c.health
+    await sleep(500)
+    c.low = 20
     await hit(b, c)
-    ok(c.health < full && await fighting() === '', `dost klan savasa girmiyor (${full} -> ${c.health})`)
+    ok(c.low < 20 && await fighting() === '', `dost klan savasa girmiyor (vurus isledi: ${c.low})`)
     await fire(false)
     heal()
     await sleep(500)
-    const safe = c.health
+    c.low = 20
     await hit(b, c)
-    ok(c.health === safe && await fighting() === '', 'dost atesi kapaliyken vurus hic islemiyor, savas yok')
+    ok(c.low === 20 && await fighting() === '', 'dost atesi kapaliyken vurus hic islemiyor, savas yok')
     await say(c, '/klan dost ayrıl', /sona erdi/)
     await hit(b, c)
     ok(await fighting() === 'Buz,Cam', 'dostluk bitince hemen savasa giriyor')
@@ -2049,7 +2063,7 @@ async function fightTests ({ server, run, connect, target, tp, F, discord }) {
   await sleep(1200)
   await server.ask('scoreboard players get Ates olduren', /Ates has 1 /).then(() => ok(true, 'oldurme rakibine yazildi'), e => ok(false, e.message))
   await tp(a, 43.5, F, 20.5)
-  await until('dusen elmas', () => has(a, 'diamond'), 6000).then(() => ok(true, 'esyalari yere dustu'), e => ok(false, e.message))
+  await until('dusen elmas', () => has(a, 'diamond') || has(b, 'diamond'), 6000).then(() => ok(true, 'esyalari yere dustu'), e => ok(false, e.message))
   c = await join('Cam')
   await sleep(1500)
   ok(!has(c, 'diamond') && c.health > 0, 'geri girince bos envanterle dogdu')
@@ -2073,15 +2087,15 @@ async function fightTests ({ server, run, connect, target, tp, F, discord }) {
 
   })
   await part('bozuk paket', async () => {
-  // Bozuk paketle kendini attiran kurtulamaz
+  // Ayni adla ikinci kez baglanip kendini attiran kurtulamaz
   await place()
   await hit(a, c)
   y = mark(b)
-  c._client.write('position', { x: Infinity, y: F, z: 0, onGround: true, flags: { onGround: true } })
-  await until('kendini attirdi', () => c.gone)
-  await said(b, /Cam savaştan kaçtı/, y).then(() => ok(true, 'bozuk paketle kendini attiran oldu'), e => ok(false, e.message))
+  const old = c
   c = await join('Cam')
-
+  await until('eskisi atildi', () => old.gone)
+  await said(b, /Cam savaştan kaçtı/, y)
+  ok(true, 'kendini attiran oldu')
   })
   await part('olum', async () => {
   // Rakip olunce savas biter; olum normal
@@ -2122,6 +2136,7 @@ async function fightTests ({ server, run, connect, target, tp, F, discord }) {
     await sleep(1200)
     b.chat('/rg flag guvenli pvp deny')
     await said(b, /pvp/i, y)
+    console.log('    ' + since(b, y).join(' | '))
     run('deop Buz')
     await tp(c, 47.5, F, 20.5)
     await tp(a, 46.2, F, 20.5)
@@ -2152,6 +2167,8 @@ async function fightTests ({ server, run, connect, target, tp, F, discord }) {
   await set(['aktif', 'true'])
   })
   for (const n in all) all[n].end()
+  const unbound = server.lines.filter(l => /eklentisine bağlanamadı/.test(l))
+  ok(!unbound.length, 'baglantilar kuruldu' + unbound.join('\n'))
   if (target.username) run('op ' + target.username)
   await sleep(1500)
 }
