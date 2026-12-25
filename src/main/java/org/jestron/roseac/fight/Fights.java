@@ -111,6 +111,7 @@ public final class Fights {
         arenas.add(new ArenaBond("DuelSira", "getDuelManager", "isInDuel", true, plugin.getLogger()));
         arenas.add(new ArenaBond("Event", "manager", "participant", false, plugin.getLogger()));
         Bukkit.getPluginManager().registerEvents(new FightListener(plugin, this), plugin);
+        Bukkit.getPluginManager().registerEvents(new DropListener(plugin), plugin);
         Sched.timer(plugin, this::tick, 20, 20);
     }
 

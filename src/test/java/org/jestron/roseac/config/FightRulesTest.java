@@ -52,6 +52,15 @@ public class FightRulesTest {
         assertEquals(15_000, r.span);
         assertEquals(7 * 86_400_000L, r.memory);
         assertEquals(FightRules.Show.EKRAN, r.show);
+        assertEquals(2, r.scatter, 0);
+        assertTrue(r.saveVoid);
+        assertEquals(0.5, rules("esya-yaricapi: 0,5").scatter, 0);
+        assertEquals(0, rules("esya-yaricapi: 0").scatter, 0);
+        assertEquals(-1, rules("esya-yaricapi: Kapalı").scatter, 0);
+        assertEquals(0, said.size());
+        assertEquals(10, rules("esya-yaricapi: 50").scatter, 0);
+        assertEquals(2, rules("esya-yaricapi: cok").scatter, 0);
+        assertEquals(2, said.size());
     }
 
     @Test

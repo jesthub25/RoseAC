@@ -179,6 +179,41 @@ final class VanishListener implements Listener {
         } catch (UnsupportedOperationException | IllegalStateException ignored) {
             // Bu sunucu yazilimi listeyi degistirtmiyor
         }
+        sample(e);
+    }
+
+    /** Paper'da ustune gelince cikan adlar ayri bir listede durur; 1.20.6'da yukaridaki silme oraya islemiyor. */
+    private void sample(ServerListPingEvent e) {
+        for (String list : new String[]{"getListedPlayers", "getPlayerSample"}) {
+            try {
+                Object all = Class.forName("com.destroystokyo.paper.event.server.PaperServerListPingEvent").getMethod(list).invoke(e);
+                if (all instanceof List) {
+                    ((List<?>) all).removeIf(x -> hiddenName(x));
+                }
+                return;
+            } catch (NoSuchMethodException ignored) {
+                // Eski Paper'da adi baska, Spigot'ta yok
+            } catch (ReflectiveOperationException | RuntimeException x) {
+                return;
+            }
+        }
+    }
+
+    private boolean hiddenName(Object listed) {
+        for (String name : new String[]{"name", "getName"}) {
+            try {
+                Object n = listed.getClass().getMethod(name).invoke(listed);
+                for (Player p : vanish.online()) {
+                    if (p.getName().equals(n)) {
+                        return true;
+                    }
+                }
+                return false;
+            } catch (ReflectiveOperationException ignored) {
+                // Digeri denenir
+            }
+        }
+        return false;
     }
 
     // ------------------------------------------------------------------ yazisma

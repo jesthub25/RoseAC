@@ -222,6 +222,8 @@ Bir oyuncu başka bir oyuncuya vurunca ikisi de 15 saniye savaşa girer, her vur
 - Yasak komutta adı ya da takma adı yazman yeter: `home`, `/ehome` ve `/essentials:home` yazımlarını da kapatır
 - Kaçışlar oyuncunun siciline işlenir. Tekrarlayana ceza: `savas.yml` > `tekrar`
 
+Ölünce düşen eşyaların saçılma yarıçapı da `savas.yml` içinde: `esya-yaricapi` (varsayılan 2 blok). Eşya duvarın arkasına, uçurumdan aşağı, lava ya da kaktüse gitmez; boşluğa düşerek ölenin eşyaları son bastığı yere düşer (`bosluktan-kurtar`).
+
 ### VPN engeli
 
 Yeni oyuncu girerken adresi [proxycheck.io](https://proxycheck.io)'ya sorulur: VPN, proxy ya da Tor ise giremez, veri merkezi ise yetkiliye haber verilir. İlk girişinin üstünden 7 gün geçmiş oyuncular ve yetkililer sorulmaz.

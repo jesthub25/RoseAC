@@ -48,6 +48,9 @@ public final class FightRules {
     public final boolean portal;
     public final boolean teleport;
     public final boolean safeZone;
+    /** Olunce esyalarin dagilacagi yaricap (blok); -1 = oyunun kendi dagitmasi. */
+    public final double scatter;
+    public final boolean saveVoid;
 
     FightRules(YamlConfiguration y, Logger log) {
         active = y.getBoolean("aktif");
@@ -104,6 +107,20 @@ public final class FightRules {
         portal = y.getBoolean("gecit");
         teleport = y.getBoolean("eklenti-isinlama");
         safeZone = y.getBoolean("guvenli-bolge");
+        String far = String.valueOf(y.get("esya-yaricapi")).trim().replace(',', '.').toLowerCase(Locale.ENGLISH).replace('ı', 'i');
+        double wide = -1;
+        if (far.matches("\\d+(\\.\\d+)?")) {
+            wide = Double.parseDouble(far);
+            if (wide > 10) {
+                log.warning("savas.yml: esya-yaricapi en çok 10 olabilir: " + far);
+                wide = 10;
+            }
+        } else if (!far.equals("kapali") && !far.equals("false")) {
+            log.warning("savas.yml: esya-yaricapi anlaşılamadı: \"" + far + "\" (örnek: 2, 0.5 ya da kapali)");
+            wide = 2;
+        }
+        scatter = wide;
+        saveVoid = y.getBoolean("bosluktan-kurtar");
     }
 
     @SuppressWarnings("unchecked")

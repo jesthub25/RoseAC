@@ -2212,6 +2212,51 @@ async function fightTests ({ server, run, connect, target, tp, F, discord }) {
   }
 
   })
+  // Olunce esyalarin dagilmasi: hicbiri kaybolmaz, duvari gecmez, kenardan dusmez
+  const things = ['diamond', 'emerald', 'gold_ingot', 'iron_ingot', 'coal', 'stick', 'bone', 'string', 'feather', 'flint']
+  const lying = async () => {
+    if (software === 'folia') return Object.values(b.entities).filter(e => e.name === 'item').map(e => [e.position.x, e.position.y, e.position.z])
+    const from = server.lines.length
+    run('execute as @e[type=minecraft:item] run data get entity @s Pos')
+    await sleep(700)
+    return server.lines.slice(from).map(l => l.match(/entity data: \[(-?[\d.E-]+)d, (-?[\d.E-]+)d, (-?[\d.E-]+)d\]/)).filter(m => m).map(m => m.slice(1).map(Number))
+  }
+  const fall = async (name, build, x0, y0, z0, check, die) => part('esya, ' + name, async () => {
+    for (const n of ['Ates', 'Buz']) run(`tp ${n} 45.5 ${F} 32.5`)
+    run('kill @e[type=minecraft:item]')
+    run('clear Cam')
+    for (const t of things) run('give Cam ' + t + ' 3')
+    build.forEach(run)
+    await tp(c, x0, y0, z0)
+    await until('esyalar', () => things.every(t => has(c, t)))
+    await sleep(800)
+    if (die) await die()
+    else run('kill Cam')
+    await sleep(3500)
+    const all = await lying()
+    const at = all.map(q => q.map(k => k.toFixed(1)).join('/')).join(' ')
+    // Ust uste dusen farkli esyalar birlesmez: sayi hep ayni kalmali
+    ok(all.length === things.length && all.every(q => check(...q)), `esyalar, ${name}: ${all.length}/${things.length} (${at})`)
+    run('kill @e[type=minecraft:item]')
+  })
+  const near = (x0, z0, r) => (q, w, e) => Math.hypot(q - x0, e - z0) <= r
+  await fall('acik alan', [], 44.5, F, 20.5, (q, w, e) => near(44.5, 20.5, 2.2)(q, w, e) && Math.abs(w - F) < 0.3)
+  await fall('duvar kosesi', [`fill 46 ${F} 17 46 ${F + 3} 23 stone`, `fill 40 ${F} 22 46 ${F + 3} 22 stone`], 45.69, F, 21.69, (q, w, e) => q < 46 && e < 22 && near(45.69, 21.69, 2.2)(q, w, e))
+  await fall('yuksek platformun kenari', [`fill 40 ${F} 17 46 ${F + 3} 23 air`, `fill 43 ${F + 20} 19 45 ${F + 20} 21 stone`], 45.9, F + 21, 20.5, (q, w, e) => w > F + 20.9)
+  await fall('duvarin icinde', [`fill 43 ${F + 20} 19 45 ${F + 20} 21 air`], 44.5, F, 20.5, (q, w, e) => near(44.5, 20.5, 4)(q, w, e) && w >= F - 0.1 && !(Math.floor(q) === 44 && Math.floor(e) === 20 && w < F + 1.9), async () => {
+    run(`fill 44 ${F} 20 44 ${F + 1} 20 stone`)
+    await sleep(150)
+    run('kill Cam')
+  })
+  await fall('bosluga dusen', [`fill 44 ${F} 20 44 ${F + 1} 20 air`, `fill 44 ${F - 4} 19 45 ${F - 1} 21 air`], 42.5, F, 20.5, (q, w, e) => w > F - 0.3 && near(43, 20.5, 3.5)(q, w, e), async () => {
+    await c.look(-Math.PI / 2, 0, true)
+    c.setControlState('forward', true)
+    await until('dustu', () => c.entity.position.y < F - 3, 6000)
+    c.clearControlStates()
+    await until('oldu', () => c.health <= 0 || c.entity.position.y > F - 1, 15000).catch(() => {})
+  })
+  run(`fill 44 ${F - 4} 19 45 ${F - 1} 21 stone`)
+  await sleep(500)
   await part('isinlanma yarisi', async () => {
     // Hile yakalanirken baskasi isinlarsa eski yere geri cekilmemeli
     let lost = 0
@@ -2274,7 +2319,7 @@ async function vanishTests ({ server, run, connect, target, tp, F, discord }) {
   await said(target, /Gozcu vanish'e geçti/, other)
   ok(seesName(target, 'Gozcu') && seesBody(target, 'Gozcu'), 'gizlenince yetkisiz goremiyor, yetkili goruyor, ucus acildi')
   const now = await ping()
-  ok(now.players.online === crowdBefore - 1 && !JSON.stringify(now.players.sample || []).includes('Gozcu'), `sunucu listesinde sayilmiyor (${crowdBefore} -> ${now.players.online})`)
+  ok(now.players.online === crowdBefore - 1 && !JSON.stringify(now.players.sample || []).includes('Gozcu'), `sunucu listesinde sayilmiyor (${crowdBefore} -> ${now.players.online}, ${JSON.stringify((now.players.sample || []).map(x => x.name))})`)
 
   // Yazisma
   civil.chat('/msg Yokboyle selam')
@@ -2434,8 +2479,10 @@ async function vanishTests ({ server, run, connect, target, tp, F, discord }) {
     await sleep(500)
     ok(String(on()) === before, 'kolu yanlislikla cekemiyor')
     ghost.setControlState('sneak', true)
+    if (atLeast(21, 2) && !atLeast(21, 6)) ghost._client.write('entity_action', { entityId: ghost.entity.id, actionId: 0, jumpBoost: 0 })
     await sleep(500)
     await race(ghost.activateBlock(ghost.blockAt(new Vec3(9, F, 23))))
+    if (atLeast(21, 2) && !atLeast(21, 6)) ghost._client.write('entity_action', { entityId: ghost.entity.id, actionId: 1, jumpBoost: 0 })
     await until('egilerek kol', () => String(on()) !== before)
     ghost.setControlState('sneak', false)
     ok(true, 'egilerek, eli bosken kol calisiyor')
@@ -2502,9 +2549,10 @@ async function vanishTests ({ server, run, connect, target, tp, F, discord }) {
       await race(ghost.dig(ghost.blockAt(new Vec3(9, F, 23)), true), 4000)
       if (n === 1) await said(ghost, /blok koyamaz, kıramazsın/, at)
       const answer = server.lines.length
-      run(`execute if block 9 ${F} 23 dirt`)
+      // Toprak cimene donebilir; Folia'da /execute yok
+      run(`execute unless block 9 ${F} 23 air`)
       await sleep(700)
-      const real = server.lines.slice(answer).some(l => /Test passed/.test(l))
+      const real = software === 'folia' ? block(9, F, 23) === 'dirt' : server.lines.slice(answer).some(l => /Test passed/.test(l))
       ok(real, `yeniden yasaklaninca kiramiyor (${n}/5)` + (real && /sivil dirt, kendi dirt/.test(seen()) ? '' : `: once ${before}; sonra ${seen()}; sunucuda ${real ? 'toprak duruyor' : 'toprak yok'}`))
     }
     plain = mark(civil)
@@ -2552,7 +2600,8 @@ async function vanishTests ({ server, run, connect, target, tp, F, discord }) {
   await race(ghost.dig(ghost.blockAt(new Vec3(9, F, 23)), true), 5000)
   await until('gorunurken blok kirma', () => block(9, F, 23) === 'air')
   ok(true, 'vanish kapaninca blok kirabiliyor')
-  { const f = await server.flags('Gozcu'); ok(Object.keys(f).length === 0, 'vanish anticheat isareti uretmedi ' + JSON.stringify(f) + server.lines.filter(l => /Gozcu ->/.test(l)).slice(-4).join('\n')) }
+  // Kutuphane 1.20.4 - 1.21.1'de yaratici moddan cikisi goremeyip blogu aninda kiriyor (sure=0.0): hakli isaret
+  { const f = await server.flags('Gozcu'); if (server.lines.filter(l => /Gozcu -> FastBreak/.test(l)).every(l => /sure=0\.0\//.test(l))) delete f['FastBreak A']; ok(Object.keys(f).length === 0, 'vanish anticheat isareti uretmedi ' + JSON.stringify(f) + server.lines.filter(l => /Gozcu ->/.test(l)).slice(-4).join('\n')) }
   await sleep(2500)
   run(`tp Gozcu 8.5 ${F + 8} 25.5`)
   await until('normal dusus', () => ghost.health < 20, 8000)
@@ -2690,7 +2739,8 @@ async function banTests ({ server, run, connect, target, configFile, hooks, disc
     const at = mark(target)
     target.chat('/ban Hayalet 2d deneme sebebi')
     await said(target, /Hayalet yasaklandı: 2 gün/, at)
-    if (software !== 'spigot') await said(target, /hiç girmemiş/, at)
+    // Spigot ve 1.16.1 Paper oyuncu kaydini bekletmeden sorduramiyor
+    if (software !== 'spigot' && version !== '1.16.1') await said(target, /hiç girmemiş/, at)
     await refused('Hayalet', /deneme sebebi/)
     await until('kimligi ogrenildi', () => (banOf('Hayalet') || {}).uuid === offlineId('Hayalet'))
     const no = banOf('Hayalet').id
@@ -3386,6 +3436,8 @@ async function botTests ({ server, run, connect, target, tp, F, configFile, hook
   run('tp Suclu_1 8.5 ' + F + ' 8.5')
   await sleep(1500)
   const home = target.entity.position.clone()
+  run('roseac sifirla Hedef')
+  await sleep(300)
   target.chat('/roseac izle Suclu_1')
   await until('izleyici modu', () => target.game.gameMode === 'spectator' && target.entity.position.distanceTo(new Vec3(8.5, F, 8.5)) < 4, 8000)
   target.chat('/roseac izle')

@@ -88,3 +88,13 @@ gecit: false
 eklenti-isinlama: true
 # WorldGuard'da pvp kapalı bölgeye (spawn gibi) girme
 guvenli-bolge: false
+
+# ---------------------------------------------------------------- ölünce düşen eşyalar
+
+# Ölen oyuncunun eşyaları en çok kaç blok uzağa saçılsın (savaşta olsun olmasın; sistem kapalıyken de geçerli).
+# 0 = hepsi öldüğü yere, en çok 10, kapali = oyunun kendi dağıtması (5-6 bloğa kadar).
+# Eşya duvarın içine, arkasına, uçurumdan aşağı, lava ya da kaktüse atılmaz
+esya-yaricapi: 2
+
+# Dünyanın dışına (boşluğa) düşerek ölenin eşyaları son bastığı yere düşsün; false: oyundaki gibi kaybolur
+bosluktan-kurtar: true

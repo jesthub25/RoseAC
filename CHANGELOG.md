@@ -12,6 +12,11 @@
 - Kaçışlar sicile işlenir, Discord'a kart düşer; "7 günde 3. kaçışında şu komut" gibi artan ceza yazılabilir
 - `/savas`, `/savas liste`, `bak`, `bitir`; aynıları Discord'da. Eklentiler için `RoseCombatEvent` ve `fights().in(uuid)`
 
+### Ölünce düşen eşyalar (yeni)
+- `savas.yml` > `esya-yaricapi`: ölen oyuncunun eşyaları en çok kaç blok uzağa saçılsın. Varsayılan 2 (oyunun kendisi 5-6 bloğa kadar saçar). `0` öldüğü yere, `kapali` eski hâli
+- Eşya duvarın içine ya da arkasına, uçurumdan aşağı, lava ve kaktüse gitmez. Duvarın içinde ölenin eşyaları yanındaki boşluğa düşer
+- Dünyanın dışına düşerek ölenin eşyaları son bastığı yere düşer (`bosluktan-kurtar`)
+
 ### Düzeltmeler
 - Hile yakalanan oyuncu tam o anda başka bir eklentiyle ya da komutla ışınlanırsa eski yerine geri çekilip ışınlanma bozulabiliyordu
 - Elytra açması başka bir eklentice iptal edilen yüksek pingli oyuncu, cevap gelene kadar süzüldüğü için geri çekilebiliyordu
