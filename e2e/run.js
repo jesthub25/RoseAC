@@ -1582,7 +1582,8 @@ function listener () {
 /** Susturma, sohbet filtresi, sohbet kontrolu, ceza menusu ve yetkili kontrolu. */
 async function chatTests ({ server, run, connect, target }) {
   console.log('== Susturma ve sohbet')
-  const { listen, mark, said, silent } = listener()
+  const { listen, mark, said, silent, since } = listener()
+  const heardText = (b, from) => since(b, from).join(' | ').slice(0, 400)
   // Bir parca bozulsa da digerleri denensin
   const part = (what, fn) => fn().catch(x => ok(false, what + ': ' + x.message))
   const file = path.join(dir, 'plugins', 'RoseAC', 'sohbet.yml')
@@ -1657,7 +1658,11 @@ async function chatTests ({ server, run, connect, target }) {
     ok(silent(target, /kilitliyken yazi/, t), 'kilitle, ac')
     t = mark(target)
     await menu('/sohbet', /Sohbet kontrol/)
-    await press(19)
+    const paper = target.currentWindow.slots[19]
+    const click = await Promise.race([target.clickWindow(19, 0, 0).then(() => 'gitti', x => 'hata: ' + (x.stack || x.message).slice(0, 700)), sleep(1500).then(() => 'yanit yok')])
+    console.log('    TANI ' + click + ' ' + JSON.stringify(paper).slice(0, 1500) + ' duyulan: ' + heardText(target, t))
+    await sleep(700)
+    try { console.log('    TANI log ' + fs.readFileSync(path.join(dir, 'logs', 'latest.log'), 'utf8').split('\n').slice(-12).join('\n      ')) } catch (x) { console.log('    TANI ' + x.message) }
     await until('menuden filtre kapandi', () => /kufur:\n {2}aktif: false/.test(fs.readFileSync(file, 'utf8')), 5000)
     ok(true, 'menuden filtre kapandi')
     await press(19)
