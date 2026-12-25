@@ -198,6 +198,9 @@ class FakeDiscord {
     raw = raw.toString()
     try { body = raw ? JSON.parse(raw) : null } catch (e) { this.bad('JSON degil ' + path); return send(400, { message: 'json' }) }
     if (!/^DiscordBot \(https:\/\/.+, .+\)$/.test(req.headers['user-agent'] || '')) this.bad('user-agent ' + req.headers['user-agent'])
+    // trouble(yontem, yol, govde) -> hata kodu: Discord'un gecici arizasi ya da reddi
+    const trouble = this.trouble && this.trouble(req.method, path, raw)
+    if (trouble) return send(trouble, { message: 'ariza', code: 0 })
     if (path.startsWith('/cdn/')) return this.files.has(path) ? (res.writeHead(200, { 'Content-Type': 'application/octet-stream' }), res.end(this.files.get(path))) : send(404, {})
     let m
     if ((m = path.match(/^\/interactions\/(\d+)\/([^/]+)\/callback$/)) && req.method === 'POST') {
@@ -344,12 +347,12 @@ class FakeDiscord {
 
   command (user, sub, options = {}, extra) {
     const list = Object.entries(options).map(([name, value]) => ({ name, type: typeof value === 'number' ? 4 : typeof value === 'boolean' ? 5 : 3, value }))
-    return this.interact(user, 2, ['bagla', 'konsol', 'sunucu', 'itirazlar'].includes(sub) ? { id: '1', name: sub, type: 1, options: list } : /^(yonet|kontrol|rapor|yasak|vanish|mute|vpn|itiraz|destek) /.test(sub) ? { id: '1', name: sub.split(' ')[0], type: 1, options: [{ name: sub.split(' ')[1], type: 1, options: list }], ...(options.kisi ? { resolved: { users: { [options.kisi]: { id: options.kisi, username: 'kisi' + options.kisi.slice(0, 4) } } } } : {}) } : { id: '1', name: 'roseac', type: 1, options: [{ name: sub, type: 1, options: list }] }, extra)
+    return this.interact(user, 2, ['bagla', 'konsol', 'sunucu', 'itirazlar'].includes(sub) ? { id: '1', name: sub, type: 1, options: list } : /^(yonet|kontrol|rapor|yasak|vanish|mute|vpn|savas|itiraz|destek) /.test(sub) ? { id: '1', name: sub.split(' ')[0], type: 1, options: [{ name: sub.split(' ')[1], type: 1, options: list }], ...(options.kisi ? { resolved: { users: { [options.kisi]: { id: options.kisi, username: 'kisi' + options.kisi.slice(0, 4) } } } } : {}) } : { id: '1', name: 'roseac', type: 1, options: [{ name: sub, type: 1, options: list }] }, extra)
   }
 
   complete (user, sub, name, value) {
     if (sub === 'konsol') return this.interact(user, 4, { id: '1', name: 'konsol', type: 1, options: [{ name, type: 3, value, focused: true }] })
-    const [group, inner] = /^(kontrol|rapor|yasak|vanish|mute|vpn|destek) /.test(sub) ? sub.split(' ') : ['roseac', sub]
+    const [group, inner] = /^(kontrol|rapor|yasak|vanish|mute|vpn|savas|destek) /.test(sub) ? sub.split(' ') : ['roseac', sub]
     return this.interact(user, 4, { id: '1', name: group, type: 1, options: [{ name: inner, type: 1, options: [{ name, type: 3, value, focused: true }] }] })
   }
 

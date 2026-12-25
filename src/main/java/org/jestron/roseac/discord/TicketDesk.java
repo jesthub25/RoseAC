@@ -90,7 +90,7 @@ final class TicketDesk {
     private final AtomicBoolean resetting = new AtomicBoolean();
     private final AtomicBoolean loading = new AtomicBoolean();
     private volatile boolean loaded;
-    private long nextSweep;
+    private volatile long nextSweep;
     private long nextLoad;
 
     TicketDesk(Bot bot, Desk desk) {
@@ -1028,8 +1028,14 @@ final class TicketDesk {
                     return false;
                 }
                 JsonElement page = Http.parse(r.body);
-                if (!r.ok() || page == null || !page.isJsonArray()) {
+                if (r.code == 403) {
+                    w.write("[Yazışma okunamadı: botun Mesaj Geçmişini Oku izni yok]\r\n");
                     break;
+                }
+                if (!r.ok() || page == null || !page.isJsonArray()) {
+                    // Eksik dokumle kanal silinirse yazisma kaybolur: sonra bastan denenir
+                    nextSweep = System.currentTimeMillis() + 60_000L;
+                    throw new IOException("yazisma okunamadi: " + r.error());
                 }
                 JsonArray said = page.getAsJsonArray();
                 for (JsonElement e : said) {

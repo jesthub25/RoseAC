@@ -69,7 +69,7 @@ final class Console {
 
     private List<String> secrets() {
         Settings s = plugin.settings();
-        return Arrays.asList(s.botToken, s.mysqlPassword, s.alertWebhook, s.punishWebhook);
+        return Arrays.asList(s.botToken, s.mysqlPassword, s.alertWebhook, s.punishWebhook, s.banWebhook, s.muteWebhook, plugin.vpnRules().key, plugin.vpnRules().spareKey, plugin.chatRules().key);
     }
 
     private void heard(Tap.Line l) {

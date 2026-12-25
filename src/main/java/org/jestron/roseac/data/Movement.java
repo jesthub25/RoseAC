@@ -147,6 +147,11 @@ public final class Movement {
         }
     }
 
+    /** Gonderilmis bir isinlanmanin onayi bekleniyor; bu sirada sunucu zaten hareketi dinlemez. */
+    boolean awaiting() {
+        return waitingTeleports > 0;
+    }
+
     void expectOwnTeleport() {
         ownTeleport = true;
         ownTeleportTick = d.serverTick;

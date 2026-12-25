@@ -695,8 +695,22 @@ public final class PlayerData {
         return sum;
     }
 
+    private boolean pulling;
+    private int movedTick = -100;
+
+    /** Oyun, komut ya da baska bir eklenti isinladi. Paketi islenene kadar eski yer artik gecerli degildir. */
+    public void moved() {
+        if (!pulling) {
+            movedTick = serverTick;
+        }
+    }
+
     /** Oyuncuyu son guvenli konuma ceker. */
     public void setback() {
+        if (serverTick - movedTick < 3 || movement.awaiting()) {
+            // Baskasinin isinlamasi yolda: eski yere cekmek onu geri alirdi
+            return;
+        }
         if (serverTick - lastSetback < 2 || !player.isOnline() || player.isDead() || player.isInsideVehicle()) {
             return;
         }
@@ -714,7 +728,12 @@ public final class PlayerData {
         to.setPitch(l.getPitch());
         float fall = player.getFallDistance();
         movement.expectOwnTeleport();
-        Compat.teleport(player, to);
+        pulling = true;
+        try {
+            Compat.teleport(player, to);
+        } finally {
+            pulling = false;
+        }
         player.setFallDistance(fall);
     }
 }

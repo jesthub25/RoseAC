@@ -109,6 +109,7 @@ final class Cards {
             }
             cards.values().removeIf(c -> !c.dirty && now - c.opened > LIFE);
         }
+        String error = null;
         for (Card c : work) {
             JsonObject body;
             synchronized (cards) {
@@ -139,6 +140,11 @@ final class Cards {
                 throw e;
             }
             if (r != null && !r.ok()) {
+                if (r.code == 400) {
+                    // Yalniz bu kart kabul edilmedi: digerleri beklemesin
+                    error = r.error();
+                    continue;
+                }
                 synchronized (cards) {
                     // Izin duzelince gitsin
                     c.dirty = true;
@@ -146,7 +152,7 @@ final class Cards {
                 return r.error();
             }
         }
-        return null;
+        return error;
     }
 
     private JsonObject draw(Settings s, Card c) {

@@ -90,6 +90,7 @@ final class Bot implements Gateway.Watcher {
     private boolean invited;
     private int summaryDay = -1;
     private long nextSetup;
+    private volatile long nextRefusal;
     private long nextRoles;
     private String lastPresence = "";
     private long nextPresence;
@@ -418,6 +419,16 @@ final class Bot implements Gateway.Watcher {
     }
 
     private void broken(String id, String why) {
+        if (why.startsWith("HTTP 400")) {
+            // Kanal degil tek ileti sorunlu (ornegin discord-gorunum.yml'de gecersiz bir ayar): kanal calismaya devam eder
+            problem = "Discord bir iletiyi kabul etmedi: " + why;
+            long now = System.currentTimeMillis();
+            if (now > nextRefusal) {
+                nextRefusal = now + 300_000L;
+                plugin.getLogger().warning("Discord botu: " + problem);
+            }
+            return;
+        }
         synchronized (channels) {
             channels.put(id, "!" + (why.startsWith("HTTP 403") ? "bot bu kanala yazamıyor: Mesaj Gönder ve Bağlantı Yerleştir izinlerini ver" : why));
         }
