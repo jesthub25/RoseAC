@@ -1582,8 +1582,7 @@ function listener () {
 /** Susturma, sohbet filtresi, sohbet kontrolu, ceza menusu ve yetkili kontrolu. */
 async function chatTests ({ server, run, connect, target }) {
   console.log('== Susturma ve sohbet')
-  const { listen, mark, said, silent, since } = listener()
-  const heardText = (b, from) => since(b, from).join(' | ').slice(0, 400)
+  const { listen, mark, said, silent } = listener()
   // Bir parca bozulsa da digerleri denensin
   const part = (what, fn) => fn().catch(x => ok(false, what + ': ' + x.message))
   const file = path.join(dir, 'plugins', 'RoseAC', 'sohbet.yml')
@@ -1594,7 +1593,11 @@ async function chatTests ({ server, run, connect, target }) {
   await sleep(1500)
   const names = w => w.slots.slice(0, w.inventoryStart).map(i => i ? JSON.stringify(i) : '')
   const menu = async (command, title) => {
-    if (target.currentWindow) target.closeWindow(target.currentWindow)
+    if (target.currentWindow) {
+      target.closeWindow(target.currentWindow)
+      // Spigot 1.21.9+ komutu ayni anda gelen kapatmadan once isler, kapatma yeni menuye denk gelir; insan bu kadar hizli olamaz
+      await sleep(300)
+    }
     target.chat(command)
     await until('menu ' + command, () => target.currentWindow && title.test(JSON.stringify(target.currentWindow.title)))
     await sleep(500)
@@ -1658,22 +1661,7 @@ async function chatTests ({ server, run, connect, target }) {
     ok(silent(target, /kilitliyken yazi/, t), 'kilitle, ac')
     t = mark(target)
     await menu('/sohbet', /Sohbet kontrol/)
-    const tail = () => { const l = fs.readFileSync(path.join(dir, 'logs', 'latest.log'), 'utf8').split('\n'); return l.slice(-4).join(' // ') }
-    const write = target._client.write
-    target._client.write = function (n, d) { if (/window/.test(n)) console.log('    TANI giden ' + n + ' ' + JSON.stringify(d, (k, v) => typeof v === 'bigint' ? String(v) : v).slice(0, 700)); return write.apply(this, arguments) }
-    const spy = (d, m) => { if (/window|disconnect/.test(m.name) && m.name !== 'window_items') console.log('    TANI gelen ' + m.name + ' ' + JSON.stringify(d).slice(0, 160)) }
-    target._client.on('packet', spy)
-    for (const slot of [13, 20, 19, 13, 19]) {
-      console.log('    TANI --- ' + slot + ' pencere ' + target.currentWindow.id + ' yer ' + target.entity.position + ' mod ' + target.game.gameMode)
-      await press(slot)
-      console.log('    TANI log ' + tail())
-    }
-    await menu('/sohbet', /Sohbet kontrol/)
-    await sleep(2500)
     await press(19)
-    console.log('    TANI yeniden acinca ' + tail())
-    target._client.write = write
-    target._client.removeListener('packet', spy)
     await until('menuden filtre kapandi', () => /kufur:\n {2}aktif: false/.test(fs.readFileSync(file, 'utf8')), 5000)
     ok(true, 'menuden filtre kapandi')
     await press(19)
