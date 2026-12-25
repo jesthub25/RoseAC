@@ -75,6 +75,7 @@ kartlar:
   op: { baslik: "{baslik}", metin: "{metin}" }
   saldiri: { baslik: "{baslik}", metin: "{metin}" }
   vpn: { baslik: "{baslik}", metin: "{metin}" }
+  savas: { baslik: "{baslik}", metin: "{metin}" }
   yetki-siniri: { baslik: "{baslik}", metin: "{metin}" }
   # Komut cevapları
   dosya: { baslik: "{baslik}", metin: "{metin}" }

@@ -632,6 +632,18 @@ public final class Staff {
         return done(by, restart ? "kapatma.basladi-yeniden" : "kapatma.basladi", "sure", Countdown.time(seconds));
     }
 
+    /** Savastan cikarir. @param name oyuncu ya da hepsi */
+    public Result peace(Actor by, String name) {
+        if (name.equalsIgnoreCase("hepsi")) {
+            return done(by, "savas.bitirildi-hepsi", "adet", plugin.fights().stopAll());
+        }
+        Player p = Bukkit.getPlayerExact(name);
+        if (p == null || !plugin.fights().stop(p.getUniqueId())) {
+            return fail("savas.savasta-degil", "oyuncu", p == null ? name : p.getName());
+        }
+        return done(by, "savas.bitirildi", "oyuncu", p.getName());
+    }
+
     public Result cancelShutdown(Actor by) {
         if (!plugin.countdown().cancel()) {
             return fail("kapatma.yok");

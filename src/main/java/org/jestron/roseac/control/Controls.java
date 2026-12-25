@@ -295,6 +295,8 @@ public final class Controls {
             s.past = past.controls + " kez, son: " + new SimpleDateFormat("dd.MM.yyyy HH:mm", Locale.ROOT).format(new Date(past.time)) + ", " + past.result;
         }
         players.put(s.player, s);
+        // Savasi kontrol bitirir: alandan cikinca oldurulmesin
+        plugin.fights().stop(s.player);
         if (me != null) {
             staff.put(s.staff, s);
         }

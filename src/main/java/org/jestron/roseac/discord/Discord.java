@@ -319,6 +319,12 @@ public final class Discord {
                 Look.button(Look.GRAY_BUTTON, "Geçmiş", "\uD83D\uDCDC", "gecmis|" + name)));
     }
 
+    /** Savasirken oyundan cikti. */
+    public void fled(String name, String uuid, String foe, String where, int count, long memory, boolean killed) {
+        warn(FightDesk.card(plugin.settings(), name, uuid, foe, where, count, memory, killed), Look.row(Look.button(Look.GRAY_BUTTON, "Profil", "\uD83D\uDC64", "profil|" + name),
+                Look.button(Look.GRAY_BUTTON, "Dosya", "\uD83D\uDDC2\uFE0F", "dosya|" + name)));
+    }
+
     /** Yetkili belli surede yapabilecegi ceza sayisini doldurdu. @param last son ceza verdikleri */
     public void limit(String staff, String what, int count, String span, List<String> last) {
         JsonObject e = Look.card("yetki-siniri", "\u26D4 Yetki sınırı: " + Look.plain(staff), "Son **" + span + "** içinde **" + count + " " + what + "** yaptı, yenisi durduruldu. Yetkisini kötüye kullanıyor ya da hesabı çalınmış olabilir.", Look.RED);

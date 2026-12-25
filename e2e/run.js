@@ -25,6 +25,10 @@ const database = process.env.VERITABANI || 'sqlite'
 const crowd = Number(process.env.YUK || 0)
 // Is akisinda kaynagindan derlenen gercek HubThat; Folia'yi desteklemez
 const hubJar = path.resolve('..', 'hubthat', 'HubThat.jar')
+// Klan-KilicEfekt kaynagindan derlenir; WorldGuard surume uyani bulunursa eklenir
+const clanJar = path.resolve('..', 'hubthat', 'ClanSword.jar')
+const clanSword = software !== 'folia' && !crowd && fs.existsSync(clanJar)
+let worldGuard = false
 const hubThat = software !== 'folia' && fs.existsSync(hubJar)
 // ISTEMCI='1.16.5 1.12.2 1.8.8': eski istemciler ViaBackwards/ViaRewind ile girer; yasal oyun ve temel hileler onlarla denenir
 const old = (process.env.ISTEMCI || '').split(/\s+/).filter(x => x)
@@ -107,6 +111,26 @@ async function download () {
   const res = await fetch(url, { headers })
   if (!res.ok) throw new Error('Sunucu indirilemedi: HTTP ' + res.status)
   fs.writeFileSync(path.join(dir, 'server.jar'), Buffer.from(await res.arrayBuffer()))
+}
+
+/** Bu Java'da calisabilen en yeni WorldEdit ve WorldGuard. */
+async function guard () {
+  if (software === 'folia' || crowd || old.length) return
+  const java = require('child_process').spawnSync('java', ['-XshowSettings:properties', '-version'], { encoding: 'utf8' })
+  const max = Number(/java\.class\.version = (\d+)/.exec(java.stderr)[1])
+  const got = {}
+  for (const name of ['worldedit', 'worldguard']) {
+    const list = await (await fetch(`https://api.modrinth.com/v2/project/${name}/version?game_versions=["${version}"]&loaders=["bukkit","paper","spigot"]`, { headers: { 'User-Agent': 'jesthub25-roseac-ci' } })).json()
+    for (const v of list.sort((a, b) => (a.version_type !== 'release') - (b.version_type !== 'release')).slice(0, 10)) {
+      const data = Buffer.from(await (await fetch(v.files[0].url)).arrayBuffer())
+      fs.writeFileSync('aday.jar', data)
+      const need = Number(execFileSync('python3', ['-I', '-c', 'import zipfile\nz=zipfile.ZipFile("aday.jar")\nm=0\nfor n in z.namelist():\n  if n.endswith(".class") and not n.startswith("META-INF/"):\n    b=z.read(n)[:8]; m=max(m,b[6]<<8|b[7])\nprint(m)'], { encoding: 'utf8' }))
+      if (need <= max) { got[name] = data; console.log('    ' + v.files[0].filename); break }
+    }
+  }
+  if (!got.worldedit || !got.worldguard) return
+  for (const name in got) fs.writeFileSync(path.join(dir, 'plugins', name + '.jar'), got[name])
+  worldGuard = true
 }
 
 class Server {
@@ -207,6 +231,8 @@ async function main () {
   await download()
   fs.copyFileSync(jar, path.join(dir, 'plugins', 'RoseAC.jar'))
   fs.copyFileSync('fizik.js', require.resolve('prismarine-physics'))
+  await guard().catch(x => console.log('    WorldGuard yok: ' + x.message))
+  if (clanSword) fs.copyFileSync(clanJar, path.join(dir, 'plugins', 'ClanSword.jar'))
   const hooks = []
   const dressed = []
   const hook = http.createServer((req, res) => {
@@ -612,9 +638,10 @@ async function main () {
     })
     await legitSuite(bot, '')
     if (only) { console.log('== Yalnizca secili testler: ' + process.env.SADECE) }
-    if (['vanish', 'yetkili', 'sohbet', 'itiraz'].includes(process.env.SADECE)) {
+    if (['vanish', 'yetkili', 'sohbet', 'itiraz', 'savas'].includes(process.env.SADECE)) {
       // Kisa yol: yalniz vanish, yetkili sohbeti ya da susturma
       if (process.env.SADECE === 'vanish') await vanishTests({ server, run, connect, target, tp, F, discord: null }).catch(x => ok(false, 'Vanish: ' + (x.stack || x.message)))
+      else if (process.env.SADECE === 'savas') await fightTests({ server, run, connect, target, tp, F, discord: null }).catch(x => ok(false, 'Savas: ' + (x.stack || x.message)))
       else if (process.env.SADECE === 'sohbet') await chatTests({ server, run, connect, target }).catch(x => ok(false, 'Sohbet: ' + (x.stack || x.message)))
       else if (process.env.SADECE === 'itiraz') await appealTests({ server, run, connect, target, configFile }).catch(x => ok(false, 'Itiraz: ' + (x.stack || x.message)))
       else await staffTests({ server, run, connect, target, configFile }).catch(x => ok(false, 'Yetkili sohbeti: ' + (x.stack || x.message)))
@@ -1201,6 +1228,8 @@ async function main () {
     await banTests({ server, run, connect, target, configFile, hooks, discord }).catch(x => ok(false, 'Ban sistemi: ' + (x.stack || x.message)))
 
     await chatTests({ server, run, connect, target }).catch(x => ok(false, 'Sohbet: ' + (x.stack || x.message)))
+
+    await fightTests({ server, run, connect, target, tp, F, discord }).catch(x => ok(false, 'Savas: ' + (x.stack || x.message)))
 
     await controlTests({ server, run, connect, target, tp, F, discord }).catch(x => ok(false, 'Hile kontrolu: ' + (x.stack || x.message)))
 
@@ -1851,6 +1880,243 @@ async function staffTests ({ server, run, connect, target, configFile }) {
   ok(true, 'ayardan kapaniyor')
   run('deop Hedef')
   run('deop Rehber')
+}
+
+/** Savas (combat log): gercek ClanSwordPlugin ve varsa WorldGuard ile. */
+async function fightTests ({ server, run, connect, target, tp, F, discord }) {
+  console.log('== Savas' + (clanSword ? ', ClanSwordPlugin ile' : '') + (worldGuard ? ', WorldGuard ile' : ''))
+  const { listen, mark, said, silent } = listener()
+  const file = path.join(dir, 'plugins', 'RoseAC', 'savas.yml')
+  const set = async (...pairs) => {
+    let c = fs.readFileSync(file, 'utf8')
+    for (const [k, v] of pairs) c = c.replace(new RegExp('^' + k + ':.*$', 'm'), k + ': ' + v)
+    fs.writeFileSync(file, c)
+    await server.ask('roseac yenile', /Ayarlar yenilendi/)
+  }
+  const all = {}
+  const join = async n => {
+    const b = all[n] = listen(await connect(n, 25565))
+    await sleep(800)
+    run('gamemode survival ' + n)
+    run(`effect give ${n} minecraft:saturation 99999 0`)
+    return b
+  }
+  const seen = (b, n) => Object.values(b.entities).find(e => e.username === n)
+  const hit = async (a, b) => { const e = await until(a.username + ' goruyor: ' + b.username, () => seen(a, b.username)); await a.lookAt(e.position.offset(0, 1.2, 0), true); a.attack(e); await sleep(700) }
+  const fighting = async () => { const from = server.lines.length; await server.ask('savas liste', /Savaşta: \d+ oyuncu|kimse savaşta değil/); await sleep(200); return server.lines.slice(from).map(l => (l.match(/ - (\S+) \d+ sn/) || [])[1]).filter(x => x).sort().join() }
+  const heal = () => run('effect give @a minecraft:instant_health 1 5')
+  const place = async () => { let i = 0; for (const n in all) if (!all[n].gone) await tp(all[n], 40.5 + 1.5 * i++, F, 20.5); heal() }
+  const has = (b, n) => b.inventory.items().some(i => i.name === n)
+
+  if (target.username) run('deop ' + target.username)
+  const a = await join('Ates'); const b = await join('Buz'); let c = await join('Cam')
+  await place()
+
+  let x = mark(a); let y = mark(b)
+  await hit(a, b)
+  await said(a, /Savaşa girdin: Buz. 15 saniye/, x)
+  await said(b, /Savaşa girdin: Ates/, y)
+  ok(await fighting() === 'Ates,Buz', 'vuran ve vurulan savasa girdi, yanindaki girmedi')
+  x = mark(a)
+  a.chat('/home')
+  await said(a, /Savaştayken bu komutu kullanamazsın! Kalan: 1?\d sn/, x)
+  await sleep(1700)
+  x = mark(a)
+  a.chat('/essentials:spawn')
+  await said(a, /Savaştayken bu komutu/, x)
+  await sleep(1700)
+  x = mark(a); y = mark(b)
+  a.chat('/msg Buz selam')
+  await said(b, /selam/, y)
+  a.chat('/savas')
+  await said(a, /Savaştasın: \d+ sn \| Rakip: Buz/, x)
+  ok(silent(a, /bu komutu kullanamazsın/, x), 'kacis komutlari kapali, mesaj ve /savas acik')
+  x = mark(a)
+  await server.ask('savas bitir Ates', /Ates savaştan çıkarıldı/)
+  await said(a, /Savaş bitti/, x)
+  await said(b, /Savaş bitti/, y)
+  ok(await fighting() === '', 'yetkili bitirince ikisi de cikti')
+
+  await set(['sure', '4'])
+  x = mark(a)
+  await hit(b, a)
+  await said(a, /Savaşa girdin: Buz. 4 saniye/, x)
+  await said(a, /Savaş bitti/, x, 8000)
+  x = mark(a)
+  a.chat('/home')
+  await sleep(1200)
+  ok(silent(a, /Savaştayken/, x), 'suresi dolunca kendiliginden bitti, komutlar acildi')
+  await set(['sure', '15'])
+
+  // Ok: sahibi baska yerde
+  const uid = n => { const h = offlineId(n).replace(/-/g, ''); return '[I;' + [0, 8, 16, 24].map(i => parseInt(h.slice(i, i + 8), 16) | 0).join() + ']' }
+  heal()
+  x = mark(a)
+  const at = b.entity.position
+  run(`summon arrow ${at.x.toFixed(2)} ${F + 4} ${at.z.toFixed(2)} {Owner:${uid('Ates')},Motion:[0.0,-1.5,0.0],damage:1.0}`)
+  await said(a, /Savaşa girdin: Buz/, x)
+  ok(true, 'ok atan da savasa girdi')
+  run('savas bitir hepsi')
+  // Kristal: patlatan oyuncu
+  await sleep(700)
+  run('effect give @a minecraft:resistance 20 3')
+  run(`summon end_crystal ${(at.x + 3).toFixed(1)} ${F} ${(at.z + 2).toFixed(1)}`)
+  await sleep(600)
+  await tp(a, at.x + 1, F, at.z + 2.5)
+  heal()
+  x = mark(b)
+  const crystal = await until('kristal', () => Object.values(a.entities).find(e => e.name === 'end_crystal' || e.name === 'ender_crystal'))
+  a.attack(crystal)
+  await said(b, /Savaşa girdin: Ates/, x)
+  ok(true, 'kristali patlatan savasa girdi')
+  run('savas bitir hepsi')
+  await sleep(500)
+  run('effect clear @a minecraft:resistance')
+  await place()
+
+  if (clanSword) {
+    // Dost atesi ACIK: vurus iptal olmaz, yani asagidaki sonuc RoseAC'nin klan bagindan gelir
+    const clanFile = path.join(dir, 'plugins', 'ClanSwordPlugin', 'config.yml')
+    const fire = async on => { fs.writeFileSync(clanFile, fs.readFileSync(clanFile, 'utf8').replace(/friendly-fire: \w+/, 'friendly-fire: ' + on)); run('klan reload'); await sleep(800) }
+    const say = async (who, text, r, to = who) => { const m = mark(to); who.chat(text); await said(to, r, m) }
+    await fire(true)
+    await say(a, '/klan oluştur Gul', /Gul/)
+    await say(a, '/klan davet Buz', /davet/i, b)
+    await say(b, '/klan kabulet', /Gul|katıl/)
+    await say(c, '/klan oluştur Lale', /Lale/)
+    heal()
+    x = mark(b)
+    const before = b.health
+    await hit(a, b)
+    ok(b.health < before && await fighting() === '' && silent(b, /Savaşa girdin/, x), `ayni klan savasa girmiyor (vurus isledi: ${before} -> ${b.health})`)
+    await hit(a, c)
+    ok(await fighting() === 'Ates,Cam', 'baska klanla savasa giriyor')
+    run('savas bitir hepsi')
+    await say(a, '/klan dost davet Lale', /dost/i, c)
+    await say(c, '/klan dost kabulet Gul', /dostluk kuruldu/)
+    heal()
+    const full = c.health
+    await hit(b, c)
+    ok(c.health < full && await fighting() === '', `dost klan savasa girmiyor (${full} -> ${c.health})`)
+    await fire(false)
+    heal()
+    await sleep(500)
+    const safe = c.health
+    await hit(b, c)
+    ok(c.health === safe && await fighting() === '', 'dost atesi kapaliyken vurus hic islemiyor, savas yok')
+    await say(c, '/klan dost ayrıl', /sona erdi/)
+    await hit(b, c)
+    ok(await fighting() === 'Buz,Cam', 'dostluk bitince hemen savasa giriyor')
+    run('savas bitir hepsi')
+  }
+
+  // Kacma
+  run('scoreboard objectives add olduren playerKillCount')
+  run('clear Cam')
+  run('give Cam diamond 5')
+  await until('elmas', () => has(c, 'diamond'))
+  heal()
+  await hit(a, c)
+  await fighting()
+  x = mark(a); y = mark(b)
+  c.end()
+  await said(b, /Cam savaştan kaçtı ve öldü! \(Rakibi: Ates\)/, y)
+  await said(a, /Savaş bitti/, x)
+  await sleep(1200)
+  await server.ask('scoreboard players get Ates olduren', /Ates has 1 /).then(() => ok(true, 'oldurme rakibine yazildi'), e => ok(false, e.message))
+  await tp(a, 43.5, F, 20.5)
+  await until('dusen elmas', () => has(a, 'diamond'), 6000).then(() => ok(true, 'esyalari yere dustu'), e => ok(false, e.message))
+  c = await join('Cam')
+  await sleep(1500)
+  ok(!has(c, 'diamond') && c.health > 0, 'geri girince bos envanterle dogdu')
+  await server.ask('savas bak Cam', /Cam: son 7 gün içinde 1 kez savaştan kaçmış. Şu an savaşta değil/).then(() => ok(true, 'sicile islendi'), e => ok(false, e.message))
+  if (discord) ok(discord.messages.some(m => m.channel === D.ALERTS && /Cam savaştan kaçtı/.test(JSON.stringify(m.body))), 'Discord kartı dustu')
+
+  // Atilan olmez
+  await place()
+  run('give Cam emerald 2')
+  await until('zumrut', () => has(c, 'emerald'))
+  await hit(a, c)
+  y = mark(b)
+  run('kick Cam deneme')
+  await until('atildi', () => c.gone)
+  await sleep(1000)
+  c = await join('Cam')
+  await sleep(1000)
+  ok(silent(b, /savaştan kaçtı/, y) && has(c, 'emerald'), 'sunucudan atilan olmedi, esyasi duruyor')
+
+  // Bozuk paketle kendini attiran kurtulamaz
+  await place()
+  await hit(a, c)
+  y = mark(b)
+  c._client.write('position', { x: Infinity, y: F, z: 0, onGround: true, flags: { onGround: true } })
+  await until('kendini attirdi', () => c.gone)
+  await said(b, /Cam savaştan kaçtı/, y).then(() => ok(true, 'bozuk paketle kendini attiran oldu'), e => ok(false, e.message))
+  c = await join('Cam')
+
+  // Rakip olunce savas biter; olum normal
+  await place()
+  await hit(a, c)
+  x = mark(a)
+  run('kill Cam')
+  await said(a, /Savaş bitti/, x)
+  ok(silent(a, /savaştan kaçtı/, x), 'rakibi olunce savas hemen bitti')
+  await sleep(1500)
+  await place()
+
+  // Elytra
+  run(atLeast(17) ? 'item replace entity Ates armor.chest with elytra' : 'replaceitem entity Ates armor.chest elytra')
+  await hit(a, b).catch(() => {})
+  if (clanSword) await hit(a, c)
+  run('roseac sifirla Ates')
+  x = mark(a)
+  await tp(a, 40.5, F + 25, 24.5).catch(() => {})
+  a._client.write('entity_action', { entityId: a.entity.id, actionId: atLeast(21, 6) ? 6 : 8, jumpBoost: 0 })
+  await said(a, /elytra açamazsın/, x, 5000).then(() => ok(true, 'savasta elytra acilmiyor'), e => ok(false, e.message))
+  await sleep(3000)
+  run('savas bitir hepsi')
+  run(atLeast(17) ? 'item replace entity Ates armor.chest with air' : 'replaceitem entity Ates armor.chest air')
+  await sleep(1500)
+  heal()
+
+  if (worldGuard) {
+    run('op Buz')
+    await sleep(500)
+    for (const m of [`//pos1 50,${F - 3},10`, `//pos2 58,${F + 10},30`]) { b.chat(m); await sleep(700) }
+    y = mark(b)
+    b.chat('/rg define guvenli')
+    await sleep(1200)
+    b.chat('/rg flag guvenli pvp deny')
+    await said(b, /pvp/i, y)
+    run('deop Buz')
+    await tp(c, 47.5, F, 20.5)
+    await tp(a, 46.2, F, 20.5)
+    const walk = async (who, ms) => { await who.look(-Math.PI / 2, 0, true); who.setControlState('forward', true); await sleep(ms); who.clearControlStates(); await sleep(600) }
+    await hit(a, c)
+    x = mark(c)
+    await walk(c, 2500)
+    ok(c.entity.position.x < 50.2, `savasta guvenli bolgeye giremedi: x=${c.entity.position.x.toFixed(2)}`)
+    await said(c, /güvenli bölgeye giremezsin/, x)
+    run('savas bitir hepsi')
+    await sleep(500)
+    await walk(c, 2500)
+    ok(c.entity.position.x > 50.5, `savas bitince girdi: x=${c.entity.position.x.toFixed(2)}`)
+    await tp(a, 53, F, 20.5); await tp(c, 54.2, F, 20.5)
+    await hit(a, c)
+    ok(await fighting() === '', 'pvp kapali bolgede vurus savasa sokmuyor')
+  }
+
+  await place()
+  await hit(a, c)
+  await set(['aktif', 'false'])
+  x = mark(a)
+  await hit(a, c)
+  ok(silent(a, /Savaşa girdin/, x), 'kapatinca savas yok')
+  await server.ask('savas liste', /Savaş sistemi kapalı/)
+  await set(['aktif', 'true'])
+  for (const n in all) all[n].end()
+  if (target.username) run('op ' + target.username)
+  await sleep(1500)
 }
 
 async function vanishTests ({ server, run, connect, target, tp, F, discord }) {

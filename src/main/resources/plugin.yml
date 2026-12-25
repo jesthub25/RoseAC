@@ -62,6 +62,10 @@ commands:
     usage: /vpn [bak|izin|izinkaldir|mod]
     aliases: [vpnengel]
     permission: roseac.vpn
+  savas:
+    description: Savaş (combat log) durumu
+    usage: /savas [liste|bak|bitir]
+    aliases: [combat, combatlog]
   destek:
     description: Destek talebi aç, yaz, kapat
     usage: /destek [ac|yaz|kapat]
@@ -92,6 +96,7 @@ permissions:
       roseac.ceza: true
       roseac.karne: true
       roseac.vpn: true
+      roseac.savas: true
       roseac.destek.yetkili: true
   roseac.izle:
     description: Profil, geçmiş, ışınlanma ve durum
@@ -146,6 +151,12 @@ permissions:
   roseac.vpn:
     description: VPN engelini yönetir, izin verir
     default: op
+  roseac.savas:
+    description: Kimlerin savaşta olduğunu görür, savaştan çıkarır
+    default: op
+  roseac.savas.muaf:
+    description: Savaşa (combat log) girmez, ona vuran da girmez
+    default: false
   roseac.sinir.muaf:
     description: Yetki sınırına takılmaz, başkasınınkini sıfırlar, haber alır
     default: op

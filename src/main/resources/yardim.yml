@@ -464,6 +464,38 @@ konular:
           - "&7proxycheck.io'da ücretsiz üye ol, anahtarı"
           - "&fvpn.yml > anahtar &7satırına yaz: 1000 olur."
 
+  - kimlik: savastan-kacma
+    ad: "&#ff2e63&lSavaş (combat log)"
+    simge: IRON_SWORD
+    renk: RED
+    ozet:
+      - "&7Dövüşürken oyundan çıkıp"
+      - "&7kurtulmak yok."
+    adimlar:
+      - ad: "&fNasıl çalışır"
+        simge: IRON_SWORD
+        metin:
+          - "&7Vuran ve vurulan 15 saniye savaşa girer,"
+          - "&7her vuruşta süre baştan başlar."
+          - "&7Bu sürede çıkan ölür, eşyaları yere düşer."
+      - ad: "&fKlan ve dost klan"
+        simge: WHITE_BANNER
+        metin:
+          - "&7ClanSwordPlugin varsa aynı klandan ya da"
+          - "&7dost klandan oyuncular savaşa girmez."
+      - ad: "&fSavaştayken neler yasak"
+        simge: BARRIER
+        metin:
+          - "&7/home, /spawn, /tpa gibi kaçış komutları,"
+          - "&7elytra açma, uçma, geçit, güvenli bölge."
+          - "&7Hepsi &fsavas.yml &7dosyasından ayarlanır."
+      - ad: "&fKimler savaşta"
+        simge: SPYGLASS
+        metin:
+          - "&f/savas liste&7, &f/savas bitir Ahmet"
+          - "&7Kaç kez kaçmış: &f/savas bak Ahmet"
+        komut: "/savas liste"
+
   - kimlik: vanish
     ad: "&#ff8fab&lVanish"
     simge: ENDER_EYE
@@ -803,7 +835,7 @@ konular:
       - { ad: "&f/roseac at <oyuncu> [sebep]", simge: LEATHER_BOOTS, metin: ["&7Sunucudan at"], komut: "/roseac at " }
       - { ad: "&f/ban, /unban, /banlar", simge: IRON_AXE, metin: ["&7Yasakla, affet, yasaklılara bak"], ac: ban }
       - { ad: "&f/v", simge: ENDER_EYE, metin: ["&7Gizlen, tekrar yazınca görün"], ac: vanish }
-      - { ad: "&f/mute, /sohbet, /ceza, /vpn, /destek", simge: FEATHER, metin: ["&7Susturma, sohbet kontrolü, ceza", "&7menüsü, VPN engeli, destek talebi"], ac: mute }
+      - { ad: "&f/mute, /sohbet, /ceza, /vpn, /savas, /destek", simge: FEATHER, metin: ["&7Susturma, sohbet kontrolü, ceza menüsü,", "&7VPN engeli, savaş, destek talebi"], ac: mute }
       - { ad: "&f/ys [mesaj]", simge: GOLDEN_HELMET, metin: ["&7Yalnızca yetkililerin gördüğü sohbet.", "&7Kısa yol: mesajın başına &f#", "&7Mesajsız &f/ys&7: hep oraya yaz, tekrar yazınca kapat", "&7Oyundaki yetkililer: &f/yetkililer"], komut: "/ys " }
       - { ad: "&f/roseac uyar <oyuncu> [sebep]", simge: BLAZE_POWDER, metin: ["&7Ekranında uyar, siciline işle"], komut: "/roseac uyar " }
       - { ad: "&f/roseac sicil, /yetkilikontrol", simge: WRITTEN_BOOK, metin: ["&7Cezaları, uyarıları, notları", "&7Not ekle: /roseac not <oyuncu> <metin>", "&7Yetkililer ne yaptı: &f/yetkilikontrol"], komut: "/roseac sicil " }

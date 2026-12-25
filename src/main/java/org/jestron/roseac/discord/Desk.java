@@ -59,7 +59,7 @@ final class Desk {
     /** Discord'da kisiye sag tik > Uygulamalar. */
     static final String MENU = "Oyuncu dosyası";
     /** Alt komutlari olan ust komutlar. */
-    private static final List<String> GROUPS = Arrays.asList("kontrol", "rapor", "yasak", "vanish", "mute", "vpn", "itiraz", "destek");
+    private static final List<String> GROUPS = Arrays.asList("kontrol", "rapor", "yasak", "vanish", "mute", "vpn", "savas", "itiraz", "destek");
     /** Bu ust komutlarin altinda yalniz bakanlar; gerisi yetkili ister. */
     private static final List<String> LOOKS = Arrays.asList("liste", "istatistik", "goster", "bilgi", "durum", "bak");
     /** Cevabi yalniz isteyene gorunen kontrol isleri: kod ve ara islemler. */
@@ -86,6 +86,7 @@ final class Desk {
     private final ServerDesk server;
     final AppealDesk appeals;
     final VpnDesk vpn;
+    private final FightDesk fights;
     final TicketDesk tickets;
     /** Cevaplar oyunu ve baglantiyi bekletmesin; ayni anda birkac yetkili calisabilir. */
     private final ScheduledExecutorService pool = Executors.newScheduledThreadPool(6, Desk::thread);
@@ -98,6 +99,7 @@ final class Desk {
         this.server = new ServerDesk(bot, this);
         this.appeals = new AppealDesk(bot, this);
         this.vpn = new VpnDesk(bot.plugin, this);
+        this.fights = new FightDesk(bot.plugin, this);
         this.tickets = new TicketDesk(bot, this);
     }
 
@@ -221,6 +223,7 @@ final class Desk {
                 Json.object("type", 1, "name", "mute", "description", "Susturma: sustur, kaldır, listele", "options", BanDesk.muteCommands(player)),
                 Json.object("type", 1, "name", "vanish", "description", "Gizli yetkililer", "options", BanDesk.vanishCommands(player)),
                 Json.object("type", 1, "name", "vpn", "description", "VPN engeli", "options", VpnDesk.commands(player)),
+                Json.object("type", 1, "name", "savas", "description", "Savaş (combat log): kimler savaşta, kimler kaçtı", "options", FightDesk.commands(player)),
                 Json.object("type", 1, "name", "sunucu", "description", "Sunucu açık mı, kimler oyunda"),
                 Json.object("type", 1, "name", "bagla", "description", "Discord hesabını Minecraft hesabınla eşle",
                         "options", Json.array(option(3, "kod", "Oyunda /roseac bagla yazınca çıkan kod", true, false))),
@@ -594,6 +597,9 @@ final class Desk {
             plugin.controls().active().forEach(c -> all.add(c.name));
         } else if (action.equals("yasak") && extra.equals("kaldir") || action.equals("af")) {
             plugin.bans().list().forEach(b -> all.add(b.address() ? "#" + b.number() : b.name));
+        } else if (action.equals("savas") && extra.equals("bitir")) {
+            all.add("hepsi");
+            plugin.fights().list().forEach(v -> all.add(v.name));
         } else if (action.equals("vpn") && extra.equals("izinkaldir")) {
             all.addAll(plugin.vpn().allowed());
         } else if (action.equals("vpn") && extra.equals("izin")) {
@@ -698,6 +704,9 @@ final class Desk {
                 return;
             case "vpn":
                 vpn.act(a, who, extra, player, options);
+                return;
+            case "savas":
+                fights.act(a, who, extra, player);
                 return;
             case "itiraz":
                 appeals.staff(a, who, player, extra, options);
@@ -1058,6 +1067,7 @@ final class Desk {
                     + "**Yetkili:** kanala yaz, oyuncu oyundaysa orada da görür.\n**Üstlen** seninle ilgilendiğini gösterir\n**Kapat** dökümü kaydeder, kanalı siler\n`/destek ekle`, `cikar` birini talebe alır\n`/destek liste`, `puan`\n\n"
                     + "**Kurulum:** `/destek panel` listeyi bulunduğun kanala koyar, `/destek rol` görecek rolleri, `/destek kanal` kategoriyi ve kayıt kanalını ayarlar."},
             {"vpn", "\uD83D\uDEF0\uFE0F", "VPN engeli", "`/vpn durum` mod ve son yakalananlar\n`/vpn bak` oyundaki oyuncunun bağlantı türü\n`/vpn izin`, `izinkaldir` güvendiğin oyuncu VPN ile girebilsin\n`/vpn mod` engelle, uyar ya da kapat\n\nEngellenen her girişin kartında **VPN izni ver** düğmesi var. Ayarlar: vpn.yml"},
+            {"savas", "\u2694\uFE0F", "Savaş (combat log)", "`/savas liste` şu an kimler savaşta\n`/savas bak` oyuncu kaç kez kaçmış\n`/savas bitir` savaştan çıkarır\n\nSavaşırken oyundan çıkan ölür ve buraya kart düşer. Ayarlar: savas.yml"},
             {"kontrol", "\uD83D\uDD0E", "Rapor ve hile kontrolü", "`/rapor ekle`, `liste`, `goster`, `ustlen`, `hakli`, `asilsiz`\n\n`/kontrol baslat` oyuncuyu kontrole al (oyunda olman gerekmez)\n`/kontrol liste`, `mesaj`, `kod`, `sure`, `izin`, `temiz`, `ban`, `iptal`\n`/kontrol alan` alanları kurar, `istatistik` kim kaç kontrol yaptı"},
             {"sunucu", "\uD83D\uDDA5\uFE0F", "Sunucu yönetimi", "`/yonet bakim`, `kapat`, `kapatma-iptal`, `beyazliste`, `yenihesap`\n`/yonet sohbet` kilitle, yavaşlat, temizle\n`/yonet banlar`, `yetkilikontrol`, `bot`\n`/roseac duyuru`, `mesaj`, `yenile`\n`/roseac duzey` basit, orta, zor\n`/roseac koruma` tek tek korumalar\n"
                     + "`/vanish liste`, `ac`, `kapat`\n\n`/konsol` komut çalıştırır, çıktısını gösterir (konsol rolü)"},

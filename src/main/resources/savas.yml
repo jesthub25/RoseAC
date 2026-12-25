@@ -1,0 +1,90 @@
+# RoseAC savaş (combat log): savaşırken oyundan çıkıp kurtulmak yok. Değiştirince: /roseac yenile
+#
+# Bir oyuncu başka bir oyuncuya vurunca ikisi de savaşa girer, her vuruşta süre baştan başlar.
+# Ok, mızrak, TNT, kristal, çapa, iksir, kurt ve kılıç efektleri de vuruş sayılır.
+#
+#   /savas                    kalan süren ve rakiplerin
+#   /savas liste              şu an kimler savaşta (roseac.savas)
+#   /savas bak <oyuncu>       kaç kez kaçmış, şu an savaşta mı (roseac.savas)
+#   /savas bitir <oyuncu>     savaştan çıkar; hepsi için: hepsi (roseac.savas)
+#
+# İzin: roseac.savas.muaf olan savaşa girmez, ona vuran da girmez (OP'larda kendiliğinden yok).
+# Yaratıcı ve izleyici modda, gizliyken (/v), hile kontrolündeyken ve NPC'lerle savaşa girilmez.
+
+aktif: true
+
+# Son vuruştan sonra kaç saniye sürer
+sure: 15
+
+# Bu dünyalarda savaş sistemi çalışmaz: ["lobi", "arena"]
+kapali-dunyalar: []
+
+# ClanSwordPlugin varsa: aynı klandan ya da dost klandan iki oyuncu birbiriyle savaşa girmez
+klan: true
+
+# 1v1Arena, DuelSira ve Event maçındakilere karışma: çıkanı onlar cezalandırır
+arena: true
+
+# Kartopu, yumurta, inci gibi hasar vermeyen şeylerle vurmak da savaşa soksun
+hasarsiz-vurus: false
+
+# Rakibini öldüren, başka rakibi kalmadıysa hemen savaştan çıksın
+oldurunce-bitir: true
+
+# Kalan süre nerede görünsün: ekran (eşya çubuğunun üstü), cubuk (yukarıda boss çubuğu), yok
+gosterge: ekran
+
+# ---------------------------------------------------------------- savaştan kaçma
+
+# Savaştayken oyundan çıkan ölür, eşyaları yere düşer (dünyada keepInventory açıksa düşmez), öldürme rakibine yazılır
+cikinca-oldur: true
+
+# Sunucudan atılınca da ölsün mü. Bağlantısını koparan, spam ya da bozuk paketle kendini attıran her zaman ölür
+atilinca-oldur: false
+
+# Kaçanı herkese duyur (metni: messages.yml > savas > kacti)
+duyur: true
+
+# Kaçanı Discord'daki uyarı kanalına da yaz
+discord: true
+
+# Her kaçışta konsoldan çalışacak komutlar. {oyuncu}, {rakip}, {adet} (sayılan süredeki kaçış sayısı)
+# Örnek: ["eco take {oyuncu} 1000"]
+komutlar: []
+
+# Son 7 günde bu kadarıncı kaçışında çalışacak komutlar. Örnek:
+#   tekrar:
+#     3: ["roseac uyar {oyuncu} Savaştan kaçma"]
+#     5: ["roseac ban {oyuncu} 1d Sürekli savaştan kaçma"]
+tekrar-suresi: 7d
+tekrar: {}
+
+# ---------------------------------------------------------------- savaştayken yasaklar
+
+# yasak: listedeki komutlar kullanılamaz, gerisi serbest
+# izin:  yalnızca listedekiler kullanılabilir
+komut-modu: yasak
+
+# Komutun adı ya da herhangi bir takma adı yeter: "home" yazınca /ehome ve /essentials:home da kapanır.
+# İki kelimelik de yazılabilir: "klan ev". RoseAC'nin kendi komutları hep açıktır.
+yasak-komutlar: ["spawn", "hub", "lobi", "lobby", "home", "ev", "sethome", "tpa", "tpahere", "tpaccept", "tpkabul", "tpyes", "warp", "rtp", "wild", "tpr",
+  "back", "geri", "enderchest", "ec", "vault", "pv", "depo", "sanaldepo", "fly", "god", "heal", "feed", "repair", "tamir", "suicide", "intihar",
+  "takas", "trade", "duel", "event", "afk", "server"]
+izinli-komutlar: ["msg", "m", "w", "tell", "r", "reply", "klan", "kontrol", "itiraf", "rapor", "destek", "savas"]
+
+# Savaşa girince uçuş (/fly) kapansın. Düşerken hasar almaz
+ucus-kapat: true
+
+# true: serbest, false: yasak
+# Elytra açma (havada olan inene kadar uçabilir)
+elytra: false
+# Ender incisi ve nakarat meyvesi (chorus) ile ışınlanma
+inci: true
+nakarat: true
+# Nether ve End geçidine girme
+gecit: false
+# Başka eklentilerin uzağa ışınlaması. false yaparsan savaş başlamadan yazılmış /home da işlemez,
+# ama oyuncuyu ışınlayan etkinlik ve arena eklentileri de engellenir
+eklenti-isinlama: true
+# WorldGuard'da pvp kapalı bölgeye (spawn gibi) girme
+guvenli-bolge: false

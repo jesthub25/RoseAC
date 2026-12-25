@@ -50,7 +50,7 @@ public final class RecordMenu extends Menu {
     /** Sicildeki kayitlarin sinifi: simge, renkli ad ve suzgec bununla. */
     enum Sort {
         BAN("ban", Material.IRON_BARS), MUTE("mute", Material.FEATHER), UYARI("uyari", Material.BLAZE_POWDER), ATMA("atma", Material.LEATHER_BOOTS),
-        KONTROL("kontrol", Material.SPAWNER), NOT("not", Material.WRITABLE_BOOK), AF("af", Material.LIME_DYE), DIGER("diger", Material.PAPER);
+        KONTROL("kontrol", Material.SPAWNER), SAVAS("savas", Material.IRON_SWORD), NOT("not", Material.WRITABLE_BOOK), AF("af", Material.LIME_DYE), DIGER("diger", Material.PAPER);
 
         final String key;
         final Material icon;
@@ -317,6 +317,8 @@ public final class RecordMenu extends Menu {
                 return Sort.ATMA;
             case "kontrol":
                 return Sort.KONTROL;
+            case "savas":
+                return Sort.SAVAS;
             case "not":
                 return Sort.NOT;
             case "af":
@@ -344,7 +346,7 @@ public final class RecordMenu extends Menu {
                 first = false;
             }
         }
-        lore.add(plugin.messages().text(deed ? "dosya.oyuncu" : staff || kind.equals("oto-mute") ? "dosya.yetkili" : "dosya.koruma", "ad", "CONSOLE".equals(who) ? "Konsol" : who));
+        lore.add(plugin.messages().text(deed ? "dosya.oyuncu" : kind.equals("savas") ? "dosya.rakip" : staff || kind.equals("oto-mute") ? "dosya.yetkili" : "dosya.koruma", "ad", "CONSOLE".equals(who) ? "Konsol" : who));
         lore.add(plugin.messages().text("dosya.tarih", "tarih", Bans.date(time), "once", ago(plugin, time)));
         return plain(item(kind.equals("rapor") ? Material.PAPER : s.icon, plugin.messages().text("sicil.turler." + key), lore));
     }

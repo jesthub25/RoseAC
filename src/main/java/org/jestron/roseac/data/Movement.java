@@ -1,5 +1,7 @@
 package org.jestron.roseac.data;
 
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.Material;
 import org.bukkit.Location;
 import org.bukkit.WorldBorder;
 import org.bukkit.entity.Entity;
@@ -73,6 +75,8 @@ public final class Movement {
     private int airTicks;
     private double velocityBuffer;
     private int glideRequest = -100;
+    /** Sunucu acilisi iptal ederse istemci cevap gelene kadar suzulur. */
+    private int glideUntil = -100;
     private double speedBefore;
     private long firstSinceAck;
     private boolean claimedGround = true;
@@ -150,6 +154,8 @@ public final class Movement {
 
     void onGlideRequest() {
         glideRequest = d.clientTick;
+        ItemStack chest = d.player.getInventory().getChestplate();
+        glideUntil = glideRequest + 4 + (chest != null && chest.getType() == Material.ELYTRA ? Math.min(20, d.ping() / 50 + 1) : 0);
     }
 
     void serverTick() {
@@ -462,7 +468,7 @@ public final class Movement {
         in.depthStrider = d.strider.max();
         in.stepHeight = d.step.max();
         in.useSure = d.handSlows && d.handRaised > 6 + d.ping() / 50 && d.misc.holdingUse() && !d.legacy;
-        in.glideMaybe = d.gliding.max() > 0 || t - glideRequest <= 4;
+        in.glideMaybe = d.gliding.max() > 0 || t <= glideUntil;
         in.glideSure = d.gliding.min() > 0 && t - glideRequest > 4 && !last.waterNear;
         in.rockets = in.glideMaybe && d.serverTick <= d.rocketUntil ? 3 : 0;
         in.attacks = d.combat.attacksThisTick();

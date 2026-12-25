@@ -26,7 +26,7 @@ import java.util.stream.Collectors;
 public final class Settings {
 
     /** Botun oteki komutlari. */
-    private static final List<String> TAKEN = Arrays.asList("konsol", "yonet", "kontrol", "rapor", "yasak", "mute", "vanish", "vpn", "sunucu", "bagla", "itiraz", "itirazlar", "destek");
+    private static final List<String> TAKEN = Arrays.asList("konsol", "yonet", "kontrol", "rapor", "yasak", "mute", "vanish", "vpn", "savas", "sunucu", "bagla", "itiraz", "itirazlar", "destek");
 
     /** discord altindaki bolumler. */
     static final List<String> SECTIONS = Arrays.asList("ban", "mute", "bot", "konsol", "sohbet", "yetkili-sohbet", "panel", "rapor", "izleme", "itiraz");

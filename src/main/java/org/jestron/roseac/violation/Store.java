@@ -285,10 +285,10 @@ final class Store {
         try (Statement s = connection.createStatement()) {
             o.violations = (int) number(s, "SELECT COUNT(*) FROM " + VIOLATIONS + " WHERE zaman>" + from);
             o.players = (int) number(s, "SELECT COUNT(DISTINCT uuid) FROM " + VIOLATIONS + " WHERE zaman>" + from);
-            o.punishments = (int) number(s, "SELECT COUNT(*) FROM " + PUNISHMENTS + " WHERE tur NOT IN ('not', 'kontrol', 'af', 'unmute', 'rapor') AND zaman>" + since);
+            o.punishments = (int) number(s, "SELECT COUNT(*) FROM " + PUNISHMENTS + " WHERE tur NOT IN ('not', 'kontrol', 'af', 'unmute', 'rapor', 'savas') AND zaman>" + since);
             top(s, o.topPlayers, "oyuncu", VIOLATIONS + " WHERE zaman>" + from);
             top(s, o.topChecks, "kontrol", VIOLATIONS + " WHERE zaman>" + from);
-            top(s, o.kinds, "tur", PUNISHMENTS + " WHERE tur NOT IN ('not', 'kontrol', 'af', 'unmute', 'rapor') AND zaman>" + since);
+            top(s, o.kinds, "tur", PUNISHMENTS + " WHERE tur NOT IN ('not', 'kontrol', 'af', 'unmute', 'rapor', 'savas') AND zaman>" + since);
         }
         return o;
     }

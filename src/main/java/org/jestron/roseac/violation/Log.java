@@ -483,6 +483,16 @@ public final class Log {
         punishment(new Violations.Record(player, uuid, by, ""), "rapor", result);
     }
 
+    /** Savastan kacma; yetkili karnesine girmez. @param foe rakibi */
+    public void fled(String player, String uuid, String foe, String what, String where) {
+        punishment(new Violations.Record(player, uuid, foe, where), "savas", what);
+    }
+
+    /** Verilen andan beri kac kez savastan kacti; bu kez de sayilir. */
+    public void flights(String uuid, long since, IntConsumer result) {
+        punishments(uuid, "savas", since, result);
+    }
+
     /** Oyuncunun onceki hile kontrolleri. */
     public static final class Past {
         public int controls;

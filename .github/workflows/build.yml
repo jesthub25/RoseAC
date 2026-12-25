@@ -60,10 +60,16 @@ jobs:
           cd hubthat-kaynak && git checkout -q ffeac5c
           mvn -B -ntp -q package -DskipTests -Dproject.build.sourceEncoding=UTF-8
           mkdir ../hubthat && cp target/HubThat-*.jar ../hubthat/HubThat.jar
+      # Savaş sistemi gerçek klan eklentisiyle denenir
+      - name: Klan-KilicEfekt derle
+        run: |
+          git clone -q --depth 1 https://github.com/jesthub25/Klan-KilicEfekt klan-kaynak
+          cd klan-kaynak && mvn -B -ntp -q package -DskipTests
+          cp "$(ls target/ClanSwordPlugin-*.jar | grep -v original | head -1)" ../hubthat/ClanSword.jar
       - uses: actions/upload-artifact@v7
         with:
           name: HubThat
-          path: hubthat/HubThat.jar
+          path: hubthat/*.jar
           if-no-files-found: error
       - name: Denenecek sunucuları seç
         id: liste

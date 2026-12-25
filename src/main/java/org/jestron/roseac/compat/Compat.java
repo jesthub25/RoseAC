@@ -52,6 +52,7 @@ public final class Compat {
     private static final Method ENTRY_REMOVE = method(BanEntry.class, "remove");
     private static final Method STOPPING = method(Bukkit.class, "isStopping");
     private static final Method OFFLINE_CACHED = method(Bukkit.class, "getOfflinePlayerIfCached", String.class);
+    private static final Method SET_KILLER = method(org.bukkit.entity.LivingEntity.class, "setKiller", Player.class);
     private static final Method TELEPORT_ASYNC = method(org.bukkit.entity.Entity.class, "teleportAsync", org.bukkit.Location.class);
 
     private static Object via;
@@ -222,6 +223,17 @@ public final class Compat {
     /** Oyuncu kaydi sorulabiliyor mu (Paper). */
     public static boolean knowsPlayers() {
         return OFFLINE_CACHED != null;
+    }
+
+    /** Birazdan olecek oyuncunun katilini yazar (Paper); Spigot'ta son 5 saniyede vuran zaten yazilidir. */
+    public static void killer(Player p, Player by) {
+        if (SET_KILLER != null) {
+            try {
+                SET_KILLER.invoke(p, by);
+            } catch (ReflectiveOperationException ignored) {
+                // Katil yazilmadan olur
+            }
+        }
     }
 
     public static void teleport(Player p, org.bukkit.Location to) {

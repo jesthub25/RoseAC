@@ -11,6 +11,7 @@ import org.jestron.roseac.chat.ChatGuard;
 import org.jestron.roseac.check.CheckType;
 import org.jestron.roseac.command.AreaCommand;
 import org.jestron.roseac.command.Commands;
+import org.jestron.roseac.command.FightCommand;
 import org.jestron.roseac.command.ControlCommand;
 import org.jestron.roseac.command.ReportCommand;
 import org.jestron.roseac.command.RoseCommand;
@@ -29,6 +30,7 @@ import org.jestron.roseac.config.Messages;
 import org.jestron.roseac.config.Punishments;
 import org.jestron.roseac.config.Penalties;
 import org.jestron.roseac.config.Settings;
+import org.jestron.roseac.config.FightRules;
 import org.jestron.roseac.config.LimitRules;
 import org.jestron.roseac.config.TicketRules;
 import org.jestron.roseac.config.VpnRules;
@@ -39,6 +41,7 @@ import org.jestron.roseac.data.PlayerData;
 import org.jestron.roseac.data.Sessions;
 import org.jestron.roseac.discord.Discord;
 import org.jestron.roseac.discord.Skin;
+import org.jestron.roseac.fight.Fights;
 import org.jestron.roseac.gui.MenuListener;
 import org.jestron.roseac.listener.ChatListener;
 import org.jestron.roseac.listener.PlayerListener;
@@ -106,6 +109,7 @@ public final class RoseAC extends JavaPlugin {
     private volatile VpnRules vpnRules;
     private volatile TicketRules ticketRules;
     private volatile LimitRules limitRules;
+    private volatile FightRules fightRules;
     private volatile Skin skin;
     private volatile Log log;
     private Discord discord;
@@ -133,6 +137,7 @@ public final class RoseAC extends JavaPlugin {
     private Vpn vpn;
     private Support support;
     private Limits limits;
+    private Fights fights;
 
     private final List<Connection> pinged = new ArrayList<>();
     private long lastError;
@@ -184,6 +189,7 @@ public final class RoseAC extends JavaPlugin {
         mutes = new Mutes(this);
         chatGuard = new ChatGuard(this);
         duty = new Duty(this);
+        fights = new Fights(this);
 
         getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
         getServer().getPluginManager().registerEvents(support, this);
@@ -198,6 +204,7 @@ public final class RoseAC extends JavaPlugin {
         command(new ToolCommand(this), "sohbet", "ceza", "yetkilikontrol");
         command(new VpnCommand(this), "vpn");
         command(new TicketCommand(this), "destek");
+        command(new FightCommand(this), "savas");
         commands = new Commands(this);
         commands.register();
         if (!staff.foreign()) {
@@ -230,6 +237,9 @@ public final class RoseAC extends JavaPlugin {
         }
         if (controls != null) {
             controls.close();
+        }
+        if (fights != null) {
+            fights.close();
         }
         if (watch != null) {
             watch.close();
@@ -304,6 +314,7 @@ public final class RoseAC extends JavaPlugin {
         VpnRules gate = VpnRules.load(this);
         TicketRules help = TicketRules.load(this);
         LimitRules caps = LimitRules.load(this);
+        FightRules fight = FightRules.load(this);
         Skin look = Skin.load(this);
         Map<String, Checks> all = Checks.loadAll(getDataFolder(), this::getResource);
         Checks k = all.get(s.level);
@@ -328,6 +339,7 @@ public final class RoseAC extends JavaPlugin {
         vpnRules = gate;
         ticketRules = help;
         limitRules = caps;
+        fightRules = fight;
         skin = look;
         messages = m;
         punishments = p;
@@ -403,6 +415,7 @@ public final class RoseAC extends JavaPlugin {
         listenChat();
         staffChat.listen();
         vanish.reload();
+        fights.reload();
         commands.settle(false);
         health = new Health(settings.minTps);
         Thread t = new Thread(oldLog::close, "RoseAC-kapanis");
@@ -670,6 +683,15 @@ public final class RoseAC extends JavaPlugin {
 
     public Skin skin() {
         return skin;
+    }
+
+    public FightRules fightRules() {
+        return fightRules;
+    }
+
+    /** Savas sistemi: {@code fights().in(uuid)} oyuncu savasta mi. */
+    public Fights fights() {
+        return fights;
     }
 
     public LimitRules limitRules() {

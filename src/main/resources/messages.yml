@@ -242,6 +242,42 @@ itiraz:
   geldi: "{onek}&#ffd166Ban itirazı #{no}: &f{oyuncu} &8({sebep}) &7Discord'da: &f{hesap}"
 
 # VPN engeli (vpn.yml)
+savas:
+  girdin: "{onek}&cSavaşa girdin: &f{oyuncu}&7. &f{sure} saniye &7boyunca oyundan çıkarsan ölürsün!"
+  # cikinca-oldur kapalıyken
+  girdin-sag: "{onek}&cSavaşa girdin: &f{oyuncu}&7. &f{sure} saniye &7boyunca oyundan çıkma!"
+  bitti: "{onek}&aSavaş bitti, artık çıkabilirsin."
+  gosterge: "&c⚔ Savaş: &f{sure} sn &8| &7{rakip}"
+  ucus-kapandi: "{onek}&7Savaşa girdiğin için uçuşun kapandı."
+  # Herkese duyurulur; ölüm iletisinin yerine geçer
+  kacti: "&c⚔ &f{oyuncu} &7savaştan kaçtı ve öldü! &8(Rakibi: {rakip})"
+  # Herkese duyurulur, cikinca-oldur kapalıyken
+  kacti-sag: "&c⚔ &f{oyuncu} &7savaştan kaçtı! &8(Rakibi: {rakip})"
+  # Duyuru kapalıysa yalnızca rakiplerine gider
+  kacti-rakip: "{onek}&f{oyuncu} &7savaştan kaçtı."
+  komut-yok: "{onek}&cSavaştayken bu komutu kullanamazsın! &7Kalan: &f{sure} sn"
+  elytra-yok: "{onek}&cSavaştayken elytra açamazsın!"
+  inci-yok: "{onek}&cSavaştayken ender incisi atamazsın!"
+  nakarat-yok: "{onek}&cSavaştayken ışınlanamazsın!"
+  isinlanma-yok: "{onek}&cSavaştayken ışınlanamazsın!"
+  gecit-yok: "{onek}&cSavaştayken geçide giremezsin!"
+  bolge-yok: "{onek}&cSavaştayken güvenli bölgeye giremezsin!"
+  kapali: "{onek}&7Savaş sistemi kapalı. &8(savas.yml > aktif)"
+  degilsin: "{onek}&aSavaşta değilsin."
+  sen: "{onek}&cSavaştasın: &f{sure} sn &8| &7Rakip: &f{rakip}"
+  liste: "{onek}&7Savaşta: &f{adet} oyuncu"
+  liste-bos: "{onek}&7Şu an kimse savaşta değil."
+  satir: "&8 - &f{oyuncu} &c{sure} sn &8(rakip: {rakip})"
+  bak: "{onek}&f{oyuncu}&7: son {gecmis} içinde &f{adet} kez &7savaştan kaçmış. {durum}"
+  bak-yok: "&aŞu an savaşta değil."
+  bak-var: "&cŞu an savaşta: {sure} sn, rakip {rakip}"
+  bitirildi: "{onek}&f{oyuncu} &asavaştan çıkarıldı."
+  bitirildi-hepsi: "{onek}&f{adet} oyuncu &asavaştan çıkarıldı."
+  savasta-degil: "{onek}&c{oyuncu} şu an savaşta değil."
+  # Oyuncunun sicilinde görünen
+  sicil: "Savaştan kaçtı, öldü. Rakibi: {rakip}"
+  sicil-sag: "Savaştan kaçtı. Rakibi: {rakip}"
+
 vpn:
   # Girişte engellenenin gördüğü ekran
   ekran:
@@ -720,6 +756,7 @@ komut:
     - "&f/rapormenu &8- &7Raporlanan oyuncular; /roseac raporlar <ustlen|hakli|asilsiz> <oyuncu>"
     - "&f/kontrol <oyuncu> &8- &7Hile kontrolüne (SS) al, /temiz ile bırak"
     - "&f/kontrolalani &8- &7Kontrol alanını kur"
+    - "&f/savas liste &8- &7Kimler savaşta; &f/savas bak <oyuncu> &7kaç kez kaçmış, &f/savas bitir <oyuncu>"
     - "&f/roseac muaf <oyuncu> <süre|kapat> &8- &7Geçici muafiyet (10m, 1h)"
     - "&f/roseac sifirla <oyuncu> &8- &7İhlalleri sıfırla"
     - "&f/roseac kontrol <ad> <ayar> <değer> &8- &7Kontrol ayarı"
@@ -1104,6 +1141,7 @@ dosya:
   devam: "  &f{metin}"
   yetkili: "&7Yetkili: &f{ad}"
   koruma: "&7Yakalayan koruma: &f{ad}"
+  rakip: "&7Rakibi: &f{ad}"
   oyuncu: "&7Oyuncu: &f{ad}"
   tarih: "&7Tarih: &f{tarih} &8({once})"
   once: "{sure} önce"
@@ -1144,6 +1182,7 @@ sicil:
     uyari: "&e&lUyarı"
     atma: "&6&lSunucudan atma"
     kontrol: "&#8ecae6&lHile kontrolü"
+    savas: "&#ff8fab&lSavaştan kaçma"
     not: "&f&lNot"
     af: "&a&lBan kaldırıldı"
     unmute: "&a&lMute kaldırıldı"
