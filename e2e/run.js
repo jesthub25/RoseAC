@@ -569,6 +569,65 @@ async function main () {
         run(atLeast(17) ? `item replace entity ${b.username} armor.chest with air` : `replaceitem entity ${b.username} armor.chest air`)
         run(`effect give ${b.username} minecraft:instant_health 1 3`)
       })
+      await legit(label + 'elytra, hiz, roket ve vurus', async () => {
+        run(`clear ${b.username}`)
+        run(`give ${b.username} minecraft:elytra 1`)
+        run(`give ${b.username} minecraft:firework_rocket 64`)
+        run(`effect give ${b.username} minecraft:speed 60 2`)
+        run(`effect give ${b.username} minecraft:resistance 60 4`)
+        run(`summon minecraft:pig 0.5 ${F} 6.5 {NoAI:1b,Invulnerable:1b}`)
+        run(`tp ${b.username} 0.5 ${F + 45} 0.5 0 10`)
+        await until('elytra ve fisek', () => b.inventory.items().find(i => i.name === 'elytra') && b.inventory.items().find(i => i.name === 'firework_rocket'), 5000)
+        await b.equip(b.inventory.items().find(i => i.name === 'elytra'), 'torso')
+        await b.equip(b.inventory.items().find(i => i.name === 'firework_rocket'), 'hand')
+        const pig = Object.values(b.entities).find(e => e.name === 'pig')
+        run(`tp ${b.username} 0.5 ${F + 45} 0.5 0 10`)
+        await sleep(700)
+        let pulls = 0, rockets = 0, hits = 0, fast = 0
+        const pulled = () => pulls++
+        b.on('forcedMove', pulled)
+        b.setControlState('forward', true)
+        b.setControlState('sprint', true)
+        const hit = async () => {
+          if (!pig) return
+          b.attack(pig)
+          hits++
+          // Istemci kosarken vurunca yatay hizini 0.6'ya indirir
+          b.entity.velocity.x *= 0.6
+          b.entity.velocity.z *= 0.6
+        }
+        try {
+          for (let i = 0; i < 26; i++) {
+            if (b.entity.onGround) {
+              // Yere inince zipla, havada yeniden ac
+              b.setControlState('jump', true)
+              await sleep(250)
+              b.setControlState('jump', false)
+            }
+            if (!b.entity.elytraFlying) { await b.elytraFly().catch(() => {}); await sleep(200) }
+            face(b, i * 40, i % 5 === 4 ? 90 : i % 4 === 3 ? 35 : -12 + (i % 3) * 12)
+            if (i % 3 === 0 && b.entity.elytraFlying) { b.activateItem(); rockets++ }
+            await sleep(180)
+            await hit()
+            await sleep(120)
+            await hit()
+            fast = Math.max(fast, Math.hypot(b.entity.velocity.x, b.entity.velocity.z))
+            await sleep(120)
+          }
+        } finally {
+          b.removeListener('forcedMove', pulled)
+          b.clearControlStates()
+          run('kill @e[type=pig]')
+        }
+        console.log(`      fisek ${rockets}, vurus ${hits}, en hizli ${fast.toFixed(2)} blok/tik, geri cekme ${pulls}`)
+        ok(rockets > 3 && fast > 0.6, label + 'elytra gercekten hizlandi')
+        ok(pulls === 0, label + 'elytrada geri cekilme yok: ' + pulls)
+        run(`tp ${b.username} 0.5 ${F} 0.5`)
+        run(`effect clear ${b.username} minecraft:speed`)
+        run(`effect clear ${b.username} minecraft:resistance`)
+        run(`clear ${b.username}`)
+        await sleep(600)
+      })
     }
 
     if (old.length) {

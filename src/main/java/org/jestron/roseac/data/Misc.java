@@ -222,7 +222,7 @@ public final class Misc {
     }
 
     void afterMove(MoveResult r, Pkt p) {
-        boolean steady = r.mode == Mode.NORMAL && r.wasGround && d.move.ground && !r.nearWall && !r.nearDynamic && r.friction == 0.6
+        boolean steady = d.gliding.max() == 0 && r.mode == Mode.NORMAL && r.wasGround && d.move.ground && !r.nearWall && !r.nearDynamic && r.friction == 0.6
                 && r.knocksUsed == 0 && r.total() < 0.004 && !d.movement.hidden() && p.hasPos && !r.webNear && !r.waterNear;
         if (clicked) {
             clicked = false;

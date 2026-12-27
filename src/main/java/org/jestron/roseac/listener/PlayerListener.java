@@ -4,10 +4,12 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Entity;
+import org.bukkit.entity.Firework;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.EntitySpawnEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityResurrectEvent;
@@ -261,7 +263,25 @@ public final class PlayerListener implements Listener {
         ItemStack item = e.getItem();
         if (item != null && item.getType() == Material.FIREWORK_ROCKET && (e.getPlayer().isGliding() || d.gliding.max() > 0)) {
             int power = item.getItemMeta() instanceof FireworkMeta ? ((FireworkMeta) item.getItemMeta()).getPower() : 1;
-            d.rocketUntil = Math.max(d.rocketUntil, d.serverTick + 10 * (power + 1) + 25 + d.ping() / 50);
+            d.rocket(power);
+        }
+    }
+
+    /** Eklentinin verdigi itme (sonsuz fisek, /boost): oyuncu esyayi kullanmadan da fisek dogar. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onRocket(EntitySpawnEvent e) {
+        if (!(e.getEntity() instanceof Firework)) {
+            return;
+        }
+        Firework f = (Firework) e.getEntity();
+        Location at = e.getLocation();
+        for (Player p : at.getWorld().getPlayers()) {
+            if (p.isGliding() && p.getLocation().distanceSquared(at) < 16) {
+                PlayerData d = plugin.data(p);
+                if (d != null) {
+                    d.rocket(f.getFireworkMeta().getPower());
+                }
+            }
         }
     }
 

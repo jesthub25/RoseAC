@@ -38,6 +38,8 @@ public final class MovementEngine {
     /** Degerlendirilen aday tike yerde mi basliyor. */
     private boolean evalGround;
     private boolean hopWall;
+    /** Suzulme bir engelin yaninda basliyor: onceki tikte ona carpmis olabilir. */
+    private boolean besideWall;
     private double speedBefore;
     private MoveInput in;
 
@@ -95,6 +97,7 @@ public final class MovementEngine {
         int walls = env.walls(nx, ny, nz, hw, in.tallHeight, 0.08);
         hopWall = (env.waterNear || env.lavaNear) && env.near(nx, ny, nz, hw + 0.4, in.tallHeight);
         out.nearWall = walls != 0;
+        besideWall = in.glideMaybe && env.walls(x0, y0 - 0.5, z0, hw, in.tallHeight + 1, 0.08) != 0;
         out.nearDynamic = env.dynamic;
         out.webNear = env.web;
         out.waterNear = env.waterNear || env.lavaNear;
@@ -150,10 +153,9 @@ public final class MovementEngine {
                     vz += n.z;
                 }
             }
-            double slow = 1;
-            for (int a = 0; a <= Math.min(in.attacks, 3); a++) {
-                candidate(s, vx * slow, vy, vz * slow, applied);
-                slow *= 0.6;
+            slowed(s, vx, vy, vz, applied);
+            if (in.rockets > 0) {
+                rocketed(s, vx, vy, vz, applied);
             }
             if (in.hidden && Math.abs(vy) < 0.032) {
                 candidate(s, vx, (vy - in.gravity) * 0.98, vz, applied);
@@ -161,6 +163,38 @@ public final class MovementEngine {
             if (replaced) {
                 break;
             }
+        }
+    }
+
+    /** Kosarken (ya da savurmali) vurus yatay hizi 0.6'ya indirir. */
+    private void slowed(MoveState s, double vx, double vy, double vz, int applied) {
+        double slow = 1;
+        for (int a = 0; a <= Math.min(in.attacks, 3); a++) {
+            candidate(s, vx * slow, vy, vz * slow, applied);
+            slow *= 0.6;
+        }
+    }
+
+    /**
+     * Havai fisek itmesi. Fisek oyuncudan sonra islenir: itme onceki tikin bakisiyla o tikin sonunda verilir, vurusun
+     * yavaslatmasi ve suzulmenin bitmesi ondan sonra gelir. Tersine sirada (fisek once) itme bu tikin bakisiyladir.
+     */
+    private void rocketed(MoveState s, double vx, double vy, double vz, int applied) {
+        double[] v = {vx, vy, vz};
+        for (int r = 0; r < in.rockets; r++) {
+            rocket(v, s.lastYaw, s.lastPitch);
+            slowed(s, v[0], v[1], v[2], applied);
+        }
+        double slow = 1;
+        for (int a = 0; a <= Math.min(in.attacks, 3); a++) {
+            v[0] = vx * slow;
+            v[1] = vy;
+            v[2] = vz * slow;
+            for (int r = 0; r < in.rockets; r++) {
+                rocket(v, s.yaw, s.pitch);
+                candidate(s, v[0], v[1], v[2], applied);
+            }
+            slow *= 0.6;
         }
     }
 
@@ -174,8 +208,12 @@ public final class MovementEngine {
         vz = zero(vz);
         if (in.glideMaybe) {
             glide(s, vx, vy, vz);
+            if (besideWall) {
+                glide(s, 0, vy, vz);
+                glide(s, vx, vy, 0);
+            }
         }
-        if (in.glideSure) {
+        if (in.glideSure && !env.climbMaybe) {
             return;
         }
         boolean water = env.water > -0.03, lava = env.lava > -0.03;
@@ -314,14 +352,17 @@ public final class MovementEngine {
     }
 
     private void glide(MoveState s, double vx, double vy, double vz) {
-        glideOnce(s.yaw, s.pitch, vx, vy, vz);
-        double[] v = {vx, vy, vz};
-        double[] w = {vx, vy, vz};
-        for (int r = 0; r < in.rockets; r++) {
-            rocket(v, s.yaw, s.pitch);
-            glideOnce(s.yaw, s.pitch, v[0], v[1], v[2]);
-            rocket(w, s.lastYaw, s.lastPitch);
-            glideOnce(s.yaw, s.pitch, w[0], w[1], w[2]);
+        glideOnce(s.yaw, s.pitch, vx, vy, vz, false);
+        if (s.ground || s.groundMaybe) {
+            // Yere degip sicrayan istemci, sunucu suzulmeyi kapatana kadar ayni tikte hem ziplar hem suzulur
+            double r = Math.toRadians(s.yaw);
+            for (int j = 0; j < in.jumps.size(); j++) {
+                double y = Math.max(in.jumps.get(j), vy);
+                glideOnce(s.yaw, s.pitch, vx, y, vz, true);
+                if (in.sprintMaybe) {
+                    glideOnce(s.yaw, s.pitch, vx - Math.sin(r) * 0.2, y, vz + Math.cos(r) * 0.2, true);
+                }
+            }
         }
     }
 
@@ -333,35 +374,39 @@ public final class MovementEngine {
         v[2] += lz * 0.1 + (lz * 1.5 - v[2]) * 0.5;
     }
 
-    private void glideOnce(float yaw, float pitch, double vx, double vy, double vz) {
+    private void glideOnce(float yaw, float pitch, double vx, double vy, double vz, boolean jumping) {
+        glideOnce(yaw, pitch, vx, vy, vz, in.gravity, jumping);
+        if (in.slowFallMaybe && vy <= 0) {
+            glideOnce(yaw, pitch, vx, vy, vz, 0.01, jumping);
+        }
+    }
+
+    private void glideOnce(float yaw, float pitch, double vx, double vy, double vz, double g, boolean jumping) {
         double ry = Math.toRadians(yaw), rp = Math.toRadians(pitch);
         double cp = Math.cos(rp);
-        double lx = -Math.sin(ry) * cp, lz = Math.cos(ry) * cp;
-        double flat = Math.sqrt(lx * lx + lz * lz);
+        // Tam asagi ya da yukari bakarken de istemcinin bakis vektorunun yatay payi sifir degildir: yon hep yaw'dan gelir
+        double hx = -Math.sin(ry), hz = Math.cos(ry);
         double speed = Math.sqrt(vx * vx + vz * vz);
         double lift = cp * cp;
-        double g = in.slowFallMaybe && vy <= 0 ? 0.01 : in.gravity;
         double x = vx, y = vy + g * (-1 + lift * 0.75), z = vz;
-        if (y < 0 && flat > 1.0E-6) {
+        if (y < 0) {
             double d = y * -0.1 * lift;
-            x += lx * d / flat;
+            x += hx * d;
             y += d;
-            z += lz * d / flat;
+            z += hz * d;
         }
-        if (rp < 0 && flat > 1.0E-6) {
+        if (rp < 0) {
             double d = speed * -Math.sin(rp) * 0.04;
-            x -= lx * d / flat;
+            x -= hx * d;
             y += d * 3.2;
-            z -= lz * d / flat;
+            z -= hz * d;
         }
-        if (flat > 1.0E-6) {
-            x += (lx / flat * speed - x) * 0.1;
-            z += (lz / flat * speed - z) * 0.1;
-        }
+        x += (hx * speed - x) * 0.1;
+        z += (hz * speed - z) * 0.1;
         x *= 0.99;
         y *= 0.98;
         z *= 0.99;
-        score(x, y, z, clipLow(y), clipHigh(y), 0.003, 1, Mode.GLIDE, false);
+        score(x, y, z, clipLow(y), clipHigh(y), 0.003, 1, Mode.GLIDE, jumping);
     }
 
     // ------------------------------------------------------------------ puanlama
@@ -537,6 +582,8 @@ public final class MovementEngine {
         compact();
         double hw = in.halfWidth;
         boolean wasGround = s.ground || s.groundMaybe;
+        boolean touched = in.glideMaybe && (walls != 0 || env.near((s.x + nx) / 2, Math.min(s.y, ny), (s.z + nz) / 2,
+                hw + Math.max(Math.abs(dx), Math.abs(dz)) / 2 + 0.1, in.tallHeight + Math.abs(dy)));
         boolean groundSure = false, groundMaybe = false;
         s.count = 0;
         boolean surfaceEnd = env.topAt(nx, nz, nx, nz, hw, 0.001, ny - 1.0E-4, ny + 1.0E-4);
@@ -562,10 +609,17 @@ public final class MovementEngine {
                 continue;
             }
             if (mode == Mode.GLIDE) {
-                s.add(mx, clippedDown || clippedUp ? 0 : my, mz);
-                if (clippedDown || clippedUp || walls != 0) {
+                boolean flat = clippedDown || clippedUp;
+                s.add(mx, flat ? 0 : my, mz);
+                if (flat || touched) {
+                    // Hizli ucusta blok kenarina surtme tik icinde baslayip bitebilir: carpan eksenin hizi sifirlanir
                     s.add(mx, 0, mz);
-                    s.add((walls & 3) != 0 ? 0 : mx, my, (walls & 12) != 0 ? 0 : mz);
+                    s.add(mx, my, mz);
+                    s.add(0, my, mz);
+                    s.add(mx, my, 0);
+                    s.add(0, my, 0);
+                    s.add(0, 0, mz);
+                    s.add(mx, 0, 0);
                 }
                 if (clippedDown) {
                     groundMaybe = true;
@@ -584,6 +638,10 @@ public final class MovementEngine {
             }
             double sy = clippedDown || clippedUp ? 0 : my;
             next(s, mx, sy, mz, hInertia[i], mode);
+            if (touched) {
+                next(s, 0, sy, mz, hInertia[i], mode);
+                next(s, mx, sy, 0, hInertia[i], mode);
+            }
             if (clippedUp && upSure > my + 1.0E-4 || clippedDown && !hStep[i] && downSure > -my + 1.0E-4) {
                 // Carptigi varsayilan blok istemcide olmayabilir (patlama, yeni kirilan blok): hizini koruyan ihtimal de surer.
                 next(s, mx, my, mz, hInertia[i], mode);
@@ -613,7 +671,8 @@ public final class MovementEngine {
         if (s.count == 0) {
             next(s, dx, dy, dz, 0.91, Mode.NORMAL);
         }
-        s.ground = groundSure && !(groundMaybe && multiGround());
+        // Suzulme bitmis de olabilir surmus de: zemin surtunmesi kesin sayilmaz
+        s.ground = groundSure && !in.glideMaybe && !(groundMaybe && multiGround());
         s.groundMaybe = groundSure || groundMaybe || out.groundPossible && dy <= 0.001 && env.dynamic;
         if (in.coarse && (in.hidden || !in.position) && env.floorBelow(nx, ny, nz, hw, 0.03, false) < 0.035) {
             s.groundMaybe = true;

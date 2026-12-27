@@ -102,7 +102,8 @@ public final class PlayerData {
     public boolean inVehicle;
     public int handRaised;
     public boolean handSlows;
-    public int rocketUntil = -1000;
+    /** Oyuncuyu iten havai fiseklerin en gec bitecegi tikler. */
+    private final int[] rockets = new int[10];
 
     private int exemptSeq;
     private int exemptTicks;
@@ -705,8 +706,38 @@ public final class PlayerData {
         }
     }
 
+    /** Suzulurken havai fisek kullanildi. */
+    public void rocket(int power) {
+        int oldest = 0;
+        for (int i = 1; i < rockets.length; i++) {
+            if (rockets[i] < rockets[oldest]) {
+                oldest = i;
+            }
+        }
+        rockets[oldest] = serverTick + 10 * (power + 1) + 25 + ping() / 50;
+    }
+
+    /** Su an itiyor olabilecek havai fisek sayisi. */
+    int rockets() {
+        int n = 0;
+        for (int until : rockets) {
+            if (until >= serverTick && until > 0) {
+                n++;
+            }
+        }
+        return n;
+    }
+
     /** Oyuncuyu son guvenli konuma ceker. */
     public void setback() {
+        setback(false);
+    }
+
+    /**
+     * @param near suzulme ya da yatay hiz: son bastigi zemin cok geride kalmis olabilir, oyuncu yalnizca sapmadan hemen
+     *             onceki yerine cekilir. Ucmada zemine cekilir, yoksa havada asili kalabilirdi.
+     */
+    void setback(boolean near) {
         if (serverTick - movedTick < 3 || movement.awaiting()) {
             // Baskasinin isinlamasi yolda: eski yere cekmek onu geri alirdi
             return;
@@ -716,7 +747,7 @@ public final class PlayerData {
         }
         lastSetback = serverTick;
         Location l = player.getLocation();
-        Location to = safe;
+        Location to = near ? lastGood : safe;
         if (to == null || to.getWorld() != l.getWorld() || to.distanceSquared(l) > 400) {
             to = lastGood;
         }

@@ -1,5 +1,15 @@
 # Değişiklikler
 
+## 1.13.1
+
+Elytra düzeltmesi: yasal uçuşta yanlış uyarı ve geri ışınlanma.
+
+- Roketle süzülürken vurunca, yerden sekerken ve roket iterken yere inince hareket yanlış hesaplanıyordu; oyuncu hile yapıyor sanılıp geri çekiliyordu
+- Tam aşağı ya da yukarı bakarken, blok kenarına sürterken ve aynı anda birden çok roket varken de aynı hata vardı
+- Süzülen ya da hızlı koşan oyuncu geri çekilecekse artık 20 bloğa kadar uzaktaki son bastığı zemine değil, sapmadan hemen önceki yerine çekiliyor
+- Yavaş düşüş etkisi yeni bitmişken süzülmek yanlış ölçülebiliyordu
+- Eklentilerin verdiği roket itmesi (eşya kullanılmadan) tanınıyor
+
 ## 1.13.0
 
 ### Savaş, combat log (yeni)

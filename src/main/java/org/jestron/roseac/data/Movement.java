@@ -160,7 +160,7 @@ public final class Movement {
     void onGlideRequest() {
         glideRequest = d.clientTick;
         ItemStack chest = d.player.getInventory().getChestplate();
-        glideUntil = glideRequest + 4 + (chest != null && chest.getType() == Material.ELYTRA ? Math.min(20, d.ping() / 50 + 1) : 0);
+        glideUntil = glideRequest + 4 + (chest != null && chest.getType() == Material.ELYTRA ? Math.min(20, d.ping() / 50 + 4) : 0);
     }
 
     void serverTick() {
@@ -364,7 +364,7 @@ public final class Movement {
             caught = true;
         }
         if (caught) {
-            d.setback();
+            d.setback(in.glideMaybe || r.h > r.v && airTicks < 14);
         } else if (r.total() < 0.01) {
             d.lastGood = new Location(d.player.getWorld(), nx, ny, nz);
             if (d.move.ground && r.floor < 0.01 && !r.nearDynamic && advantage < 0.05 && groundTicks > 1) {
@@ -475,7 +475,7 @@ public final class Movement {
         in.useSure = d.handSlows && d.handRaised > 6 + d.ping() / 50 && d.misc.holdingUse() && !d.legacy;
         in.glideMaybe = d.gliding.max() > 0 || t <= glideUntil;
         in.glideSure = d.gliding.min() > 0 && t - glideRequest > 4 && !last.waterNear;
-        in.rockets = in.glideMaybe && d.serverTick <= d.rocketUntil ? 3 : 0;
+        in.rockets = in.glideMaybe ? d.rockets() : 0;
         in.attacks = d.combat.attacksThisTick();
         in.halfWidth = d.width / 2;
         double tall = d.height.max(), low = d.height.min();
@@ -644,7 +644,7 @@ public final class Movement {
     // ------------------------------------------------------------------ yer durumu
 
     private boolean ground(MoveResult r, Pkt p, double nx, double ny, double nz) {
-        boolean soft = r.mode != Mode.NORMAL || r.waterNear || r.webNear || r.honeyNear;
+        boolean soft = in.glideMaybe || r.mode != Mode.NORMAL || r.waterNear || r.webNear || r.honeyNear;
         if (d.move.groundMaybe) {
             groundTicks++;
             airTicks = 0;
@@ -700,7 +700,7 @@ public final class Movement {
 
     private boolean sprint(MoveResult r) {
         int t = d.clientTick;
-        boolean steady = d.sprinting && t - d.sprintOn > 5 && r.wasGround && d.move.ground && r.mode == Mode.NORMAL
+        boolean steady = !in.glideMaybe && d.sprinting && t - d.sprintOn > 5 && r.wasGround && d.move.ground && r.mode == Mode.NORMAL
                 && !r.nearWall && r.friction == 0.6 && !r.jumped && r.knocksUsed == 0 && r.total() < 0.004 && d.walkSpeed.steady()
                 && !in.hidden && in.attacks == 0 && !r.stepped;
         if (!steady) {
@@ -924,10 +924,6 @@ public final class Movement {
 
     boolean hidden() {
         return in.hidden;
-    }
-
-    public void tolerateFireworkUntil(int tick) {
-        d.rocketUntil = Math.max(d.rocketUntil, tick);
     }
 
     /** Koruma duzeyi degisti: eski duzeyin toleransiyla biriken sapmalar yenisinde isaret uretmemeli. */
