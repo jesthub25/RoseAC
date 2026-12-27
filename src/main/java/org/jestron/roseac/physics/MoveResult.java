@@ -36,6 +36,8 @@ public final class MoveResult {
     public boolean honeyNear;
     /** Baslangicta icinde olunmayan kesin dolu bloga girildi. */
     public boolean phased;
+    /** Bloga yandan degil, ayagin altindan girildi: istemcide zemin yok (parca yuklenmedi, hayalet blok). */
+    public boolean sunk;
     /** Bu tikte ayak altindaki en yakin zemine uzaklik (yoksa buyuk deger). */
     public double floor;
     /** Tik sonundaki konumun zemine uzakligi. */
@@ -71,6 +73,7 @@ public final class MoveResult {
         waterNear = false;
         honeyNear = false;
         phased = false;
+        sunk = false;
         floor = 100;
         floorEnd = 100;
         friction = 0.6;

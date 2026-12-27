@@ -569,6 +569,39 @@ async function main () {
         run(atLeast(17) ? `item replace entity ${b.username} armor.chest with air` : `replaceitem entity ${b.username} armor.chest air`)
         run(`effect give ${b.username} minecraft:instant_health 1 3`)
       })
+      await legit(label + 'isinlanma varisi ve eksik zemin', async () => {
+        const flat = (x, y, z, onGround) => b._client.write('position', { x, y, z, onGround, flags: { onGround, hasHorizontalCollision: false } })
+        const places = [[180.5, 40.5], [-160.5, 90.5], [90.5, -170.5], [0.5, 0.5]]
+        for (const [x, z] of places) run(`forceload add ${Math.floor(x)} ${Math.floor(z)}`)
+        await tp(b, 0.5, F, 0.5)
+        await sleep(800)
+        let back = 0
+        for (const [x, z] of places) {
+          // Varista zemini daha yuklenmemis istemci: isinlanma onayindan sonra asagi suzulur
+          const sink = () => {
+            b.removeListener('forcedMove', sink)
+            setTimeout(() => { flat(x, F - 0.098, z, false) }, 10)
+            setTimeout(() => { flat(x, F - 0.29, z, false) }, 60)
+          }
+          b.on('forcedMove', sink)
+          run(`tp ${b.username} ${x} ${F} ${z}`)
+          await sleep(1800)
+          b.removeListener('forcedMove', sink)
+          const p = b.entity.position
+          if (Math.hypot(p.x - x, p.z - z) > 3 || Math.abs(p.y - F) > 0.6) { back++; console.log(`      ${x} ${z} yerine ${p}`) }
+          await wander(b, 900, { center: new Vec3(x, F, z), radius: 6 })
+        }
+        ok(back === 0, label + 'isinlanan oyuncu varis yerinde kaldi, geri donen: ' + back)
+        for (const [x, z] of places) run(`forceload remove ${Math.floor(x)} ${Math.floor(z)}`)
+        // Hayalet blok: istemci ayaginin altindaki blogu bos saniyor
+        await tp(b, 0.5, F, 0.5)
+        await sleep(700)
+        const hole = new Vec3(0, F - 1, 0)
+        const id = b.blockAt(hole).stateId
+        await b.world.setBlockStateId(hole, 0)
+        await sleep(2500)
+        ok(b.blockAt(hole).stateId === id && Math.abs(b.entity.position.y - F) < 0.1, `${label}hayalet blok yeniden gonderildi (${b.blockAt(hole).name}, y=${b.entity.position.y.toFixed(2)})`)
+      })
       await legit(label + 'elytra, hiz, roket ve vurus', async () => {
         run(`clear ${b.username}`)
         run(`give ${b.username} minecraft:elytra 1`)

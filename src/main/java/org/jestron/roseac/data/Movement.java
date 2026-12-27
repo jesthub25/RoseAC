@@ -4,6 +4,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.Material;
 import org.bukkit.Location;
 import org.bukkit.WorldBorder;
+import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.LivingEntity;
 import org.bukkit.util.BoundingBox;
@@ -53,6 +54,11 @@ public final class Movement {
     /** Isinlanmadan hemen sonraki tiklerde genis tolerans (muafiyet degil: surekli isinlanmayla kacilamaz). */
     private int softTicks;
     private int ownTeleportTick;
+    /** Uzaga isinlanan istemcinin varistaki zemini yuklemesi icin son tik; ayagi yere deyince 0. */
+    private int arriving;
+    private double sinkBuffer;
+    private double phaseBuffer;
+    private int healed = -100;
 
     // Paket akisi
     private long lastMove;
@@ -152,6 +158,15 @@ public final class Movement {
         return waitingTeleports > 0;
     }
 
+    /** Oyuncu yeni bir yere geldi; istemcisi oradaki bloklari daha bilmiyor. */
+    void arrived() {
+        arriving = d.serverTick + 200 + d.ping() / 50;
+    }
+
+    private boolean arriving() {
+        return arriving != 0 && d.serverTick <= arriving;
+    }
+
     void expectOwnTeleport() {
         ownTeleport = true;
         ownTeleportTick = d.serverTick;
@@ -234,7 +249,7 @@ public final class Movement {
     private boolean floating() {
         return airTicks > 0 && !d.move.groundMaybe && last.mode == Mode.NORMAL && last.floor > 0.05 && !last.webNear && !last.waterNear
                 && !last.nearDynamic && !last.honeyNear && d.levitation.max() == 0 && d.slowFalling.max() == 0 && waitingTeleports == 0 && !ownTeleport
-                && !d.isExempt() && !d.bypassed() && !d.inVehicle && !d.player.isDead() && d.gliding.max() == 0 && !excused(last);
+                && !arriving() && !d.isExempt() && !d.bypassed() && !d.inVehicle && !d.player.isDead() && d.gliding.max() == 0 && !excused(last);
     }
 
     /** Geri tepme kesin ulastigi halde hic kipirdamayan oyuncu. */
@@ -278,6 +293,13 @@ public final class Movement {
     void onMove(Pkt p) {
         if (teleportNext && p.hasPos) {
             teleportNext = false;
+            double gx = p.x - d.move.x, gy = p.y - d.move.y, gz = p.z - d.move.z;
+            if (gx * gx + gy * gy + gz * gz > 256) {
+                arrived();
+                d.safe = new Location(d.player.getWorld(), p.x, p.y, p.z);
+            }
+            // Sunucunun kendi koydugu yer: geri cekilecekse oyuncu buradan geriye gitmez
+            d.lastGood = new Location(d.player.getWorld(), p.x, p.y, p.z);
             d.move.teleport(p.x, p.y, p.z);
             rotate(p);
             advantage = Math.min(advantage, 0.1);
@@ -350,6 +372,22 @@ public final class Movement {
             knocks.clear();
             return;
         }
+        if (arriving()) {
+            if (p.ground && r.groundPossible && r.total() < 0.004) {
+                arriving = 0;
+            } else if (r.dy < 0 && r.h < 0.1 && (r.phased || r.v > 0.004)) {
+                // Zemini daha yuklenmemis istemci oldugu yerde asagi suzulur; duzeltmeyi sunucu zaten yapar
+                d.misc.skipMove();
+                follow(nx, ny, nz, p);
+                return;
+            }
+        }
+        if (r.sunk && !r.nearDynamic && !(in.hidden && in.coarse)) {
+            sink(r, nx, ny, nz);
+            return;
+        }
+        sinkBuffer = Math.max(0, sinkBuffer - 0.02);
+        phaseBuffer = Math.max(0, phaseBuffer - 0.01);
         boolean caught = false;
         velocity(r);
         caught |= simulate(r);
@@ -731,7 +769,54 @@ public final class Movement {
         if (excused(r) || r.nearDynamic || in.hidden && in.coarse) {
             return false;
         }
+        // Istemcide eksik kalan tek bir blok hile degildir: blok yeniden gonderilir, oyuncu sessizce geri alinir
+        heal(d.move.x, d.move.y, d.move.z, 1.8);
+        phaseBuffer++;
+        CheckConfig c = d.config(CheckType.PHASE_A);
+        if (phaseBuffer < c.pick(4, 2, 2)) {
+            d.setback(true);
+            return false;
+        }
+        phaseBuffer *= 0.75;
         return d.flag(CheckType.PHASE_A, 1, String.format(Locale.ROOT, "konum=%.1f %.1f %.1f", d.move.x, d.move.y, d.move.z));
+    }
+
+    /** Ayagin altindaki blogun icine inildi: istemcide o blok yok. Ancak surekli tekrarlanirsa isaretlenir. */
+    private void sink(MoveResult r, double nx, double ny, double nz) {
+        d.misc.skipMove();
+        advantage = 0;
+        if (excused(r)) {
+            return;
+        }
+        heal(nx, ny, nz, Math.min(3, -r.dy + 0.2));
+        d.setback(true);
+        CheckConfig c = d.config(CheckType.PHASE_A);
+        if (++sinkBuffer > c.pick(40, 25, 15)) {
+            sinkBuffer *= 0.75;
+            d.flag(CheckType.PHASE_A, 1, String.format(Locale.ROOT, "zemine inme konum=%.1f %.1f %.1f", nx, ny, nz));
+        }
+    }
+
+    /** Govdenin degdigi bloklari istemciye yeniden gonderir. */
+    private void heal(double x, double y, double z, double height) {
+        if (d.serverTick - healed < 10) {
+            return;
+        }
+        healed = d.serverTick;
+        double hw = in.halfWidth;
+        for (int bx = (int) Math.floor(x - hw); bx <= (int) Math.floor(x + hw); bx++) {
+            for (int bz = (int) Math.floor(z - hw); bz <= (int) Math.floor(z + hw); bz++) {
+                if (!d.view.loaded(bx, bz)) {
+                    continue;
+                }
+                for (int by = (int) Math.floor(y - 0.1); by <= (int) Math.floor(y + height); by++) {
+                    Block b = d.player.getWorld().getBlockAt(bx, by, bz);
+                    if (!b.isEmpty()) {
+                        d.player.sendBlockChange(b.getLocation(), b.getBlockData());
+                    }
+                }
+            }
+        }
     }
 
     // ------------------------------------------------------------------ geri tepme
@@ -809,7 +894,7 @@ public final class Movement {
     private boolean blink(Pkt p) {
         if (packetsSinceAck == 1) {
             quietBefore = emptyAcks >= 6 && p.time - emptyAckStart > emptyAcks * 35_000_000L ? p.time - emptyAckStart : 0;
-            boolean falling = airTicks > 1 && !claimedGround && last.mode == Mode.NORMAL && !last.webNear && !last.waterNear
+            boolean falling = !arriving() && airTicks > 1 && !claimedGround && last.mode == Mode.NORMAL && !last.webNear && !last.waterNear
                     && !last.nearDynamic && d.levitation.max() == 0 && d.slowFalling.max() == 0;
             if (quietBefore > 300_000_000L && falling) {
                 // Havada dusen vanilla istemci her tik hareket gonderir.

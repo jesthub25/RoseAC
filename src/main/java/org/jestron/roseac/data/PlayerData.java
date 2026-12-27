@@ -168,6 +168,7 @@ public final class PlayerData {
         safe = l.clone();
         lastGood = l.clone();
         exempt(plugin.settings().joinGrace);
+        movement.arrived();
     }
 
     public void client(int version) {
@@ -570,6 +571,7 @@ public final class PlayerData {
         safe = l.clone();
         lastGood = l.clone();
         movement.reset();
+        movement.arrived();
         building.worldChanged();
         respawned();
         exempt(20);
@@ -699,10 +701,20 @@ public final class PlayerData {
     private boolean pulling;
     private int movedTick = -100;
 
-    /** Oyun, komut ya da baska bir eklenti isinladi. Paketi islenene kadar eski yer artik gecerli degildir. */
-    public void moved() {
-        if (!pulling) {
-            movedTick = serverTick;
+    /**
+     * Oyun, komut ya da baska bir eklenti isinladi: eski yer artik gecerli degildir. Guvenli yer varis noktasi olur, yoksa
+     * varistaki ilk sapma oyuncuyu geldigi yere geri goturur, /spawn hic calismamis gibi gorunurdu.
+     *
+     * @param to varis; oyunun kendi duzeltmesinde null
+     */
+    public void moved(Location to) {
+        if (pulling) {
+            return;
+        }
+        movedTick = serverTick;
+        if (to != null && to.getWorld() != null) {
+            safe = to.clone();
+            lastGood = to.clone();
         }
     }
 
@@ -753,6 +765,10 @@ public final class PlayerData {
         }
         if (to == null || to.getWorld() != l.getWorld()) {
             return;
+        }
+        if (to.distanceSquared(l) > 400) {
+            // Hicbir sapma oyuncuyu 20 bloktan uzaga tasimaz
+            to = l;
         }
         to = to.clone();
         to.setYaw(l.getYaw());

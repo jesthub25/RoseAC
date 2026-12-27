@@ -2,7 +2,13 @@
 
 ## 1.13.1
 
-Elytra düzeltmesi: yasal uçuşta yanlış uyarı ve geri ışınlanma.
+Elytra ve `/spawn` düzeltmesi: yasal oyuncuda yanlış uyarı ve geri ışınlanma.
+
+- `/spawn`, `/hub`, `/home` gibi komutlarla aynı dünyada ışınlanan oyuncu, varışta tek bir yanlış uyarıyla eski yerine geri dönebiliyordu. Artık güvenli yer varış noktası sayılıyor
+- Phase: varışta zemini daha yüklenmemiş oyuncu "bloktan geçti" sayılıyordu. Artık işaretlenmiyor
+- Phase: istemcide eksik kalan (hayalet) blok yeniden gönderiliyor, oyuncu sessizce yerine alınıyor; uyarı yalnız tekrarlarsa çıkıyor
+- Hiçbir uyarı oyuncuyu 20 bloktan uzağa çekemez
+- Varışta yükleme ekranında bekleyen oyuncu Fly ya da Blink uyarısı almıyor
 
 - Roketle süzülürken vurunca, yerden sekerken ve roket iterken yere inince hareket yanlış hesaplanıyordu; oyuncu hile yapıyor sanılıp geri çekiliyordu
 - Tam aşağı ya da yukarı bakarken, blok kenarına sürterken ve aynı anda birden çok roket varken de aynı hata vardı

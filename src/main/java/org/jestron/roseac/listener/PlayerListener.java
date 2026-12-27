@@ -151,6 +151,7 @@ public final class PlayerListener implements Listener {
         PlayerData d = plugin.data(e.getPlayer());
         if (d != null) {
             d.respawned();
+            d.moved(e.getRespawnLocation());
         }
     }
 
@@ -163,7 +164,7 @@ public final class PlayerListener implements Listener {
     public void onTeleport(PlayerTeleportEvent e) {
         PlayerData d = plugin.data(e.getPlayer());
         if (d != null) {
-            d.moved();
+            d.moved(e.getCause() == PlayerTeleportEvent.TeleportCause.UNKNOWN ? null : e.getTo());
         }
     }
 

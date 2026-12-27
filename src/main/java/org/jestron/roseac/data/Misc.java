@@ -147,7 +147,7 @@ public final class Misc {
         if (p.flag && !d.flightAllowed && !d.isExempt() && !d.bypassed()) {
             if (d.flag(CheckType.FLY_B, 2, "izin yokken ucus paketi")) {
                 d.player.setFlying(false);
-                d.setback();
+                d.setback(true);
             }
         }
     }
