@@ -8,6 +8,7 @@ Elytra düzeltmesi: yasal uçuşta yanlış uyarı ve geri ışınlanma.
 - Tam aşağı ya da yukarı bakarken, blok kenarına sürterken ve aynı anda birden çok roket varken de aynı hata vardı
 - Süzülen ya da hızlı koşan oyuncu geri çekilecekse artık 20 bloğa kadar uzaktaki son bastığı zemine değil, sapmadan hemen önceki yerine çekiliyor
 - Yavaş düşüş etkisi yeni bitmişken süzülmek yanlış ölçülebiliyordu
+- TriggerBot kontrolü canavara vuranı ve uçarken vuranı "anında tepki verdi" sayabiliyordu
 - Eklentilerin verdiği roket itmesi (eşya kullanılmadan) tanınıyor
 
 ## 1.13.0

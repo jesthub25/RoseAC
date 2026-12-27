@@ -582,7 +582,7 @@ public final class Combat {
     private void reaction() {
         int since = Math.min(onTargetTicks, readyTicks - cooldownTicks());
         readyTicks = 0;
-        if (since < 0 || onTargetTicks > 40) {
+        if (since < 0 || onTargetTicks > 40 || !timed()) {
             return;
         }
         reactions[reactionCount % reactions.length] = since;
@@ -604,6 +604,15 @@ public final class Combat {
             d.flag(CheckType.TRIGGERBOT_A, 1, String.format(Locale.ROOT, "tepki=%.2f tik sapma=%.2f bosa-vurus=%d", mean, dev, missedSwings));
         }
         missedSwings = 0;
+    }
+
+    /**
+     * Tepki suresi yalnizca konumu izlenen bir oyuncuya karsi olculebilir: canavarda nisanin ne zaman girdigi bilinmez,
+     * ucarak gecerken de hedef nisanda bir iki tik kalir, herkes "aninda" vurmus gorunur.
+     */
+    private boolean timed() {
+        Player target = d.tracked.containsKey(lastTarget) ? d.plugin.byEntity(lastTarget) : null;
+        return target != null && !target.isGliding() && d.gliding.max() == 0 && d.move.speed() < 0.5;
     }
 
     private int cooldownTicks() {
