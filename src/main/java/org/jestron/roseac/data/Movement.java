@@ -382,7 +382,7 @@ public final class Movement {
                 return;
             }
         }
-        if (r.sunk && !r.nearDynamic && !(in.hidden && in.coarse)) {
+        if (r.sunk && !r.nearDynamic) {
             sink(r, nx, ny, nz);
             return;
         }

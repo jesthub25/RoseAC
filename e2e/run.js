@@ -608,8 +608,9 @@ async function main () {
         run(`give ${b.username} minecraft:firework_rocket 64`)
         run(`effect give ${b.username} minecraft:speed 60 2`)
         run(`effect give ${b.username} minecraft:resistance 60 4`)
+        await tp(b, 0.5, F, 0.5)
         run(`summon minecraft:pig 0.5 ${F} 6.5 {NoAI:1b,Invulnerable:1b}`)
-        run(`tp ${b.username} 0.5 ${F + 45} 0.5 0 10`)
+        const pig = await until('domuz', () => Object.values(b.entities).find(e => e.name === 'pig'), 5000)
         await until('elytra ve fisek', () => b.inventory.items().find(i => i.name === 'elytra') && b.inventory.items().find(i => i.name === 'firework_rocket'), 5000)
         await b.equip(b.inventory.items().find(i => i.name === 'elytra'), 'torso')
         await b.equip(b.inventory.items().find(i => i.name === 'firework_rocket'), 'hand')
@@ -620,10 +621,7 @@ async function main () {
         b.on('forcedMove', pulled)
         b.setControlState('forward', true)
         b.setControlState('sprint', true)
-        let pig = null
         const hit = async () => {
-          pig = pig && b.entities[pig.id] || Object.values(b.entities).find(e => e.name === 'pig')
-          if (!pig) return
           b.attack(pig)
           hits++
           // Istemci kosarken vurunca yatay hizini 0.6'ya indirir
