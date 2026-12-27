@@ -130,7 +130,7 @@ public final class MovementEngine {
         double groundTol = in.coarse ? 0.035 : 0.004;
         out.groundPossible = env.topAt(x0, z0, nx, nz, hw, in.coarse ? 0.035 : 0.01, ny - groundTol, ny + 0.004);
         out.phased = in.position && env.entered(x0, y0, z0, nx, ny, nz, hw, Math.min(in.lowHeight, 1.4), in.coarse ? 0.1 : 0.05);
-        out.sunk = out.phased && dy < 0 && !env.entered(x0, y0, z0, nx, y0, nz, hw, Math.min(in.lowHeight, 1.4), in.coarse ? 0.1 : 0.05);
+        out.sunk = in.position && dy < -0.04 && env.sunk(x0, y0, z0, nx, ny, nz, hw);
         finish(s, nx, ny, nz, walls);
         return out;
     }

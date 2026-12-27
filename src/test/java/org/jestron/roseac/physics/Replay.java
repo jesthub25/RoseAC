@@ -163,7 +163,7 @@ final class Replay {
             if (g[0] && !r.groundPossible) {
                 spoof++;
             }
-            if (r.phased) {
+            if (r.phased || r.sunk) {
                 phase++;
             }
             if (t > 0.004) {

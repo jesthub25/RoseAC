@@ -609,8 +609,8 @@ async function main () {
         run(`effect give ${b.username} minecraft:speed 60 2`)
         run(`effect give ${b.username} minecraft:resistance 60 4`)
         await tp(b, 0.5, F, 0.5)
-        run(`summon minecraft:pig 0.5 ${F} 6.5 {NoAI:1b,Invulnerable:1b}`)
-        const pig = await until('domuz', () => Object.values(b.entities).find(e => e.name === 'pig'), 5000)
+        run(`summon minecraft:husk 0.5 ${F} 6.5 {NoAI:1b,Invulnerable:1b}`)
+        const pig = await until('husk', () => Object.values(b.entities).find(e => e.name === 'husk'), 5000)
         await until('elytra ve fisek', () => b.inventory.items().find(i => i.name === 'elytra') && b.inventory.items().find(i => i.name === 'firework_rocket'), 5000)
         await b.equip(b.inventory.items().find(i => i.name === 'elytra'), 'torso')
         await b.equip(b.inventory.items().find(i => i.name === 'firework_rocket'), 'hand')
@@ -649,7 +649,7 @@ async function main () {
         } finally {
           b.removeListener('forcedMove', pulled)
           b.clearControlStates()
-          run('kill @e[type=pig]')
+          run('kill @e[type=husk]')
         }
         console.log(`      fisek ${rockets}, vurus ${hits}, en hizli ${fast.toFixed(2)} blok/tik, geri cekme ${pulls}`)
         ok(rockets > 3 && hits > 10 && fast > 0.6, label + 'elytra gercekten hizlandi ve vurdu')

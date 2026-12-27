@@ -331,6 +331,19 @@ final class Env {
                 || floorBelow(x + 0.2, y, z - 0.2, hw, 0, false) > step || floorBelow(x - 0.2, y, z + 0.2, hw, 0, false) > step;
     }
 
+    /** Ustunde durulan kesin bir kutunun icine inildi mi: baslangicta da bitiste de ayagin altinda, ust yuzu simdi ayagin ustunde. */
+    boolean sunk(double x0, double y0, double z0, double x1, double y1, double z1, double hw) {
+        double w = hw - 0.05;
+        for (int i = 0, k = 0; i < boxes; i++, k += 6) {
+            if (sure[i] && box[k + 4] > y1 + 0.05 && box[k + 4] <= y0 + 0.25 && box[k + 1] < y1 + 1
+                    && box[k] < x1 + w && box[k + 3] > x1 - w && box[k + 2] < z1 + w && box[k + 5] > z1 - w
+                    && box[k] < x0 + w && box[k + 3] > x0 - w && box[k + 2] < z0 + w && box[k + 5] > z0 - w) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Baslangicta temas edilmeyen kesin bir kutunun icine girildi mi. */
     boolean entered(double x0, double y0, double z0, double x1, double y1, double z1, double hw, double height, double e) {
         for (int i = 0, k = 0; i < boxes; i++, k += 6) {

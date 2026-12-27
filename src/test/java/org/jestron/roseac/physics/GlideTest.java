@@ -316,7 +316,7 @@ public class GlideTest {
         }
         knocks.removeIf(k -> k.certain && k.measured);
         worst = Math.max(worst, r.total());
-        walls += r.phased ? 1 : 0;
+        walls += r.phased || r.sunk ? 1 : 0;
         if (r.total() > 0.004) {
             bad++;
             if (log.length() < 3000) {
