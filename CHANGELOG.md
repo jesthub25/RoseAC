@@ -1,5 +1,27 @@
 # Değişiklikler
 
+## 1.14.0
+
+Savaş korumaları yenilendi, yanlış uyarılar milyonlarca yasal harekette tarandı.
+
+### Savaş
+
+- Reach ve Hitbox: koşan hedefin eski yerleri hesaptan çıkmıyordu, hareketli hedefe karşı ölçü çok gevşekti. Hedefin oyuncunun ekranındaki yeri artık adım adım izleniyor (ortalama belirsizlik 0.14 blok)
+- Yeni `Aim-D` (KillAura, AimAssist): hedef yön değiştirince farenin kaç tikte uyduğunu ölçer. İnsan en erken 2-3 tikte uyar, hile aynı tikte. Varsayılan olarak yalnızca bildirir (`ceza: yok`)
+- Yeni `KillAura-H`: durgun bakıştan tek tikte hedefin üstüne dönüp aynı anda vurma
+- Hitbox: vuruşlarının küçük bir bölümü kutu dışında olan hile de birikerek yakalanıyor
+- Eşyanın kendi vuruş menzili (1.21.11 `attack_range`) tanınıyor
+
+### Yanlış uyarı düzeltmeleri
+
+- AutoClicker B: sağ tıkı basılı tutup blok koymak ya da XP şişesi atmak "düzenli tıklama" sayılıyordu
+- TriggerBot: bekleme süresini iyi tutturan oyuncu işaretlenebiliyordu; erken vuruşlar artık insan belirtisi sayılıyor
+- Aim A: sinematik kamera ve yakınlaştırma modları tek başına uyarı üretmiyor
+- Aim B: tek seferlik bakış değişimi işaretlenmiyor
+- Reach ve Hitbox: 1 blokluk boşlukta sürünen oyuncunun göz yüksekliği
+- Fly ve Speed: basamağa sürterek zıplama, merdivende eğilme, bal ve slime üstünde zıplama iksiri, yavaş düşüş, havalanma, sudan karaya adım, kenarda geri tepme
+- NoFall: kenardan inerken istemcinin bir tik geç "yerdeyim" demesi
+
 ## 1.13.1
 
 Elytra ve `/spawn` düzeltmesi: yasal oyuncuda yanlış uyarı ve geri ışınlanma.

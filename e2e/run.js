@@ -345,6 +345,7 @@ async function main () {
       await tp(b, 0.5, F, 20.5, -90)
       const e = b.players[t.username].entity
       let see = e.position.clone(), goal = see.clone(), steps = 0, wait = 0, hits = 0, tried = 0, far = 0
+      let seenFor = 0, slow = 3
       const old = []
       const moved = x => { if (x.id === e.id) { goal = e.position.clone(); steps = 3 } }
       b.on('entityMoved', moved)
@@ -381,7 +382,10 @@ async function main () {
         yaw += turn; pitch = Math.max(-89, Math.min(89, pitch + lift))
         face(b, yaw, pitch)
         const d = ray(last, yaw, pitch)
-        if (--wait <= 0 && d >= 0 && d < reach && d >= only) {
+        // Insan hedefi nisanda gorup sonra tiklar
+        seenFor = d >= 0 && d < reach ? seenFor + 1 : 0
+        if (--wait <= 0 && d >= 0 && d < reach && d >= only && (hand === 'kilit' || only || seenFor > slow)) {
+          slow = 1 + Math.floor(rnd() * 5)
           b.attack(e)
           hits++; if (d > 3) far++
           // Insan bekleme suresini tam tutturamaz
@@ -578,6 +582,21 @@ async function main () {
       })
       if (b === bot || label) await legit(label + 'kosan rakiple dovus', async () => {
         ok(await duel(b, target, 30) > 8, label + 'kosan rakibe gercekten vuruldu')
+        await tp(target, -28.5, F, 28.5)
+      })
+      if (!label && b === bot && atLeast(21, 11)) await legit('eklentinin uzun menzilli silahi (attack_range)', async () => {
+        run('clear Bot')
+        await tp(target, 5, F, 20.5)
+        await tp(b, 0.5, F, 20.5, -90)
+        run('effect give Hedef minecraft:resistance 20 4')
+        run('give Bot minecraft:iron_sword[minecraft:attack_range={max_reach:5.0f}]')
+        await sleep(900)
+        await b.equip(b.inventory.items().find(i => i.name === 'iron_sword'), 'hand')
+        await sleep(400)
+        const from = target.health
+        for (let i = 0; i < 6; i++) { await lookAt(b, b.players.Hedef.entity.position.offset(0, 1.5, 0)); await sleep(80); b.attack(b.players.Hedef.entity); await sleep(700 + rnd() * 200) }
+        console.log(`      saglik ${from} -> ${target.health}`)
+        run('clear Bot')
         await tp(target, -28.5, F, 28.5)
       })
       await legit(label + 'sag tik basili: XP sisesi atma', async () => {
@@ -1040,7 +1059,7 @@ async function main () {
         bot.setControlState('left', i % 2 === 0)
         bot.setControlState('right', i % 2 === 1)
         await sleep(120)
-        await ticks(bot, 1, () => { face(bot, -90 + (i % 3), 20); bot.attack(t) })
+        await ticks(bot, 1, () => { lookAt(bot, t.position.offset(0, 0.9 + (i % 3) * 0.1, 0)); bot.attack(t) })
         await sleep(180)
       }
     })
