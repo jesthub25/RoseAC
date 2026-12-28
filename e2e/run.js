@@ -1320,7 +1320,7 @@ async function main () {
         pressed(9, 0, 0); pressed(45, 0, 0); bot.activateItem(true); pressed(45, 0, 0); pressed(9, 0, 0)
       })
     })
-    await cheat('gizli fisek, bir tik sonra geri donme', ['ElytraTarget C', 'ElytraTarget A'], () => hiddenRocket(9, async () => {
+    await cheat('gizli fisek, bir tik sonra geri donme', ['ElytraTarget C', 'ElytraTarget A'], () => hiddenRocket(16, async () => {
       await ticks(bot, 1, () => {})
       bot.setQuickBarSlot(1); bot.activateItem()
       await ticks(bot, 0, () => {})
@@ -1371,7 +1371,8 @@ async function main () {
         await sleep(400)
         await denied(45, 0, 0)
         ok(shown() === 'bos', 'tiklayarak sol ele fisek konamadi: ' + shown())
-        bot.closeWindow(bot.inventory)
+        // Imlecteki fisek eski yerine doner; 1.16 imlecteki esyayi envanter kapaninca yere atar
+        pressed(37, 0, 0)
         await sleep(700)
         const rocketAt = bot.inventory.slots.findIndex(i => i && i.name === 'firework_rocket')
         ok(count() === 64 && rocketAt >= 0, `fisekler duruyor: ${count()}`)
