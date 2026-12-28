@@ -295,7 +295,7 @@ async function main () {
   try {
     console.log(`== ${software} ${version}: sunucu aciliyor`)
     await server.start()
-    ok(server.lines.some(l => new RegExp(`RoseAC etkin: 60 kontrol, düzey ${level}`).test(l)), `eklenti acildi, duzey ${level}`)
+    ok(server.lines.some(l => new RegExp(`RoseAC etkin: 62 kontrol, düzey ${level}`).test(l)), `eklenti acildi, duzey ${level}`)
     const configFile = path.join(dir, 'plugins', 'RoseAC', 'config.yml')
     ok(/ihlal-suresi: 30d/.test(fs.readFileSync(configFile, 'utf8')) && !/saklama-gun/.test(fs.readFileSync(configFile, 'utf8')), 'eski saklama-gun ayari ihlal-suresi oldu')
     const levelFile = path.join(dir, 'plugins', 'RoseAC', 'duzeyler', level + '.yml')
@@ -322,6 +322,89 @@ async function main () {
         const h = () => { fn(i++); if (i >= n) { b.removeListener('physicsTick', h); resolve() } }
         b.on('physicsTick', h)
       })
+    }
+
+    /**
+     * Kosan rakiple yakin dovus. Rakip saga sola kosar, ziplar. Vuran onu gercek istemci gibi gorur: gelen konuma 3 tikte
+     * kayan yer. hand: 'insan' (gecikmeli, titrek, tahminli) ya da 'kilit' (hedefin yerini dogrudan okur).
+     */
+    const duel = async (b, t, seconds, { hand = 'insan', reach = 3, only = 0, speed = 0.55 } = {}) => {
+      const deg = a => a * 180 / Math.PI, wrap = a => { a %= 360; return a > 180 ? a - 360 : a < -180 ? a + 360 : a }
+      await tp(t, 3, F, 20.5)
+      await tp(b, 0.5, F, 20.5, -90)
+      const e = b.players[t.username].entity
+      let see = e.position.clone(), goal = see.clone(), steps = 0, wait = 0, hits = 0, tried = 0, far = 0
+      const old = []
+      const moved = x => { if (x.id === e.id) { goal = e.position.clone(); steps = 3 } }
+      b.on('entityMoved', moved)
+      let yaw = -90, pitch = 0, noise = 0, noiseP = 0, last = b.entity.position.clone(), before = last.clone(), flick = 0, size = 0
+      const angle = (p, q) => deg(Math.atan2(-(q.x - p.x), q.z - p.z))
+      // Ekrandaki kutuya bakis isininin uzakligi
+      const ray = (o, y, p) => {
+        const ry = y * Math.PI / 180, rp = p * Math.PI / 180, d = [-Math.sin(ry) * Math.cos(rp), -Math.sin(rp), Math.cos(ry) * Math.cos(rp)]
+        const lo = [see.x - 0.3, see.y, see.z - 0.3], hi = [see.x + 0.3, see.y + 1.8, see.z + 0.3], c = [o.x, o.y + 1.62, o.z]
+        let a = 0, z = 99
+        for (let i = 0; i < 3; i++) {
+          const u = (lo[i] - c[i]) / d[i], v = (hi[i] - c[i]) / d[i]
+          a = Math.max(a, Math.min(u, v)); z = Math.min(z, Math.max(u, v))
+        }
+        return a <= z ? a : -1
+      }
+      const tick = () => {
+        const err = wrap(angle(last, see) - yaw), flat = Math.max(0.6, Math.hypot(see.x - last.x, see.z - last.z))
+        const up = deg(-Math.atan2(see.y + 1.1 - last.y - 1.62, flat))
+        const step = 0.15
+        let turn, lift
+        if (hand === 'kilit') { turn = err; lift = up - pitch } else {
+          const p = old[Math.max(0, old.length - 4)] || see, q = old[Math.max(0, old.length - 6)] || p
+          const rate = wrap(angle(last, p) - angle(last, q)) / 2, own = wrap(angle(last, see) - angle(before, see))
+          noise = noise * 0.7 + (rnd() + rnd() + rnd() - 1.5) * 1.6
+          noiseP = noiseP * 0.7 + (rnd() + rnd() + rnd() - 1.5)
+          const off = wrap(angle(last, p) + rate * 2.5 - yaw)
+          turn = own + rate * 0.8 + off * 0.3 + noise
+          if (flick > 0) { turn += size / 3; flick-- } else if (Math.abs(off) > 15 && rnd() < 0.3) { flick = 3; size = off * (0.7 + rnd() * 0.4) }
+          lift = (up - pitch) * 0.2 + noiseP * 0.6
+        }
+        turn = Math.round(turn / step) * step; lift = Math.round(lift / step) * step
+        if (hand === 'kilit') turn = err
+        yaw += turn; pitch = Math.max(-89, Math.min(89, pitch + lift))
+        face(b, yaw, pitch)
+        const d = ray(last, yaw, pitch)
+        if (--wait <= 0 && d >= 0 && d < reach && d >= only) {
+          b.attack(e)
+          hits++; if (d > 3) far++
+          // Insan bekleme suresini tam tutturamaz
+          wait = 11 + Math.floor(rnd() * 7)
+        } else if (wait <= 0 && hand !== 'kilit' && rnd() < 0.12) { b.swingArm('right'); tried++; wait = 4 + Math.floor(rnd() * 5) }
+        b.setControlState('forward', flat > (only ? only + 0.45 : 2.5)); b.setControlState('back', flat < (only ? only + 0.1 : 1.6))
+        // Tik biter: hedef ekranda bir adim kayar
+        if (steps > 0) { see = see.plus(goal.minus(see).scaled(1 / steps)); steps-- }
+        old.push(see.clone()); if (old.length > 20) old.shift()
+        before = last
+        last = b.entity.position.clone()
+      }
+      run(`effect give ${t.username} minecraft:resistance ${seconds + 10} 4`)
+      run(`effect give ${t.username} minecraft:instant_health 1 3`)
+      b.on('physicsTick', tick)
+      try {
+        const end = Date.now() + seconds * 1000
+        while (Date.now() < end) {
+          const left = rnd() < 0.5, me = b.entity.position
+          face(t, deg(Math.atan2(-(me.x - t.entity.position.x), me.z - t.entity.position.z)), 0)
+          t.setControlState('left', left); t.setControlState('right', !left)
+          t.setControlState('back', rnd() < 0.3); t.setControlState('jump', rnd() < 0.15)
+          await sleep(200 + rnd() * speed * 1000)
+          // Alan disina cikmasinlar
+          const p = t.entity.position
+          if (Math.abs(p.x) > 24 || Math.abs(p.z) > 26) { await tp(t, 3, F, 20.5); await tp(b, 0.5, F, 20.5, -90); yaw = -90; pitch = 0; see = e.position.clone(); goal = see.clone(); steps = 0 }
+        }
+      } finally {
+        b.removeListener('physicsTick', tick)
+        b.removeListener('entityMoved', moved)
+        b.clearControlStates(); t.clearControlStates()
+      }
+      console.log(`      ${hand}: ${hits} vurus (${far} tanesi 3 bloktan uzak), ${tried} bosa`)
+      return hits
     }
 
     console.log('== Alan hazirlaniyor')
@@ -481,6 +564,22 @@ async function main () {
         }
         run('effect give Hedef minecraft:instant_health 1 3')
         await tp(target, -28.5, F, 28.5)
+      })
+      if (b === bot || label) await legit(label + 'kosan rakiple dovus', async () => {
+        ok(await duel(b, target, 30) > 8, label + 'kosan rakibe gercekten vuruldu')
+        await tp(target, -28.5, F, 28.5)
+      })
+      await legit(label + 'sag tik basili: XP sisesi atma', async () => {
+        await tp(b, 0.5, F, 20.5)
+        run(`clear ${b.username}`)
+        for (let i = 0; i < 4; i++) run(`give ${b.username} minecraft:experience_bottle 64`)
+        await sleep(800)
+        await b.equip(b.inventory.items().find(i => i.name === 'experience_bottle'), 'hand')
+        face(b, 90, 40)
+        // Istemci basili sag tikta tam 4 tikte bir kullanir ve kol sallar
+        await ticks(b, 4 * 230, k => { if (k % 4 === 0) { b.activateItem(); b.swingArm('right') } })
+        run(`clear ${b.username}`)
+        run('kill @e[type=!minecraft:player]')
       })
       await legit(label + 'canavarla dovusme', async () => {
         await tp(b, 0.5, F, 20.5)
@@ -912,6 +1011,22 @@ async function main () {
       const t = await near(3.75)
       await lookAt(bot, t.position.offset(0, 1.6, 0))
       for (let i = 0; i < 8; i++) { bot.attack(t); await sleep(650) }
+    })
+    await cheat('kosan hedefe uzaktan vurma (reach 3.2-3.6)', ['Reach A'], async () => {
+      await duel(bot, target, 25, { reach: 3.6, only: 3.15 })
+    })
+    await cheat('killaura: kosan hedefe kilitli bakis', ['Aim D', 'Aim C'], async () => {
+      await duel(bot, target, 45, { hand: 'kilit' })
+    })
+    await cheat('tek tikte donup vurma', ['KillAura H'], async () => {
+      const t = await near(2.2)
+      face(bot, -90)
+      for (let i = 0; i < 9; i++) {
+        face(bot, 20 + i * 9, 0)
+        await sleep(620)
+        await ticks(bot, 1, () => { face(bot, -90 + (i % 3), 20); bot.attack(t) })
+        await sleep(180)
+      }
     })
     await cheat('bakmadan vurma', ['Hitbox A'], async () => {
       const t = await near(2)

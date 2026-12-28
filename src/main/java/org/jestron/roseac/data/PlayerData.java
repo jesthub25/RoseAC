@@ -4,6 +4,7 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
+import org.bukkit.entity.Pose;
 import org.bukkit.inventory.ItemStack;
 import org.jestron.roseac.RoseAC;
 import org.jestron.roseac.check.CheckConfig;
@@ -101,6 +102,8 @@ public final class PlayerData {
     public boolean flightAllowed;
     public boolean inVehicle;
     public int handRaised;
+    /** Surunme, yuzme, mizrak donusu: goz yere yakin. Son goruldugu tik + gecikme payi. */
+    int lowPose = -1;
     public boolean handSlows;
     /** Oyuncuyu iten havai fiseklerin en gec bitecegi tikler. */
     private final int[] rockets = new int[10];
@@ -360,10 +363,15 @@ public final class PlayerData {
                 building.onDig(p);
                 misc.onDig(p);
                 break;
+            case INTERACT:
+                combat.rightClick();
+                break;
             case PLACE:
+                combat.rightClick();
                 building.onPlace(p);
                 break;
             case USE:
+                combat.rightClick();
                 misc.onUse(p);
                 break;
             case ACTION:
@@ -478,6 +486,10 @@ public final class PlayerData {
         }
         if (serverTick % 5 == 0) {
             sampleSlow(s);
+        }
+        Pose pose = player.getPose();
+        if (pose == Pose.SWIMMING || pose == Pose.SPIN_ATTACK || pose == Pose.FALL_FLYING) {
+            lowPose = serverTick + 10 + ping() / 50;
         }
         if (player.isHandRaised()) {
             if (handRaised == 0) {

@@ -118,6 +118,34 @@ public final class Compat {
         return i == null ? fallback : i.getValue();
     }
 
+    private static Object rangeType;
+    private static java.lang.reflect.Method rangeData;
+    private static java.lang.reflect.Method rangeMost;
+
+    static {
+        try {
+            // Paper 1.21.11+: esyaya ozel vurus menzili (attack_range); eklentilerin uzun menzilli silahlari
+            rangeType = Class.forName("io.papermc.paper.datacomponent.DataComponentTypes").getField("ATTACK_RANGE").get(null);
+            rangeData = ItemStack.class.getMethod("getData", Class.forName("io.papermc.paper.datacomponent.DataComponentType$Valued"));
+            rangeMost = Class.forName("io.papermc.paper.datacomponent.item.AttackRange").getMethod("maxReach");
+        } catch (ReflectiveOperationException | LinkageError e) {
+            rangeMost = null;
+        }
+    }
+
+    /** Eldeki esyanin kendi vurus menzili; yoksa 0. */
+    public static double attackRange(Player p) {
+        if (rangeMost == null) {
+            return 0;
+        }
+        try {
+            Object r = rangeData.invoke(p.getInventory().getItemInMainHand(), rangeType);
+            return r == null ? 0 : ((Number) rangeMost.invoke(r)).doubleValue();
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return 0;
+        }
+    }
+
     /** Efekt gucu + 1; yoksa 0. */
     public static int amplifier(Player p, PotionEffectType t) {
         if (t == null) {

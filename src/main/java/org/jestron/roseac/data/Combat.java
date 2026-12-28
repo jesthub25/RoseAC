@@ -85,6 +85,20 @@ public final class Combat {
     private final int[] reactions = new int[24];
     private int reactionCount;
     private int missedSwings;
+    private int earlyHits;
+
+    // Hedefin yon degisimine tepki
+    private final AimTrack aim = new AimTrack();
+    private int aimed = -1;
+    private final double[] shares = new double[6];
+    private final double[] proofs = new double[6];
+    private int measures;
+    /** Son olcum insandan hizli bir tepki gosterdi mi: tek basina kesin olmayan bakis belirtilerini dogrular. */
+    private boolean mechanical;
+    private double turnBuffer;
+    private long moveGap;
+    /** Bu tikte sag tik yapildi: ardindan gelen kol sallama vurus denemesi degildir. */
+    private boolean clickedRight;
 
     Combat(PlayerData d) {
         this.d = d;
@@ -102,6 +116,11 @@ public final class Combat {
 
     public boolean denies(int entity) {
         return d.serverTick <= denyAllUntil || entity == denied && d.serverTick <= deniedUntil;
+    }
+
+    /** Blok koyma, esya kullanma, varlikla etkilesim: istemci bunlarda da kol sallar (basili tutunca tam 4 tikte bir). */
+    void rightClick() {
+        clickedRight = true;
     }
 
     private void deny(int entity, boolean block, int ticks) {
@@ -170,7 +189,7 @@ public final class Combat {
     private double eyeRange() {
         // 1.20.5 oncesi istemci yaratici modda 6 bloktan vurur
         double base = d.player.getGameMode() == GameMode.CREATIVE ? d.protocol < 766 ? 6 : 5 : 3;
-        return Math.max(base, Compat.attribute(d.player, Compat.ENTITY_RANGE, base));
+        return Math.max(Math.max(base, Compat.attribute(d.player, Compat.ENTITY_RANGE, base)), Compat.attackRange(d.player));
     }
 
     private void measure(Pkt p) {
@@ -182,8 +201,7 @@ public final class Combat {
         if (target == null || target.isInsideVehicle() || target.isSleeping()) {
             return;
         }
-        t.advance(d.acked, d.clientTick, p.time);
-        Box feet = t.possible(d.acked, d.clientTick, p.time);
+        Box feet = t.possible(d.acked, p.time);
         if (feet == null) {
             return;
         }
@@ -284,7 +302,7 @@ public final class Combat {
 
     /** Istemcinin o an kullaniyor olabilecegi goz yukseklikleri. */
     double[] eyes() {
-        double[] e = d.gliding.max() > 0 || d.movement.last.waterNear ? LYING
+        double[] e = d.gliding.max() > 0 || d.movement.last.waterNear || d.serverTick <= d.lowPose ? LYING
                 : d.sneaking || d.clientTick - d.sneakOff <= 4 ? SNEAKING : STANDING;
         if (d.scale == 1) {
             return e;
@@ -317,12 +335,18 @@ public final class Combat {
     /** Hareket paketi uygulanmadan hemen once: bekleyen vuruslar iki bakisla birden degerlendirilir. */
     void beforeMove(Pkt p) {
         float yaw = p.hasRot ? p.yaw : d.move.yaw, pitch = p.hasRot ? p.pitch : d.move.pitch;
+        long gap = p.time - lastMoveTime;
         if (!hits.isEmpty()) {
             for (Hit h : hits) {
                 resolve(h, yaw, pitch);
             }
+            // Istemci takilmadan isliyorsa bir tikte tek kare degil, en az iki uc kare gecer
+            if (gap > 30_000_000L && gap < 75_000_000L && moveGap > 30_000_000L && moveGap < 75_000_000L) {
+                locked(hits.get(0), yaw, pitch);
+            }
             hits.clear();
         }
+        moveGap = gap;
         if (attackedSinceMove && !d.bypassed()) {
             if (!swung) {
                 swingBuffer++;
@@ -352,6 +376,7 @@ public final class Combat {
         }
         attackedSinceMove = false;
         swung = false;
+        clickedRight = false;
         lastMoveTime = p.time;
         if (p.hasRot) {
             look(p.yaw, p.pitch);
@@ -359,6 +384,7 @@ public final class Combat {
             lastDeltaYaw = 0;
             lastDeltaPitch = 0;
         }
+        track(yaw);
         aimAtTarget(yaw, pitch);
     }
 
@@ -384,7 +410,8 @@ public final class Combat {
             if (close) {
                 return;
             }
-            boxBuffer++;
+            // Kutunun ucuna denk gelen iska yarim sayilir: kutusunu buyuten hile de, hic bakmayan da birikir
+            boxBuffer += looksAt(h, yaw, pitch, 0.1) || looksAt(h, h.yaw, h.pitch, 0.1) ? 0.6 : 1;
             CheckConfig cfg = d.config(CheckType.HITBOX_A);
             if (boxBuffer >= cfg.pick(8, 4, 2)) {
                 boxBuffer *= 0.7;
@@ -394,7 +421,7 @@ public final class Combat {
             }
             return;
         }
-        boxBuffer = Math.max(0, boxBuffer - 0.4);
+        boxBuffer = Math.max(0, boxBuffer - 0.12);
         if (best > h.reach + h.slack) {
             reachBuffer++;
             CheckConfig cfg = d.config(CheckType.REACH_A);
@@ -522,13 +549,84 @@ public final class Combat {
         if (a < 0.0085) {
             gcdBuffer++;
             CheckConfig c = d.config(CheckType.AIM_A);
-            if (gcdBuffer > c.pick(80, 45, 30)) {
+            // Sinematik kamera ve yakinlastirma modlari da fare adimini bozar: tepki olcumu dogrulamadan isaretlenmez
+            if (gcdBuffer > c.pick(80, 45, 30) && mechanical) {
                 gcdBuffer *= 0.6;
                 d.flag(CheckType.AIM_A, 1, String.format(Locale.ROOT, "adim=%.5f", a));
             }
         } else {
             gcdBuffer = Math.max(0, gcdBuffer - 3);
         }
+    }
+
+    /** Durgun bakistan tek tikte hedefin ustune donup ayni tikte vurma. Insanin donusu hizlanir, yavaslar, sonra tiklar. */
+    private void locked(Hit h, float yaw, float pitch) {
+        double turn = Math.abs(wrap(yaw - h.yaw));
+        boolean sudden = turn > 35 && Math.abs(lastDeltaYaw) < 5 && d.serverTick > turnedUntil && !looksAt(h, h.yaw, h.pitch, 0.3) && looksAt(h, yaw, pitch, 0);
+        if (!sudden) {
+            turnBuffer = Math.max(0, turnBuffer - 0.15);
+            return;
+        }
+        turnBuffer++;
+        CheckConfig c = d.config(CheckType.KILLAURA_H);
+        if (turnBuffer >= c.pick(6, 4, 3)) {
+            turnBuffer *= 0.6;
+            denyNext(d.flag(CheckType.KILLAURA_H, 1, String.format(Locale.ROOT, "tek tikte donus=%.0f onceki=%.1f", turn, Math.abs(lastDeltaYaw))));
+        }
+    }
+
+    /** Hedefin beklenmedik hareketine farenin kac tikte uydugunu surekli olcer. */
+    private void track(float yaw) {
+        Tracked t = lastTarget < 0 || !recentAttack(60) ? null : d.tracked.get(lastTarget);
+        if (t == null || !t.shown() || d.bypassed() || d.isExempt() || d.inVehicle || d.gliding.max() > 0 || d.serverTick <= turnedUntil) {
+            aim.cut();
+            return;
+        }
+        if (aimed != lastTarget) {
+            aimed = lastTarget;
+            aim.cut();
+        }
+        aim.feed(d.move.x, d.move.z, t.shownX(), t.shownZ(), yaw);
+        if (!aim.full() || !aim.measure()) {
+            return;
+        }
+        mechanical = aim.early > 0.2 && aim.sure > 2.5;
+        shares[measures % shares.length] = aim.early;
+        proofs[measures % proofs.length] = aim.sure;
+        measures++;
+        CheckConfig c = d.config(CheckType.AIM_D);
+        int used = verdict(shares, proofs, measures, c.pick(15, 12, 10), c.pick(10, 8, 7));
+        if (used > 0) {
+            double share = 0;
+            for (int i = 1; i <= used; i++) {
+                share += shares[(measures - i) % shares.length] / used;
+            }
+            measures = 0;
+            d.flag(CheckType.AIM_D, 2, String.format(Locale.ROOT, "hedefe aninda uyma=%%%.0f (insan ~%%0) olcum=%d", 100 * Math.min(1, share), used));
+        }
+    }
+
+    /**
+     * @return karar icin yeten olcum sayisi (1, 3 ya da 6); yetmiyorsa 0
+     */
+    static int verdict(double[] shares, double[] proofs, int measures, double alone, double together) {
+        int n = shares.length, last = (measures - 1) % n;
+        if (shares[last] > 0.4 && proofs[last] > alone) {
+            return 1;
+        }
+        for (int k = 3; k <= 6 && k <= measures; k += 3) {
+            double share = 0, proof = 0, low = 9;
+            for (int i = 1; i <= k; i++) {
+                int at = (measures - i) % n;
+                share += shares[at] / k;
+                proof += proofs[at];
+                low = Math.min(low, shares[at]);
+            }
+            if (share > 0.3 && low > 0.1 && proof / Math.sqrt(k) > together) {
+                return k;
+            }
+        }
+        return 0;
     }
 
     private void aimAtTarget(float yaw, float pitch) {
@@ -538,11 +636,11 @@ public final class Combat {
             return;
         }
         Tracked t = d.tracked.get(lastTarget);
-        double[] c = t == null ? null : t.centre(d.clientTick);
-        if (c == null) {
+        if (t == null || !t.shown()) {
             onTargetTicks = 0;
             return;
         }
+        double[] c = {t.shownX(), t.shownY(), t.shownZ()};
         double ex = d.move.x, ez = d.move.z;
         double dx = c[0] - ex, dz = c[2] - ez;
         double flat = Math.sqrt(dx * dx + dz * dz);
@@ -580,8 +678,12 @@ public final class Combat {
 
     /** Vurus bekleme suresi doldugunda ve nisan hedefe girdiginde kac tikte tepki verildigi. */
     private void reaction() {
-        int since = Math.min(onTargetTicks, readyTicks - cooldownTicks());
+        int wait = readyTicks - cooldownTicks(), since = Math.min(onTargetTicks, wait);
         readyTicks = 0;
+        if (wait < 0 && wait > -8 && onTargetTicks > 0) {
+            // Bekleme dolmadan vurmak insan isidir; hile hep tam dolunca vurur
+            earlyHits++;
+        }
         if (since < 0 || onTargetTicks > 40 || !timed()) {
             return;
         }
@@ -600,10 +702,11 @@ public final class Combat {
         }
         double dev = Math.sqrt(var / reactions.length);
         CheckConfig c = d.config(CheckType.TRIGGERBOT_A);
-        if (mean < c.pick(0.6, 1.0, 1.4) && dev < c.pick(0.5, 0.8, 1.0) && missedSwings <= 1) {
+        if (mean < c.pick(0.6, 1.0, 1.4) && dev < c.pick(0.5, 0.8, 1.0) && missedSwings <= 1 && earlyHits <= 1) {
             d.flag(CheckType.TRIGGERBOT_A, 1, String.format(Locale.ROOT, "tepki=%.2f tik sapma=%.2f bosa-vurus=%d", mean, dev, missedSwings));
         }
         missedSwings = 0;
+        earlyHits = 0;
     }
 
     /**
@@ -624,7 +727,9 @@ public final class Combat {
 
     void onSwing(Pkt p) {
         swung = true;
-        if (d.building.digging() || d.bypassed()) {
+        boolean right = clickedRight && !attackedSinceMove;
+        clickedRight = false;
+        if (right || d.building.digging() || d.bypassed()) {
             lastClickTick = -1000;
             return;
         }
@@ -712,6 +817,8 @@ public final class Combat {
         clickBuffer = 0;
         gcdBuffer = 0;
         lockBuffer = 0;
+        turnBuffer = 0;
+        measures = 0;
         cpsBuffer = 0;
         patternBuffer = 0;
     }

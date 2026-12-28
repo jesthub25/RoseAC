@@ -38,6 +38,7 @@ public final class MovementEngine {
     /** Degerlendirilen aday tike yerde mi basliyor. */
     private boolean evalGround;
     private boolean hopWall;
+    private double pushed;
     /** Suzulme bir engelin yaninda basliyor: onceki tikte ona carpmis olabilir. */
     private boolean besideWall;
     private double speedBefore;
@@ -73,10 +74,17 @@ public final class MovementEngine {
         tolV = 0.0005 + in.extraV;
         if (in.hidden) {
             tolH += in.coarse ? 0.07 : 0.002;
-            tolV += in.coarse ? 0.035 : 0.002;
+            tolV += in.coarse ? in.position ? 0.035 : 0.065 : 0.002;
         } else if (!in.position) {
             tolH += in.coarse ? 0.031 : 0.001;
             tolV += in.coarse ? 0.031 : 0.001;
+        }
+        if (in.hidden && in.coarse && (env.lavaNear || env.waterNear)) {
+            // Sivida gizli kalan tiklerde yuzme her tik 0.04 kaldirir
+            tolV += 0.04;
+        }
+        if (in.hidden && !in.levitation.isEmpty()) {
+            tolV += 0.04;
         }
         if (s.carry > 0) {
             tolH += s.carry;
@@ -93,7 +101,8 @@ public final class MovementEngine {
         downAny = env.floorBelow(x0, y0, z0, hw, edge, false);
         upSure = env.ceilingAbove(x0, y0 + in.lowHeight, z0, hw, -edge, true);
         upAny = env.ceilingAbove(x0, y0 + in.tallHeight, z0, hw, edge, false);
-        stepTop = dy <= in.stepHeight + 0.001 && env.topAt(nx, nz, nx, nz, hw, 0.001, ny - 0.002, ny + 0.002);
+        stepTop = dy <= in.stepHeight + 0.001 && env.topAt(nx, nz, nx, nz, hw, 0.001, ny - 0.002, ny + 0.002)
+                || !in.position && in.coarse && env.topAt(nx, nz, nx, nz, hw, 0.03, ny - 0.035, ny + 0.035);
         int walls = env.walls(nx, ny, nz, hw, in.tallHeight, 0.08);
         hopWall = (env.waterNear || env.lavaNear) && env.near(nx, ny, nz, hw + 0.4, in.tallHeight);
         out.nearWall = walls != 0;
@@ -124,11 +133,15 @@ public final class MovementEngine {
             }
         }
         out.knocksUsed = bestKnocks;
+        pushed = bestKnocks > 0 ? knocks.get(bestKnocks - 1).horizontal() : 0;
         out.slowH = Math.max(0, bestSlow - best);
         out.floorEnd = env.floorBelow(nx, ny, nz, hw, 0.001, false);
         out.floor = Math.min(downAny, out.floorEnd);
         double groundTol = in.coarse ? 0.035 : 0.004;
-        out.groundPossible = env.topAt(x0, z0, nx, nz, hw, in.coarse ? 0.035 : 0.01, ny - groundTol, ny + 0.004);
+        out.groundPossible = env.topAt(x0, z0, nx, nz, hw, in.coarse ? 0.035 : 0.01, ny - groundTol, ny + (in.coarse && !in.position ? 0.035 : 0.004))
+                // Kenardan inerken basarisiz adim denemesi istemciye bir tik daha "yerdeyim" dedirtir; dusme mesafesi daha baslamamistir
+                || dy < 0 && downAny < -dy - 1.0E-4
+                || (s.ground || s.groundMaybe) && dy < 0 && (dy > -0.1 || bestKnocks > 0 && dy > -0.4);
         out.phased = in.position && env.entered(x0, y0, z0, nx, ny, nz, hw, Math.min(in.lowHeight, 1.4), in.coarse ? 0.1 : 0.05);
         out.sunk = in.position && dy < -0.04 && env.sunk(x0, y0, z0, nx, ny, nz, hw);
         finish(s, nx, ny, nz, walls);
@@ -158,8 +171,23 @@ public final class MovementEngine {
             if (in.rockets > 0) {
                 rocketed(s, vx, vy, vz, applied);
             }
-            if (in.hidden && Math.abs(vy) < 0.032) {
-                candidate(s, vx, (vy - in.gravity) * 0.98, vz, applied);
+            if (s.pend != 0) {
+                candidate(s, vx, s.pend + vy, vz, applied);
+            }
+            if (in.hidden) {
+                // Tepe noktasinda birkac tik ust uste esigin altinda kalabilir: gizli yol birikir
+                double off = s.pend, v = vy, w = vy;
+                for (int h = 0; h < 3 && Math.abs(off + v) < 0.032; h++) {
+                    off += v;
+                    v = (v - in.gravity) * 0.98;
+                    candidate(s, vx, v, vz, applied);
+                    if (h > 0 || s.pend != 0) {
+                        candidate(s, vx, off + v, vz, applied);
+                    }
+                }
+                if (in.slowFallMaybe && Math.abs(w) < 0.032) {
+                    candidate(s, vx, (w - 0.01) * 0.98, vz, applied);
+                }
             }
             if (replaced) {
                 break;
@@ -241,6 +269,10 @@ public final class MovementEngine {
                     jump(s, vx, vy, vz, accel, fr * 0.91, power);
                     if (env.honeyFloor) {
                         jump(s, vx, vy, vz, accel, fr * 0.91, power * 0.5);
+                        if (power > 0.43) {
+                            // Bal yalnizca temel gucu yariya indirir, iksirin payi tam kalir
+                            jump(s, vx, vy, vz, accel, fr * 0.91, power - 0.21);
+                        }
                     }
                 }
             }
@@ -252,7 +284,14 @@ public final class MovementEngine {
     }
 
     private void jump(MoveState s, double vx, double vy, double vz, double accel, double inertia, double power) {
-        double y = Math.max(power, vy);
+        leap(s, vx, Math.max(power, vy), vz, accel, inertia);
+        if (vy > power) {
+            // 1.20.6 ve oncesi ziplama yukari hizi (slime, itme) korumaz, yerine gecer
+            leap(s, vx, power, vz, accel, inertia);
+        }
+    }
+
+    private void leap(MoveState s, double vx, double y, double vz, double accel, double inertia) {
         if (in.sprintMaybe) {
             double r = Math.toRadians(s.yaw);
             land(vx - Math.sin(r) * 0.2, y, vz + Math.cos(r) * 0.2, accel, inertia, true);
@@ -411,6 +450,11 @@ public final class MovementEngine {
     }
 
     // ------------------------------------------------------------------ puanlama
+
+    /** Yolda ayaktan yuksek bir engel var: istemci ona adim atmayi dener. */
+    private boolean ledge(MoveState s, double nx, double nz) {
+        return env.near((s.x + nx) / 2, s.y + 0.32, (s.z + nz) / 2, in.halfWidth + Math.max(Math.abs(dx), Math.abs(dz)) + 0.1, 1.5);
+    }
 
     /** Noktanin [0,b] araligina uzakligi: duvar, kenar gibi yavaslatan her sey bu araliga duser. */
     private static double outside(double d, double b) {
@@ -592,7 +636,7 @@ public final class MovementEngine {
             Mode mode = hMode[i];
             double free = hFree[i];
             // Konum paketi yoksa gercek hareket esigin altinda kalmistir; beklenen degerle devam edilir.
-            double my = in.position ? dy : Math.abs(hExpect[i]) < 0.032 ? hExpect[i] : 0;
+            double my = in.position ? dy : Math.abs(hExpect[i]) < (in.hidden && in.coarse ? 0.064 : 0.032) ? hExpect[i] : 0;
             double mx = dx, mz = dz;
             boolean clippedDown = free < 0 && (hStep[i] || my > free + 1.0E-5 && (my <= -downAny + 1.0E-3 || downAny < 1.0E-3) && downAny + free <= 1.0E-4);
             boolean clippedUp = free > 0 && my < free - 1.0E-5 && upAny < free + 1.0E-4;
@@ -601,7 +645,7 @@ public final class MovementEngine {
             }
             if (mode == Mode.WATER || mode == Mode.LAVA) {
                 fluidNext(s, mx, my, mz, hInertia[i], mode, walls);
-                if (my < 0 && Math.abs(my + downAny) < 1.0E-3 || my <= 0 && surfaceEnd || my > 0 && Math.abs(my - upAny) < 1.0E-3) {
+                if (my < 0 && Math.abs(my + downAny) < 1.0E-3 || surfaceEnd || my > 0 && Math.abs(my - upAny) < 1.0E-3) {
                     fluidNext(s, mx, 0, mz, hInertia[i], mode, walls);
                 }
                 if (downAny < 0.1 || surfaceEnd) {
@@ -629,7 +673,7 @@ public final class MovementEngine {
                 continue;
             }
             if (clippedDown) {
-                boolean certain = hStep[i] ? surfaceEnd : downSure - downAny < 1.0E-4 && Math.abs(my + downSure) < 1.0E-3 + (in.position ? 0 : 0.03);
+                boolean certain = hStep[i] ? surfaceEnd : downSure - downAny < 1.0E-4 && Math.abs(my + downSure) < (in.position ? in.hidden ? 1.0E-3 : 1.0E-5 : 0.03);
                 groundSure |= certain && hOff[i] <= best + 1.0E-4 && !env.dynamic && !(hStep[i] && free >= 0);
                 groundMaybe = true;
             }
@@ -647,10 +691,14 @@ public final class MovementEngine {
                 // Carptigi varsayilan blok istemcide olmayabilir (patlama, yeni kirilan blok): hizini koruyan ihtimal de surer.
                 next(s, mx, my, mz, hInertia[i], mode);
             }
-            if (free < 0 && !clippedDown && wasGround && Math.abs(my - free) < 1.0E-4 && downAny < -free - 1.0E-4) {
+            if (free < 0 && !clippedDown && Math.abs(my - free) < 1.0E-4 && (downAny < -free - 1.0E-4 || wasGround && my > -0.1)) {
                 // Basamak denemesiyle destekten cikis: kayan nokta farki istemcide "yere degdi" sayilabilir.
                 next(s, mx, 0, mz, hInertia[i], mode);
                 groundMaybe = true;
+            }
+            if (free > 0.3 && !clippedUp && wasGround && Math.abs(my - free) < 1.0E-3 && ledge(s, nx, nz)) {
+                // Basamaga surterek ziplama: adim denemesindeki yuvarlama hatasi istemcide "tavana carpti" sayilir
+                next(s, mx, 0, mz, hInertia[i], mode);
             }
             if (clippedDown && (env.slime || env.bed)) {
                 if (env.slime) {
@@ -673,16 +721,22 @@ public final class MovementEngine {
             next(s, dx, dy, dz, 0.91, Mode.NORMAL);
         }
         // Suzulme bitmis de olabilir surmus de: zemin surtunmesi kesin sayilmaz
-        s.ground = groundSure && !in.glideMaybe && !(groundMaybe && multiGround());
+        // Merdivende egilen oyuncunun dikey hizi sifirdir: zemine degse de istemci yerde sayilmaz
+        s.ground = groundSure && !in.glideMaybe && in.levitation.isEmpty() && !env.climbMaybe && !(groundMaybe && multiGround());
         s.groundMaybe = groundSure || groundMaybe || out.groundPossible && dy <= 0.001 && env.dynamic;
-        if (in.coarse && (in.hidden || !in.position) && env.floorBelow(nx, ny, nz, hw, 0.03, false) < 0.035) {
+        if (in.coarse && (in.hidden || !in.position) && (env.floorBelow(nx, ny, nz, hw, 0.03, false) < 0.035
+                || env.topAt(nx, nz, nx, nz, hw, 0.03, ny - 0.035, ny + 0.035))) {
             s.groundMaybe = true;
         }
         if (in.sneakMaybe && (wasGround || s.groundMaybe) && env.edgeNear(nx, ny, nz, hw, in.stepHeight)) {
             // Kenarda egilirken konum kisalir ama hiz korunur.
             s.carry = Math.max(s.carry, out.speed() < speedBefore * 0.6 ? Math.max(speedBefore, in.walkSpeed * 0.5) : in.walkSpeed * 0.5);
+            if (out.knocksUsed > 0) {
+                s.carry = Math.max(s.carry, pushed);
+            }
             s.carryTicks = 3;
         }
+        s.pend = in.position || !in.coarse ? 0 : Math.max(-0.032, Math.min(0.032, s.pend + out.expectedY));
         s.x = nx;
         s.y = ny;
         s.z = nz;
@@ -725,10 +779,9 @@ public final class MovementEngine {
             }
         }
         if (plain) {
-            if (!in.slowFallSure || y > 0) {
-                s.add(x * inertia, (y - in.gravity) * 0.98, z * inertia);
-            }
-            if (in.slowFallMaybe && y <= 0.0801) {
+            // Yavas dusus surume gore tikin basindaki ya da sonundaki hiza bakar; tirmanma ve carpma ikisini ayirir
+            s.add(x * inertia, (y - in.gravity) * 0.98, z * inertia);
+            if (in.slowFallMaybe) {
                 s.add(x * inertia, (y - 0.01) * 0.98, z * inertia);
             }
         }
@@ -738,6 +791,9 @@ public final class MovementEngine {
         double keep = mode == Mode.WATER ? 0.8 : 0.5;
         double sink = mode == Mode.WATER ? 0.005 : 0.02;
         s.add(x * inertia, y * keep - sink, z * inertia);
+        if (in.slowFallMaybe) {
+            s.add(x * inertia, y * keep - sink / 8, z * inertia);
+        }
         if (mode == Mode.WATER) {
             if (in.sprintMaybe) {
                 s.add(x * 0.8, y * keep - sink, z * 0.8);

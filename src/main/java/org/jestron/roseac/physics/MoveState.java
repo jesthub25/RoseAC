@@ -19,6 +19,8 @@ public final class MoveState {
 
     /** Eski istemcide gizli hareketten sonra kalan bir tiklik belirsizlik. */
     double carry;
+    /** Konumu gonderilmemis (esigin altinda kalan) dikey yol. */
+    double pend;
     int carryTicks;
 
     final double[] vx = new double[MAX];
@@ -49,6 +51,7 @@ public final class MoveState {
         ground = false;
         groundMaybe = true;
         carry = 0;
+        pend = 0;
     }
 
     /** Kontrol edilmeyen bir hareketi izler: hiz gercek yer degistirmeden alinir. */
@@ -65,6 +68,7 @@ public final class MoveState {
         ground = false;
         groundMaybe = true;
         carry = 0;
+        pend = 0;
     }
 
     public void resetVelocity() {

@@ -351,6 +351,16 @@ KillAura-G:
   bildirim-vl: 2
   dakikada-azalma: 2.1
 
+# Bakışı durgunken tek tikte (0.05 sn) hedefin üstüne dönüp aynı anda vurma
+KillAura-H:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 7
+  bildirim-vl: 2
+  dakikada-azalma: 2.1
+
 # Sahte kritik (küçük zıplama paketleri)
 Criticals-A:
   aktif: true
@@ -390,6 +400,17 @@ Aim-C:
   ceza-vl: 9
   bildirim-vl: 2
   dakikada-azalma: 2.1
+
+# KillAura ve AimAssist: hedef yön değiştirince fare insandan hızlı uyuyor. İnsan gözüyle görüp eliyle düzeltir, en az
+# 2-3 tik gecikir; hile aynı tikte uyar. Karar için 20 saniye ile 2 dakika arası dövüş ister. Ceza istersen: ceza: kick
+Aim-D:
+  aktif: true
+  engelle: false
+  seviye: orta
+  ceza: yok
+  ceza-vl: 8
+  bildirim-vl: 2
+  dakikada-azalma: 0.4
 
 # CPS sınırı
 AutoClicker-A:

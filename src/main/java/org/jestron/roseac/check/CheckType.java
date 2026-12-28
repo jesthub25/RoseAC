@@ -41,10 +41,12 @@ public enum CheckType {
     KILLAURA_E("KillAura", "E", Category.SAVAS, false, "kick", 15, 3, 3, "Hareketten hemen sonra vurma (paket sırası)"),
     KILLAURA_F("KillAura", "F", Category.SAVAS, true, "kick", 12, 2, 3, "Vuruş için ani dönüp geri bakma"),
     KILLAURA_G("KillAura", "G", Category.SAVAS, true, "kick", 12, 2, 3, "Envanter tıklarken vurma"),
+    KILLAURA_H("KillAura", "H", Category.SAVAS, true, "kick", 12, 2, 3, "Tek tikte dönüp hedefe kilitlenerek vurma"),
     CRITICALS_A("Criticals", "A", Category.SAVAS, true, "kick", 12, 2, 3, "Sahte kritik (küçük zıplama paketleri)"),
     AIM_A("Aim", "A", Category.SAVAS, false, "yok", 20, 3, 3, "Fare hassasiyetine uymayan bakış"),
     AIM_B("Aim", "B", Category.SAVAS, false, "kick", 10, 2, 2, "İmkânsız bakış değişimi (360 derece sarması)"),
     AIM_C("Aim", "C", Category.SAVAS, false, "yok", 15, 3, 3, "Hedefin merkezine kilitlenen bakış"),
+    AIM_D("Aim", "D", Category.SAVAS, false, "yok", 10, 2, 0.5, "Hedefin yön değişimine insandan hızlı uyma (KillAura, AimAssist)"),
     AUTOCLICKER_A("AutoClicker", "A", Category.SAVAS, true, "yok", 30, 3, 6, "CPS sınırı"),
     AUTOCLICKER_B("AutoClicker", "B", Category.SAVAS, false, "yok", 15, 2, 2, "İnsan dışı düzenli tıklama"),
 

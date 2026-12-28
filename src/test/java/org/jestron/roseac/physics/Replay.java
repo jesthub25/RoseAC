@@ -10,6 +10,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.Reader;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -106,6 +107,8 @@ final class Replay {
         int gap = 0;
         boolean hidden = false;
         double[] off = new double[3];
+        int[] effects = null, before, old = new int[4];
+        int changed = 0, attacks = 0;
         for (int i = 0; i < ticks.size(); i++) {
             String[] p = ticks.get(i);
             int type = Integer.parseInt(p[1]);
@@ -113,6 +116,26 @@ final class Replay {
             walk = p[8].equals("0") ? 0 : walk + 1;
             sneak = p[9].equals("1") ? 0 : sneak + 1;
             sneakFor = p[9].equals("1") ? sneakFor + 1 : 0;
+            // Iksirler, vurus ve geri tepme: hiz ziplama yavas-dusus havalanma vurus x y z
+            if (p.length > 18) {
+                before = effects == null ? new int[4] : effects;
+                int[] now = new int[4];
+                for (int e = 0; e < 4; e++) {
+                    now[e] = Integer.parseInt(p[11 + e]);
+                }
+                if (effects == null || !Arrays.equals(now, effects)) {
+                    changed = 0;
+                    old = before;
+                }
+                effects = now;
+                changed++;
+                attacks += Integer.parseInt(p[15]);
+                if (!p[16].equals("-")) {
+                    Knock k = new Knock(Double.parseDouble(p[16]), Double.parseDouble(p[17]), Double.parseDouble(p[18]), true, 0, 0, true);
+                    k.possible = true;
+                    knocks.add(k);
+                }
+            }
             if (type < 0) {
                 gap++;
                 hidden = true;
@@ -148,11 +171,31 @@ final class Replay {
             in.sneakMaybe = sneak <= 2;
             in.sneakSure = sneakFor > 3;
             in.jumps.add((double) 0.42f);
+            if (effects != null) {
+                int[] prev = changed <= 3 ? old : effects;
+                in.walkSpeed = 0.1 * (1 + 0.2 * Math.max(effects[0], prev[0]));
+                for (int j = 1; j <= Math.max(effects[1], prev[1]); j++) {
+                    in.jumps.add(0.42f + 0.1 * j);
+                }
+                in.slowFallMaybe = effects[2] + prev[2] > 0;
+                in.slowFallSure = effects[2] > 0 && prev[2] > 0;
+                if (effects[3] + prev[3] > 0) {
+                    in.levitation.add(effects[3]);
+                    if (prev[3] != effects[3]) {
+                        in.levitation.add(prev[3]);
+                    }
+                }
+                in.attacks = attacks;
+                attacks = 0;
+            }
             in.coarse = coarse;
             in.position = pos;
             in.hidden = hidden;
             MoveResult r = engine.move(s, in, world, n[0], n[1], n[2], knocks);
             hidden = !pos;
+            for (int k = 0; k < r.knocksUsed && !knocks.isEmpty(); k++) {
+                knocks.remove(0);
+            }
             gap = 0;
             moves++;
             double t = r.total();
@@ -162,9 +205,15 @@ final class Replay {
             maxAdvantage = Math.max(maxAdvantage, advantage);
             if (g[0] && !r.groundPossible) {
                 spoof++;
+                if (verbose) {
+                    System.out.printf("  tik %d SAHTEYER d=(%.4f %.4f %.4f) zem=%.4f%n", i, r.dx, r.dy, r.dz, r.floor);
+                }
             }
             if (r.phased || r.sunk) {
                 phase++;
+                if (verbose) {
+                    System.out.printf("  tik %d DUVAR sunk=%s d=(%.4f %.4f %.4f)%n", i, r.sunk, r.dx, r.dy, r.dz);
+                }
             }
             if (t > 0.004) {
                 flags++;

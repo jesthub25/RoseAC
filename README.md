@@ -26,7 +26,7 @@ Aynı anda ikinci bir anticheat çalıştırma; ikisi de geri çekerse oyuncular
 | `orta` | Çoğu sunucu (önerilen) | 25 / 12 | 22 |
 | `zor` | PvP ve yarışma. Küçük hileleri de yakalar, ceza çabuk gelir | 15 / 7 | 18 |
 
-Her düzeyin 60 koruması ayrı ayrı `duzeyler/basit.yml`, `orta.yml`, `zor.yml` içinde ayarlanır. Kendi düzeyin için birini kopyala (`duzeyler/benim.yml`), yenile ve `/roseac duzey benim` yaz.
+Her düzeyin 62 koruması ayrı ayrı `duzeyler/basit.yml`, `orta.yml`, `zor.yml` içinde ayarlanır. Kendi düzeyin için birini kopyala (`duzeyler/benim.yml`), yenile ve `/roseac duzey benim` yaz.
 
 ## Neleri yakalar
 

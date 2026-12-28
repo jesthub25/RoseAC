@@ -52,7 +52,7 @@ konular:
     renk: YELLOW
     ozet:
       - "&7Basit, orta ve zor hazır ayarlar."
-      - "&7Tek tıkla 60 korumanın hepsi değişir."
+      - "&7Tek tıkla 62 korumanın hepsi değişir."
     adimlar:
       - ad: "&a&lBasit"
         simge: LIME_DYE
@@ -550,7 +550,7 @@ konular:
     simge: DIAMOND_SWORD
     renk: PURPLE
     ozet:
-      - "&760 korumanın her biri ne yakalar,"
+      - "&762 korumanın her biri ne yakalar,"
       - "&7her düzeyde kaç VL'de ceza verir?"
     adimlar:
       - ad: "&bHareket"
