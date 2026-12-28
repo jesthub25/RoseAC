@@ -96,6 +96,7 @@ public final class Combat {
     /** Son olcum insandan hizli bir tepki gosterdi mi: tek basina kesin olmayan bakis belirtilerini dogrular. */
     private boolean mechanical;
     private double turnBuffer;
+    private double wrapBuffer;
     private long moveGap;
     /** Bu tikte sag tik yapildi: ardindan gelen kol sallama vurus denemesi degildir. */
     private boolean clickedRight;
@@ -502,7 +503,12 @@ public final class Combat {
         }
         // Vanilla istemci yaw degerini hicbir zaman 360'a sarmaz.
         if (fighting && ay > 320 && ay < 400 && Math.abs(lastDeltaYaw) < 30) {
-            d.flag(CheckType.AIM_B, 2, String.format(Locale.ROOT, "donus=%.1f onceki=%.1f", dy, lastDeltaYaw));
+            // Bakisi degistiren bir eklenti ya da mod tek sefer yapabilir; hile surekli sarar
+            if (++wrapBuffer >= 2) {
+                d.flag(CheckType.AIM_B, 2, String.format(Locale.ROOT, "donus=%.1f onceki=%.1f", dy, lastDeltaYaw));
+            }
+        } else {
+            wrapBuffer = Math.max(0, wrapBuffer - 5.0E-4);
         }
         if (fighting) {
             snap(dy);
@@ -818,6 +824,7 @@ public final class Combat {
         gcdBuffer = 0;
         lockBuffer = 0;
         turnBuffer = 0;
+        wrapBuffer = 0;
         measures = 0;
         cpsBuffer = 0;
         patternBuffer = 0;

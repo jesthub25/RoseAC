@@ -284,6 +284,17 @@ async function main () {
       // mineflayer 4.39 yeni hiz paketini de 8000'e boluyor; botun geri tepmeyi gercekten almasi icin duzeltilir
       bot._client.on('entity_velocity', p => { const x = bot.entities[p.entityId]; if (x) process.nextTick(() => x.velocity.set(p.velocity.x, p.velocity.y, p.velocity.z)) })
     }
+    // Gercek istemci yaw degerini 360'a sarmaz; bot kutuphanesi sarar. Sunucu bakisi degistirince onun verdigi degerden devam edilir
+    let turned = null
+    const send = bot._client.write
+    bot._client.on('position', () => { turned = null })
+    bot._client.write = function (name, data) {
+      if (data && typeof data.yaw === 'number' && /look|position/.test(name)) {
+        if (turned !== null) data = { ...data, yaw: turned + ((data.yaw - turned) % 360 + 540) % 360 - 180 }
+        turned = data.yaw
+      }
+      return send.call(this, name, data)
+    }
     let joined = false
     const refused = new Promise((resolve, reject) => bot.once('end', () => { if (!joined) reject(new Error(username + ' alinmadi')) }))
     await Promise.race([refused, once(bot, 'spawn').then(() => { joined = true }), sleep(30000).then(() => {
@@ -1023,7 +1034,12 @@ async function main () {
       face(bot, -90)
       for (let i = 0; i < 9; i++) {
         face(bot, 20 + i * 9, 0)
-        await sleep(620)
+        // Savasan oyuncu durmaz: her tik hareket paketi gider
+        bot.setControlState('sneak', true)
+        for (const c of ['left', 'right', 'right', 'left']) { bot.setControlState(c, true); await sleep(155); bot.setControlState(c, false) }
+        bot.setControlState('left', i % 2 === 0)
+        bot.setControlState('right', i % 2 === 1)
+        await sleep(120)
         await ticks(bot, 1, () => { face(bot, -90 + (i % 3), 20); bot.attack(t) })
         await sleep(180)
       }
