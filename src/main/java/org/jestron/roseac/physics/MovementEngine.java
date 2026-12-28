@@ -295,6 +295,11 @@ public final class MovementEngine {
         if (in.sprintMaybe) {
             double r = Math.toRadians(s.yaw);
             land(vx - Math.sin(r) * 0.2, y, vz + Math.cos(r) * 0.2, accel, inertia, true);
+            if (s.lastYaw != s.yaw) {
+                // Bakis paketi bazen (sag tik, yuk altindaki istemci) hareketten sonraki bakisi tasir
+                r = Math.toRadians(s.lastYaw);
+                land(vx - Math.sin(r) * 0.2, y, vz + Math.cos(r) * 0.2, accel, inertia, true);
+            }
         }
         if (in.walkMaybe) {
             land(vx, y, vz, accel, inertia, true);

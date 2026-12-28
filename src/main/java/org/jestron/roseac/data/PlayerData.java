@@ -770,6 +770,7 @@ public final class PlayerData {
             return;
         }
         lastSetback = serverTick;
+        movement.pulled();
         Location l = player.getLocation();
         Location to = near ? lastGood : safe;
         if (to == null || to.getWorld() != l.getWorld() || to.distanceSquared(l) > 400) {

@@ -589,6 +589,7 @@ async function main () {
         await tp(target, 5, F, 20.5)
         await tp(b, 0.5, F, 20.5, -90)
         run('effect give Hedef minecraft:resistance 20 4')
+        run('attribute Hedef minecraft:knockback_resistance base set 1')
         run('give Bot minecraft:iron_sword[minecraft:attack_range={max_reach:5.0f}]')
         await sleep(900)
         await b.equip(b.inventory.items().find(i => i.name === 'iron_sword'), 'hand')
@@ -596,6 +597,7 @@ async function main () {
         const from = target.health
         for (let i = 0; i < 6; i++) { await lookAt(b, b.players.Hedef.entity.position.offset(0, 1.5, 0)); await sleep(80); b.attack(b.players.Hedef.entity); await sleep(700 + rnd() * 200) }
         console.log(`      saglik ${from} -> ${target.health}`)
+        run('attribute Hedef minecraft:knockback_resistance base set 0')
         run('clear Bot')
         await tp(target, -28.5, F, 28.5)
       })
@@ -782,6 +784,7 @@ async function main () {
         }
         console.log(`      fisek ${rockets}, vurus ${hits}, en hizli ${fast.toFixed(2)} blok/tik, geri cekme ${pulls}`)
         ok(rockets > 3 && hits > 10 && fast > 0.6, label + 'elytra gercekten hizlandi ve vurdu')
+        if (pulls) console.log(server.lines.filter(l => /iz /.test(l)).slice(-24).join('\n'))
         ok(pulls === 0, label + 'elytrada geri cekilme yok: ' + pulls)
         run(`tp ${b.username} 0.5 ${F} 0.5`)
         run(`effect clear ${b.username} minecraft:speed`)

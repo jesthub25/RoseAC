@@ -425,6 +425,15 @@ public final class Movement {
         }
     }
 
+    /** Hata ayiklamada her geri cekmenin nedeni gorunsun. */
+    void pulled() {
+        if (ring != null) {
+            d.plugin.getLogger().info(String.format(Locale.ROOT, "iz geri cekme %s mod=%s icinde=%s batti=%s sapma=%.3f/%.3f d=(%.3f %.3f %.3f) suzulme=%s", d.name, last.mode, last.phased, last.sunk,
+                    last.h, last.v, last.dx, last.dy, last.dz, in.glideMaybe));
+            flagged();
+        }
+    }
+
     private void dump(int count) {
         while (ring.size() > count) {
             ring.poll();
