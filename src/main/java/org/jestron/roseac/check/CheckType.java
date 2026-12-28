@@ -47,6 +47,8 @@ public enum CheckType {
     AIM_B("Aim", "B", Category.SAVAS, false, "kick", 10, 2, 2, "İmkânsız bakış değişimi (360 derece sarması)"),
     AIM_C("Aim", "C", Category.SAVAS, false, "yok", 15, 3, 3, "Hedefin merkezine kilitlenen bakış"),
     AIM_D("Aim", "D", Category.SAVAS, false, "yok", 10, 2, 0.5, "Hedefin yön değişimine insandan hızlı uyma (KillAura, AimAssist)"),
+    ELYTRATARGET_A("ElytraTarget", "A", Category.SAVAS, true, "kick", 10, 2, 2, "Süzülürken ana elde gizli fişek (slot spam, ClickSlot)"),
+    ELYTRATARGET_B("ElytraTarget", "B", Category.SAVAS, true, "kick", 10, 2, 2, "Süzülürken sol elde gizli fişek (slot spam, ClickSlot)"),
     AUTOCLICKER_A("AutoClicker", "A", Category.SAVAS, true, "yok", 30, 3, 6, "CPS sınırı"),
     AUTOCLICKER_B("AutoClicker", "B", Category.SAVAS, false, "yok", 15, 2, 2, "İnsan dışı düzenli tıklama"),
 
@@ -72,6 +74,7 @@ public enum CheckType {
     FLOOD_A("PacketFlood", "A", Category.PAKET, true, "kick", 3, 1, 1, "Saniyede aşırı paket (çökertme denemesi)"),
     CLIENT_A("Client", "A", Category.PAKET, false, "yok", 1, 0, 0, "Yasaklı istemci markası veya kanalı"),
 
+    ELYTRATARGET_C("ElytraTarget", "C", Category.SUPHE, false, "yok", 6, 1, 0.3, "Fişeği hep insan dışı hızda alıp bırakma"),
     TRIGGERBOT_A("TriggerBot", "A", Category.SUPHE, false, "yok", 6, 1, 0.3, "Hedef nişana girer girmez vurma alışkanlığı"),
     XRAY_A("XRay", "A", Category.SUPHE, false, "yok", 10, 1, 0.1, "Gömülü maden bulma oranı çok yüksek"),
     AUTOFISH_A("AutoFish", "A", Category.SUPHE, false, "yok", 8, 1, 0.3, "Oltayı insan dışı hızda çekme");

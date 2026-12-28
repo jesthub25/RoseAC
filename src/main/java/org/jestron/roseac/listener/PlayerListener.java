@@ -32,6 +32,7 @@ import org.bukkit.event.player.PlayerRiptideEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.vehicle.VehicleExitEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.FireworkMeta;
 import org.jestron.roseac.RoseAC;
@@ -263,6 +264,10 @@ public final class PlayerListener implements Listener {
         }
         ItemStack item = e.getItem();
         if (item != null && item.getType() == Material.FIREWORK_ROCKET && (e.getPlayer().isGliding() || d.gliding.max() > 0)) {
+            if (e.getPlayer().isGliding() && d.misc.rocketUsed(e.getHand() == EquipmentSlot.OFF_HAND)) {
+                e.setCancelled(true);
+                return;
+            }
             int power = item.getItemMeta() instanceof FireworkMeta ? ((FireworkMeta) item.getItemMeta()).getPower() : 1;
             d.rocket(power);
         }

@@ -46,6 +46,16 @@ public final class Misc {
     private int lastQuickSlot = -1;
     private double stealBuffer;
 
+    // Gizli fisek
+    final RocketSwap rockets = new RocketSwap(this::hiddenRocket);
+    /** Ana el, sol el: ust uste gelen isaretler ve sonuncusunun ani. */
+    private final int[] hidden = new int[2];
+    private final long[] hiddenAt = new long[2];
+    /** Insan disi hizli kullanimlar ve sonuncusundan beri atilan fisekler. */
+    private int quick;
+    private int rocketsSince;
+    private int rocketsBlocked = -1;
+
     // Totem
     private int popSeq = Integer.MAX_VALUE;
     private long popTime;
@@ -76,6 +86,7 @@ public final class Misc {
     // ------------------------------------------------------------------ esya
 
     void onUse(Pkt p) {
+        rockets.use(p.offHand, p.time);
         released = false;
         used = (p.offHand ? d.player.getInventory().getItemInOffHand() : d.player.getInventory().getItemInMainHand()).getType().name().toLowerCase(Locale.ROOT);
     }
@@ -88,6 +99,7 @@ public final class Misc {
             case "SWAP_ITEM_WITH_OFFHAND":
             case "SWAP_HELD_ITEMS":
                 released = true;
+                rockets.swap(RocketSwap.Way.HANDS, p.time);
                 totemBack(p);
                 break;
             case "DROP_ITEM":
@@ -113,6 +125,7 @@ public final class Misc {
     }
 
     void onSlot(Pkt p) {
+        rockets.swap(RocketSwap.Way.SLOT, p.time);
         released = true;
         repeated(p.id == d.slot && p.id != forced, "yuva " + p.id);
         forced = -1;
@@ -157,6 +170,7 @@ public final class Misc {
     void onClick(Pkt p) {
         clicked = true;
         clickTime = p.time;
+        rockets.swap(RocketSwap.Way.CLICK, p.time);
         if (p.slot < -999 || p.slot > 1000) {
             d.flag(CheckType.BADPACKETS_A, 2, "envanter yuvasi=" + p.slot);
         }
@@ -253,6 +267,47 @@ public final class Misc {
         }
     }
 
+    // ------------------------------------------------------------------ gizli fisek
+
+    void client(int version) {
+        rockets.client(version, Compat.versionHidden());
+    }
+
+    /**
+     * Suzulen oyuncu fisek kullandi.
+     *
+     * @return gizli fisek hilesi az once goruldu, bu fisek de engellenmeli mi
+     */
+    public boolean rocketUsed(boolean offHand) {
+        rocketsSince++;
+        rockets.rocket(offHand, System.nanoTime());
+        return d.serverTick < rocketsBlocked && !d.bypassed();
+    }
+
+    private void hiddenRocket(RocketSwap.Hit h) {
+        if (d.legacy || d.bypassed()) {
+            return;
+        }
+        if (!h.same) {
+            // Araya normal hizda bir kullanim girdiyse bastan sayilir
+            quick = rocketsSince > 1 ? 1 : quick + 1;
+            rocketsSince = 0;
+            if (quick >= d.config(CheckType.ELYTRATARGET_C).pick(8, 6, 5)) {
+                quick -= 2;
+                d.flag(CheckType.ELYTRATARGET_C, 1, String.format(Locale.ROOT, "%s: ust uste hizli %s, %.0f ms", h.offHand ? "sol el" : "ana el", h.way.text, h.ms));
+            }
+            return;
+        }
+        int i = h.offHand ? 1 : 0;
+        CheckType t = h.offHand ? CheckType.ELYTRATARGET_B : CheckType.ELYTRATARGET_A;
+        hidden[i] = d.now - hiddenAt[i] > 60_000_000_000L ? 1 : hidden[i] + 1;
+        hiddenAt[i] = d.now;
+        if (hidden[i] >= d.config(t).pick(3, 2, 2)
+                && d.flag(t, 1, String.format(Locale.ROOT, "%s: fisek ayni tikte geri alindi, %s, %.1f ms", h.offHand ? "sol el" : "ana el", h.way.text, h.ms))) {
+            rocketsBlocked = d.serverTick + 60;
+        }
+    }
+
     // ------------------------------------------------------------------ totem
 
     /** Oyuncunun totemi patladi. */
@@ -288,6 +343,7 @@ public final class Misc {
             return;
         }
         anyAck = true;
+        rockets.answered();
         if (p.id >= popSeq) {
             popSeq = Integer.MAX_VALUE;
             popTime = p.time;
@@ -447,6 +503,7 @@ public final class Misc {
 
     /** Koruma duzeyi degisti: eski duzeyin toleransiyla biriken sapmalar yenisinde isaret uretmemeli. */
     void calm() {
+        hidden[0] = hidden[1] = quick = 0;
         moveBuffer = 0;
         openBuffer = 0;
         repeatBuffer = 0;

@@ -412,6 +412,26 @@ Aim-D:
   bildirim-vl: 2
   dakikada-azalma: 0.4
 
+# Süzülürken ana elde gizli fişek (slot spam, ClickSlot)
+ElytraTarget-A:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 6
+  bildirim-vl: 2
+  dakikada-azalma: 1.4
+
+# Süzülürken sol elde gizli fişek (slot spam, ClickSlot)
+ElytraTarget-B:
+  aktif: true
+  engelle: true
+  seviye: yuksek
+  ceza: kick
+  ceza-vl: 6
+  bildirim-vl: 2
+  dakikada-azalma: 1.4
+
 # CPS sınırı
 AutoClicker-A:
   aktif: true
@@ -629,6 +649,16 @@ Client-A:
   dakikada-azalma: 0
 
 # ===== Şüphe =====
+
+# Fişeği hep insan dışı hızda alıp bırakma
+ElytraTarget-C:
+  aktif: true
+  engelle: false
+  seviye: orta
+  ceza: yok
+  ceza-vl: 4
+  bildirim-vl: 1
+  dakikada-azalma: 0.2
 
 # Hedef nişana girer girmez vurma alışkanlığı
 TriggerBot-A:

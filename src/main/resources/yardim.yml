@@ -52,7 +52,7 @@ konular:
     renk: YELLOW
     ozet:
       - "&7Basit, orta ve zor hazır ayarlar."
-      - "&7Tek tıkla 62 korumanın hepsi değişir."
+      - "&7Tek tıkla 65 korumanın hepsi değişir."
     adimlar:
       - ad: "&a&lBasit"
         simge: LIME_DYE
@@ -550,7 +550,7 @@ konular:
     simge: DIAMOND_SWORD
     renk: PURPLE
     ozet:
-      - "&762 korumanın her biri ne yakalar,"
+      - "&765 korumanın her biri ne yakalar,"
       - "&7her düzeyde kaç VL'de ceza verir?"
     adimlar:
       - ad: "&bHareket"
@@ -563,7 +563,7 @@ konular:
         simge: DIAMOND_SWORD
         metin:
           - "&7Reach, Hitbox, KillAura, Criticals,"
-          - "&7Aim, AutoClicker"
+          - "&7Aim, AutoClicker, ElytraTarget"
         ac: yardim-savas
       - ad: "&6Blok"
         simge: BRICKS
@@ -583,7 +583,7 @@ konular:
       - ad: "&dŞüphe"
         simge: ENDER_EYE
         metin:
-          - "&7TriggerBot, XRay, AutoFish"
+          - "&7TriggerBot, XRay, AutoFish, ElytraTarget C"
           - "&7Yalnızca bildirir, kesin kanıt değildir."
         ac: yardim-suphe
 

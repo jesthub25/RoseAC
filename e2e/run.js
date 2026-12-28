@@ -306,7 +306,7 @@ async function main () {
   try {
     console.log(`== ${software} ${version}: sunucu aciliyor`)
     await server.start()
-    ok(server.lines.some(l => new RegExp(`RoseAC etkin: 62 kontrol, düzey ${level}`).test(l)), `eklenti acildi, duzey ${level}`)
+    ok(server.lines.some(l => new RegExp(`RoseAC etkin: 65 kontrol, düzey ${level}`).test(l)), `eklenti acildi, duzey ${level}`)
     const configFile = path.join(dir, 'plugins', 'RoseAC', 'config.yml')
     ok(/ihlal-suresi: 30d/.test(fs.readFileSync(configFile, 'utf8')) && !/saklama-gun/.test(fs.readFileSync(configFile, 'utf8')), 'eski saklama-gun ayari ihlal-suresi oldu')
     const levelFile = path.join(dir, 'plugins', 'RoseAC', 'duzeyler', level + '.yml')
@@ -499,6 +499,43 @@ async function main () {
       }
       b.clearControlStates()
       await sleep(600)
+    }
+
+    /** Kilic 1., fisek 2. yuvada; yedek fisekler cantada; elytra giyili. */
+    const rocketKit = async b => {
+      run(`clear ${b.username}`)
+      await sleep(300)
+      run(`give ${b.username} minecraft:diamond_sword 1`)
+      run(`give ${b.username} minecraft:firework_rocket 64`)
+      run(`give ${b.username} minecraft:elytra 1`)
+      run(`effect give ${b.username} minecraft:resistance 90 4`)
+      const has = n => b.inventory.items().find(i => i.name === n)
+      await until('elytra takimi', () => has('elytra') && has('firework_rocket') && has('diamond_sword'), 5000)
+      await b.equip(has('elytra'), 'torso')
+      if (has('diamond_sword').slot !== 36) await b.moveSlotItem(has('diamond_sword').slot, 36)
+      if (has('firework_rocket').slot !== 37) await b.moveSlotItem(has('firework_rocket').slot, 37)
+      b.setQuickBarSlot(0)
+      await tp(b, 0.5, F, 0.5)
+      run(`tp ${b.username} 0.5 ${F + 60} 0.5 0 10`)
+      await sleep(700)
+    }
+    /** Suzulmuyorsa yeniden havalanir; genis daireler cizer. */
+    const soar = async b => {
+      if (b.entity.position.y < F + 12 || b.entity.onGround || Math.hypot(b.entity.position.x, b.entity.position.z) > 110) {
+        run(`tp ${b.username} 0.5 ${F + 60} 0.5 0 10`)
+        await sleep(700)
+      }
+      if (!b.entity.elytraFlying) { await b.elytraFly().catch(x => console.log('      elytra: ' + x.message)); await sleep(250) }
+      face(b, (soar.turn = (soar.turn || 0) + 35), 8)
+    }
+    const landed = async b => {
+      b.clearControlStates()
+      run(`tp ${b.username} 0.5 ${F} 0.5`)
+      run(`effect clear ${b.username} minecraft:resistance`)
+      run(`clear ${b.username}`)
+      await sleep(700)
+      b.setQuickBarSlot(0)
+      await sleep(200)
     }
 
     const legitSuite = async (b, label) => {
@@ -793,6 +830,38 @@ async function main () {
         run(`effect clear ${b.username} minecraft:resistance`)
         run(`clear ${b.username}`)
         await sleep(600)
+      })
+      if (b.registry.itemsByName.elytra) await legit(label + 'elytrada hizli kilic - fisek degistirme', async () => {
+        await rocketKit(b)
+        let used = 0, left = 64
+        try {
+          for (let i = 0; i < 14; i++) {
+            await soar(b)
+            // Gercek istemci: yuva ve sag tik ayni tikte, geri donus en erken sonraki tikte. Arada bir cok hizli el
+            await ticks(b, 1, () => {})
+            b.setQuickBarSlot(1)
+            b.activateItem()
+            used++
+            await ticks(b, i % 4 === 0 ? 1 : 2 + Math.floor(rnd() * 4), () => {})
+            b.setQuickBarSlot(0)
+            b.swingArm()
+            await sleep(250 + rnd() * 300)
+          }
+          // Fisek sol elde, kilic sag elde: iki elin kullanma paketi arka arkaya gider
+          await b.equip(b.inventory.items().find(i => i.name === 'firework_rocket'), 'off-hand')
+          for (let i = 0; i < 8; i++) {
+            await soar(b)
+            await ticks(b, 1, () => {})
+            b.activateItem()
+            b.activateItem(true)
+            used++
+            await ticks(b, 2 + Math.floor(rnd() * 3), () => {})
+            b.setQuickBarSlot(i % 2 ? 0 : 2)
+            await sleep(250 + rnd() * 300)
+          }
+          left = b.inventory.slots.reduce((n, i) => n + (i && i.name === 'firework_rocket' ? i.count : 0), 0)
+        } finally { await landed(b) }
+        ok(64 - left >= used * 0.6, `${label}fisekler gercekten ates aldi: ${64 - left}/${used}`)
       })
     }
 
@@ -1229,6 +1298,45 @@ async function main () {
       chest.close()
       run(`setblock 2 ${F} 4 air`)
     })
+    // Gizli fisek: kilic elde gorunurken fisek basip ayni anda geri donme
+    const hiddenRocket = async (n, fn) => {
+      await rocketKit(bot)
+      try { for (let i = 0; i < n; i++) { await soar(bot); await fn(i); await sleep(450) } } finally { await landed(bot) }
+    }
+    const pressed = (slot, button, mode) => { bot.clickWindow(slot, button, mode).catch(() => {}) }
+    await cheat('gizli fisek, ana el, yuva paketi', ['ElytraTarget A'], () => hiddenRocket(7, () => {
+      bot.setQuickBarSlot(1); bot.activateItem(); bot.setQuickBarSlot(0)
+    }))
+    await cheat('gizli fisek, ana el, ClickSlot', ['ElytraTarget A'], async () => {
+      let ready = false
+      await hiddenRocket(7, async () => {
+        if (!ready) { await bot.moveSlotItem(37, 9); await sleep(300); ready = true; await soar(bot) }
+        pressed(9, 0, 2); bot.activateItem(); pressed(9, 0, 2)
+      })
+    })
+    await cheat('gizli fisek, sol el, F tusu paketi', ['ElytraTarget B'], () => hiddenRocket(7, () => {
+      const hands = () => bot._client.write('block_dig', { status: 6, location: { x: 0, y: 0, z: 0 }, face: 0, sequence: 0 })
+      const s = bot.inventory.slots, before = s[45]
+      bot.setQuickBarSlot(1); hands()
+      s[45] = s[37]
+      bot.activateItem(true)
+      s[45] = before
+      hands(); bot.setQuickBarSlot(0)
+    }))
+    // 1.16 sunucusu, botun onay beklemeyen art arda tiklamalarini reddeder
+    if (atLeast(17)) await cheat('gizli fisek, sol el, ClickSlot', ['ElytraTarget B'], async () => {
+      let ready = false
+      await hiddenRocket(7, async () => {
+        if (!ready) { await bot.moveSlotItem(37, 9); await sleep(300); ready = true; await soar(bot) }
+        pressed(9, 0, 0); pressed(45, 0, 0); bot.activateItem(true); pressed(45, 0, 0); pressed(9, 0, 0)
+      })
+    })
+    await cheat('gizli fisek, bir tik sonra geri donme', ['ElytraTarget C', 'ElytraTarget A'], () => hiddenRocket(9, async () => {
+      await ticks(bot, 1, () => {})
+      bot.setQuickBarSlot(1); bot.activateItem()
+      await ticks(bot, 0, () => {})
+      bot.setQuickBarSlot(0)
+    }))
     await cheat('imkansiz paketler', ['BadPackets A', 'BadPackets B'], async () => {
       bot._client.write('held_item_slot', { slotId: 12 })
       bot._client.write('look', { yaw: 10, pitch: 130, onGround: true, flags: { onGround: true, hasHorizontalCollision: undefined } })

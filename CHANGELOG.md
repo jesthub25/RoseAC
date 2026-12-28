@@ -1,5 +1,17 @@
 # Değişiklikler
 
+## 1.15.0
+
+ElytraTarget koruması: elinde kılıç görünürken gizlice fişek basıp oyuncu kovalayan hile (Nursultan ve benzerleri).
+
+- Yeni `ElytraTarget-A`: ana elde gizli fişek. Hem slot paketiyle (slot spam) hem envanter tıklaması paketiyle (ClickSlot) yapılanı yakalar
+- Yeni `ElytraTarget-B`: aynı koruma sol el için; envanter tıklaması ve F tuşu paketi dahil
+- Yeni `ElytraTarget-C` (Şüphe): slotu bir tik sonra geri alıp gizlenen hile. Yalnızca bildirir (`ceza: yok`)
+- Yakalanınca sonraki fişekler 3 saniye çalışmaz, hedefe yapışamaz. Sürerse `ceza-vl` değerinde ceza gelir
+- Karar süreye değil paket sırasına bakar: oyunun kendisi fişeği bastığı tikte slotu geri alamaz. Lag, düşük FPS ve hızlı slot değiştirme uyarı üretmez
+- Fişek elytra ile süzülürken kullanılmadıysa hiçbir şey sayılmaz
+- Yeni ayarlar var olan düzey dosyalarının sonuna kendiliğinden eklenir
+
 ## 1.14.0
 
 Savaş korumaları yenilendi, yanlış uyarılar milyonlarca yasal harekette tarandı.

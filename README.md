@@ -26,18 +26,18 @@ Aynı anda ikinci bir anticheat çalıştırma; ikisi de geri çekerse oyuncular
 | `orta` | Çoğu sunucu (önerilen) | 25 / 12 | 22 |
 | `zor` | PvP ve yarışma. Küçük hileleri de yakalar, ceza çabuk gelir | 15 / 7 | 18 |
 
-Her düzeyin 62 koruması ayrı ayrı `duzeyler/basit.yml`, `orta.yml`, `zor.yml` içinde ayarlanır. Kendi düzeyin için birini kopyala (`duzeyler/benim.yml`), yenile ve `/roseac duzey benim` yaz.
+Her düzeyin 65 koruması ayrı ayrı `duzeyler/basit.yml`, `orta.yml`, `zor.yml` içinde ayarlanır. Kendi düzeyin için birini kopyala (`duzeyler/benim.yml`), yenile ve `/roseac duzey benim` yaz.
 
 ## Neleri yakalar
 
 | Kategori | Kontroller |
 |---|---|
 | Hareket | Fly, Speed, Strafe, HighJump, Step, Spider, FastClimb, Jesus, WaterSpeed, NoWeb, NoSlow, Sprint, NoFall, Phase, Timer, Blink, Velocity (AntiKB), ElytraFly, VehicleFly, VehicleSpeed |
-| Savaş | Reach, Hitbox, KillAura (7 tür), Criticals, Aim (3 tür), AutoClicker (2 tür) |
+| Savaş | Reach, Hitbox, KillAura (7 tür), Criticals, Aim (3 tür), AutoClicker (2 tür), ElytraTarget (ana el ve sol el gizli fişek) |
 | Blok | Scaffold (3 tür), AirPlace, BlockReach, FastPlace, FastBreak, Nuker (2 tür) |
 | Envanter | InventoryMove, AutoTotem, ChestStealer |
 | Paket | BadPackets (3 tür), Transaction, PingSpoof, PacketFlood, Client (yasaklı marka/kanal) |
-| Şüphe | TriggerBot, XRay, AutoFish |
+| Şüphe | TriggerBot, ElytraTarget C, XRay, AutoFish |
 
 Reach, canavar ve end kristali gibi oyuncu olmayan hedeflerde de çalışır. Üç ve daha çok savaş kontrolü aynı oyuncuyu birlikte işaretlerse tek tek sınıra varmaları beklenmez (`birlesik-savas`). Kesin olmayan üç ayrı belirti birikince yetkililere hile kontrolü önerilir.
 

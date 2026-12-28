@@ -13,7 +13,7 @@ const checks = [...source.matchAll(/\("([A-Za-z]+)", "([A-Z])", Category\.([A-Z]
 
 // Kotu internette ya da ozel tiklama tarzinda yasal oyuncuya benzeyebilenler: hicbir duzeyde "yuksek" olmaz
 const sensitive = new Set(['Timer-A', 'Blink-A', 'KillAura-E', 'InventoryMove-A', 'Transaction-A', 'PingSpoof-A', 'Aim-A', 'Aim-C',
-  'AutoClicker-B', 'BadPackets-C', 'AutoTotem-A', 'ChestStealer-A', 'TriggerBot-A', 'XRay-A', 'AutoFish-A', 'Velocity-A'])
+  'AutoClicker-B', 'BadPackets-C', 'AutoTotem-A', 'ChestStealer-A', 'TriggerBot-A', 'ElytraTarget-C', 'XRay-A', 'AutoFish-A', 'Velocity-A'])
 // VL: [basit, orta, zor]
 const vl = {
   'BadPackets-A': [8, 5, 3], 'PacketFlood-A': [3, 3, 3], 'Client-A': [1, 1, 1], 'Scaffold-C': [15, 10, 6], 'Fly-B': [30, 20, 10],

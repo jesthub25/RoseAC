@@ -178,6 +178,7 @@ public final class PlayerData {
         protocol = version;
         coarse = version < 758 || Compat.versionHidden();
         legacy = version < 107;
+        misc.client(version);
     }
 
     // ------------------------------------------------------------------ tik
@@ -296,6 +297,7 @@ public final class PlayerData {
         now = p.time;
         switch (p.type) {
             case MOVE: {
+                misc.rockets.move(p.hasPos && p.hasRot && protocol >= 755 && p.x == move.x && p.y == move.y && p.z == move.z);
                 long a = MEASURE ? System.nanoTime() : 0;
                 movement.onMove(p);
                 if (MEASURE) {
@@ -394,7 +396,11 @@ public final class PlayerData {
             case CLOSE:
                 misc.onClose();
                 break;
+            case TICK_END:
+                misc.rockets.tickEnd();
+                break;
             case VEHICLE:
+                misc.rockets.move(false);
                 movement.onVehicle(p);
                 break;
             case KEEPALIVE:
