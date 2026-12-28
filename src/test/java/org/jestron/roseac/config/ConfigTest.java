@@ -97,7 +97,7 @@ public class ConfigTest {
             assertTrue(t.key(), easy.get(t).decay >= mid.get(t).decay && mid.get(t).decay >= hard.get(t).decay);
         }
         assertTrue(easy.maxCps > mid.maxCps && mid.maxCps > hard.maxCps);
-        assertEquals(62, mid.active());
+        assertEquals(65, mid.active());
     }
 
     @Test
