@@ -10,7 +10,7 @@ Savaş korumaları yenilendi, yanlış uyarılar milyonlarca yasal harekette tar
 - Yeni `Aim-D` (KillAura, AimAssist): hedef yön değiştirince farenin kaç tikte uyduğunu ölçer. İnsan en erken 2-3 tikte uyar, hile aynı tikte. Varsayılan olarak yalnızca bildirir (`ceza: yok`)
 - Yeni `KillAura-H`: durgun bakıştan tek tikte hedefin üstüne dönüp aynı anda vurma
 - Hitbox: vuruşlarının küçük bir bölümü kutu dışında olan hile de birikerek yakalanıyor
-- Eşyanın kendi vuruş menzili (1.21.11 `attack_range`) tanınıyor
+- Eşyanın kendi vuruş menzili (1.21.11 `attack_range`, Paper ve türevleri) tanınıyor
 
 ### Yanlış uyarı düzeltmeleri
 

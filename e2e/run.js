@@ -584,7 +584,7 @@ async function main () {
         ok(await duel(b, target, 30) > 8, label + 'kosan rakibe gercekten vuruldu')
         await tp(target, -28.5, F, 28.5)
       })
-      if (!label && b === bot && atLeast(21, 11)) await legit('eklentinin uzun menzilli silahi (attack_range)', async () => {
+      if (!label && b === bot && atLeast(21, 11) && software !== 'spigot') await legit('eklentinin uzun menzilli silahi (attack_range)', async () => {
         run('clear Bot')
         await tp(target, 5, F, 20.5)
         await tp(b, 0.5, F, 20.5, -90)

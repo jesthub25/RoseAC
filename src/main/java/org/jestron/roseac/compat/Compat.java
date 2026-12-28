@@ -133,38 +133,10 @@ public final class Compat {
         }
     }
 
-    private static java.lang.reflect.Method written;
-    private static final java.util.regex.Pattern REACH = java.util.regex.Pattern.compile("attack_range=\\{[^}]*max_reach:([0-9.]+)");
-
-    static {
-        try {
-            // Spigot'ta esya bileseni okuma arayuzu yok; ozellikler yazi olarak alinir
-            written = Class.forName("org.bukkit.inventory.meta.ItemMeta").getMethod("getAsComponentString");
-        } catch (ReflectiveOperationException e) {
-            written = null;
-        }
-    }
-
-    private static double writtenRange(ItemStack item) {
-        if (written == null || item == null || !item.hasItemMeta()) {
-            return 0;
-        }
-        try {
-            return reach(String.valueOf(written.invoke(item.getItemMeta())));
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            return 0;
-        }
-    }
-
-    static double reach(String components) {
-        java.util.regex.Matcher m = REACH.matcher(components);
-        return m.find() ? Double.parseDouble(m.group(1)) : 0;
-    }
-
     /** Eldeki esyanin kendi vurus menzili; yoksa 0. */
     public static double attackRange(Player p) {
         if (rangeMost == null) {
-            return writtenRange(p.getInventory().getItemInMainHand());
+            return 0;
         }
         try {
             Object r = rangeData.invoke(p.getInventory().getItemInMainHand(), rangeType);
