@@ -831,7 +831,8 @@ async function main () {
         run(`clear ${b.username}`)
         await sleep(600)
       })
-      if (b.registry.itemsByName.elytra) await legit(label + 'elytrada hizli kilic - fisek degistirme', async () => {
+      // Eski istemcide bot canta tiklamalarina cevap alamiyor; onlarin paket sirasi RocketSwapTest'te
+      if (!old.length) await legit(label + 'elytrada hizli kilic - fisek degistirme', async () => {
         await rocketKit(b)
         let used = 0, left = 64
         try {
