@@ -242,7 +242,8 @@ public final class MovementEngine {
                 glide(s, vx, vy, 0);
             }
         }
-        if (in.glideSure && !env.climbMaybe) {
+        // Yere degen, tirmanan ya da havalanan istemci suzulmeyi sunucudan once birakabilir
+        if (in.glideSure && !env.climbMaybe && !s.ground && !s.groundMaybe && in.levitation.isEmpty()) {
             return;
         }
         boolean water = env.water > -0.03, lava = env.lava > -0.03;

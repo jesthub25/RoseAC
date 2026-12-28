@@ -20,6 +20,7 @@ Savaş korumaları yenilendi, yanlış uyarılar milyonlarca yasal harekette tar
 - Aim B: tek seferlik bakış değişimi işaretlenmiyor
 - Reach ve Hitbox: 1 blokluk boşlukta sürünen oyuncunun göz yüksekliği
 - Fly ve Speed: basamağa sürterek zıplama, merdivende eğilme, bal ve slime üstünde zıplama iksiri, yavaş düşüş, havalanma, sudan karaya adım, kenarda geri tepme
+- ElytraFly: roketle yere inip koşmaya geçen oyuncu geri çekiliyordu
 - NoFall: kenardan inerken istemcinin bir tik geç "yerdeyim" demesi
 
 ## 1.13.1

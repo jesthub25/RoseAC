@@ -49,6 +49,7 @@ public class GlideTest {
     private float yaw, pitch;
     private boolean ground = true, flying, sprint, jumpKey;
     private int jumpDelay;
+    private boolean lands;
     private int speed;
     private final List<int[]> rockets = new ArrayList<>();
 
@@ -244,6 +245,8 @@ public class GlideTest {
             boolean glided = flying;
             if (flying) {
                 glide();
+                // Bazi istemciler yere degince sunucuyu beklemeden suzulmeyi birakir
+                flying &= !(ground && lands);
             } else {
                 walk();
             }
@@ -343,6 +346,7 @@ public class GlideTest {
         double worst = 0;
         for (int seed = 0; seed < 60; seed++) {
             GlideTest t = new GlideTest(seed, seed % 5);
+            t.lands = seed % 2 == 1;
             t.run(3000);
             flights += t.flights;
             boosts += t.boosts;
