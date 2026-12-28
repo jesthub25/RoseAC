@@ -44,6 +44,7 @@ import org.jestron.roseac.discord.Skin;
 import org.jestron.roseac.fight.Fights;
 import org.jestron.roseac.gui.MenuListener;
 import org.jestron.roseac.listener.ChatListener;
+import org.jestron.roseac.listener.OffHandListener;
 import org.jestron.roseac.listener.PlayerListener;
 import org.jestron.roseac.listener.ServerListener;
 import org.jestron.roseac.listener.WorldListener;
@@ -192,6 +193,7 @@ public final class RoseAC extends JavaPlugin {
         fights = new Fights(this);
 
         getServer().getPluginManager().registerEvents(new PlayerListener(this), this);
+        getServer().getPluginManager().registerEvents(new OffHandListener(this), this);
         getServer().getPluginManager().registerEvents(support, this);
         getServer().getPluginManager().registerEvents(new WorldListener(this), this);
         getServer().getPluginManager().registerEvents(new MenuListener(this), this);

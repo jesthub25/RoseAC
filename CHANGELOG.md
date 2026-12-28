@@ -1,5 +1,12 @@
 # Değişiklikler
 
+## 1.15.1
+
+- Sol ele havai fişek almak yasak: F tuşu, envanterden koyma, sayı tuşu ve sürükleme engellenir. Girişte elinde olan ya da başka bir eklentinin sol ele koyduğu fişek çantaya geçer
+- Hile sol ele fişek almayı denerse alamaz, denemesi `ElytraTarget-B` olarak yine kayda geçer
+- Kapatmak için: `config.yml` > `sol-el` > `fisek-yasak: false`. Ayar eski `config.yml` dosyasına kendiliğinden eklenir
+- Değiştirilmemiş yardım menüsü ve ayar dosyaları eski sürümden gelenlerde yenilenmiyordu, düzeltildi
+
 ## 1.15.0
 
 ElytraTarget koruması: elinde kılıç görünürken gizlice fişek basıp oyuncu kovalayan hile (Nursultan ve benzerleri).

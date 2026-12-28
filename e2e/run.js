@@ -848,18 +848,6 @@ async function main () {
             b.swingArm()
             await sleep(250 + rnd() * 300)
           }
-          // Fisek sol elde, kilic sag elde: iki elin kullanma paketi arka arkaya gider
-          await b.equip(b.inventory.items().find(i => i.name === 'firework_rocket'), 'off-hand')
-          for (let i = 0; i < 8; i++) {
-            await soar(b)
-            await ticks(b, 1, () => {})
-            b.activateItem()
-            b.activateItem(true)
-            used++
-            await ticks(b, 2 + Math.floor(rnd() * 3), () => {})
-            b.setQuickBarSlot(i % 2 ? 0 : 2)
-            await sleep(250 + rnd() * 300)
-          }
           left = b.inventory.slots.reduce((n, i) => n + (i && i.name === 'firework_rocket' ? i.count : 0), 0)
         } finally { await landed(b) }
         ok(64 - left >= used * 0.6, `${label}fisekler gercekten ates aldi: ${64 - left}/${used}`)
@@ -1338,6 +1326,92 @@ async function main () {
       await ticks(bot, 0, () => {})
       bot.setQuickBarSlot(0)
     }))
+    // Sol ele fisek yasagi: rakibin gordugu el esas alinir, botun kendi tahmini degil
+    if (!only || only.test('sol ele fisek yasagi')) {
+      const shown = () => { const p = target.players.Bot && target.players.Bot.entity; const i = p && p.equipment && p.equipment[1]; return i ? i.name : 'bos' }
+      const fkey = () => bot._client.write('block_dig', { status: 6, location: { x: 0, y: 0, z: 0 }, face: 0, sequence: 0 })
+      const count = () => bot.inventory.slots.reduce((n, i) => n + (i && i.name === 'firework_rocket' ? i.count : 0), 0)
+      const told = []
+      const hear = m => { if (/Sol eline havai/.test(m)) told.push(m) }
+      const setting = async on => {
+        const text = fs.readFileSync(configFile, 'utf8')
+        fs.writeFileSync(configFile, text.replace(/fisek-yasak: \w+/, 'fisek-yasak: ' + on))
+        await server.ask('roseac yenile', /Ayarlar yenilendi/)
+        await sleep(300)
+      }
+      bot.on('messagestr', hear)
+      try {
+        ok(/# Sol el[^\n]*\nsol-el:\n(  #[^\n]*\n)+  fisek-yasak: true/.test(fs.readFileSync(configFile, 'utf8')), 'sol el ayari eski config.yml dosyasina aciklamasiyla eklendi')
+        await rocketKit(bot)
+        run(`tp Bot 0.5 ${F} 0.5`)
+        await tp(target, 3.5, F, 0.5)
+        await sleep(500)
+        fkey()
+        await until('sol elde kilic', () => shown() === 'diamond_sword', 4000).then(() => ok(true, 'sol ele kilic alinabiliyor'), () => ok(false, 'sol ele kilic alinamadi: ' + shown()))
+        fkey()
+        await until('sol el bos', () => shown() === 'bos', 4000).catch(() => {})
+        bot.setQuickBarSlot(1)
+        await sleep(200)
+        fkey()
+        await sleep(700)
+        ok(shown() === 'bos' && told.length === 1, `F ile sol ele fisek alinamadi: ${shown()}, uyari ${told.length}`)
+        bot.setQuickBarSlot(0)
+        await sleep(300)
+        pressed(37, 0, 0)
+        await sleep(400)
+        pressed(45, 0, 0)
+        await sleep(700)
+        ok(shown() === 'bos', 'tiklayarak sol ele fisek konamadi: ' + shown())
+        bot.closeWindow(bot.inventory)
+        await sleep(700)
+        const rocketAt = bot.inventory.slots.findIndex(i => i && i.name === 'firework_rocket')
+        ok(count() === 64 && rocketAt >= 0, `fisekler duruyor: ${count()}`)
+        if (rocketAt !== 37 && rocketAt >= 0) await bot.moveSlotItem(rocketAt, 37)
+        await sleep(300)
+        pressed(45, 1, 2)
+        await sleep(700)
+        ok(shown() === 'bos' && count() === 64, `sayi tusuyla sol ele fisek konamadi: ${shown()}, ${count()}`)
+        if (software !== 'folia') {
+          run(atLeast(17) ? 'item replace entity Bot weapon.offhand with firework_rocket 5' : 'replaceitem entity Bot weapon.offhand firework_rocket 5')
+          await sleep(2000)
+          ok(shown() === 'bos' && count() === 69, `komutla verilen fisek cantaya gecti: ${shown()}, ${count()}`)
+        }
+        await setting(false)
+        bot.setQuickBarSlot(bot.inventory.slots.findIndex(i => i && i.name === 'firework_rocket') - 36)
+        await sleep(300)
+        fkey()
+        await until('sol elde fisek', () => shown() === 'firework_rocket', 4000).then(() => ok(true, 'yasak kapaliyken sol ele fisek aliniyor'), () => ok(false, 'yasak kapaliyken alinamadi: ' + shown()))
+        await sleep(300)
+        await setting(true)
+        await until('fisek cantada', () => shown() === 'bos', 4000).then(() => ok(true, 'yasak acilinca eldeki fisek cantaya gecti'), () => ok(false, 'fisek elde kaldi: ' + shown()))
+        await setting(false)
+        await legit('sol elde fisekle ucma (yasak kapali)', async () => {
+          await rocketKit(bot)
+          let used = 0
+          const b = bot
+          try {
+            // Fisek sol elde, kilic sag elde: iki elin kullanma paketi arka arkaya gider
+            await b.equip(b.inventory.items().find(i => i.name === 'firework_rocket'), 'off-hand')
+            for (let i = 0; i < 8; i++) {
+              await soar(b)
+              await ticks(b, 1, () => {})
+              b.activateItem()
+              b.activateItem(true)
+              used++
+              await ticks(b, 2 + Math.floor(rnd() * 3), () => {})
+              b.setQuickBarSlot(i % 2 ? 0 : 2)
+              await sleep(250 + rnd() * 300)
+            }
+            ok(64 - count() >= used * 0.6, `sol elden fisek atildi: ${64 - count()}/${used}`)
+          } finally { await landed(bot) }
+        })
+        await setting(true)
+      } catch (x) { ok(false, 'sol el: ' + x.message) } finally {
+        bot.removeListener('messagestr', hear)
+        run('clear Bot')
+        await tp(target, -28.5, F, 28.5)
+      }
+    }
     await cheat('imkansiz paketler', ['BadPackets A', 'BadPackets B'], async () => {
       bot._client.write('held_item_slot', { slotId: 12 })
       bot._client.write('look', { yaw: 10, pitch: 130, onGround: true, flags: { onGround: true, hasHorizontalCollision: undefined } })

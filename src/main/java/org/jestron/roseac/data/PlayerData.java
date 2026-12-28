@@ -12,6 +12,7 @@ import org.jestron.roseac.check.CheckType;
 import org.jestron.roseac.compat.Compat;
 import org.jestron.roseac.compat.Sched;
 import org.jestron.roseac.compat.ServerVersion;
+import org.jestron.roseac.listener.OffHandListener;
 import org.jestron.roseac.net.Connection;
 import org.jestron.roseac.net.PacketReader;
 import org.jestron.roseac.net.Pkt;
@@ -145,6 +146,8 @@ public final class PlayerData {
     /** Yasakli eklenti kanali bu oturumda bir kez isaretlenir. */
     public boolean channelSeen;
     public boolean frozen;
+    /** Sol el yasagi en son ne zaman hatirlatildi (ms). */
+    public long offHandTold;
     public Location frozenAt;
     /** Hile kontrolunde: isaretlenmez, kendiliginden ceza almaz. */
     public volatile boolean controlled;
@@ -233,6 +236,7 @@ public final class PlayerData {
 
     private void second() {
         net.serverPing = Math.max(0, Compat.ping(player));
+        OffHandListener.sweep(plugin, this);
         for (CheckType t : CheckType.ALL) {
             int i = t.ordinal();
             if (vl[i] > 0) {

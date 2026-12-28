@@ -34,6 +34,12 @@ paket-siniri: 800
 # Donan ya da yükleme ekranında kalan oyuncu sayılmaz
 gecikme-cevap-suresi: 40
 
+# Sol el (ikinci el) kuralları
+sol-el:
+  # true: oyuncu sol eline havai fişek alamaz (F tuşu, envanterden koyma, sürükleme). Zaten elindeyse çantasına konur.
+  # Tatar yayını sol eldeki fişekle doldurmak da kapanır. İzni olan takılmaz: roseac.muaf
+  fisek-yasak: true
+
 bildirim:
   konsol: true
   # Boş bırakılırsa ses çalmaz

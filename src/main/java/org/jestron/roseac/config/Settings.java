@@ -28,6 +28,8 @@ public final class Settings {
     /** Botun oteki komutlari. */
     private static final List<String> TAKEN = Arrays.asList("konsol", "yonet", "kontrol", "rapor", "yasak", "mute", "vanish", "vpn", "savas", "sunucu", "bagla", "itiraz", "itirazlar", "destek");
 
+    /** Sonradan eklenen ust seviye bolumler. */
+    static final List<String> TOPS = Arrays.asList("sol-el", "yetkili-sohbet");
     /** discord altindaki bolumler. */
     static final List<String> SECTIONS = Arrays.asList("ban", "mute", "bot", "konsol", "sohbet", "yetkili-sohbet", "panel", "rapor", "izleme", "itiraz");
 
@@ -36,6 +38,8 @@ public final class Settings {
     public final boolean onlyAlert;
     public final int joinGrace;
     public final boolean skipBedrock;
+    /** Sol ele havai fisek alinamaz. */
+    public final boolean offHandRocketBanned;
     public final Set<String> disabledWorlds;
     public final double minTps;
     public final int packetLimit;
@@ -174,6 +178,7 @@ public final class Settings {
         onlyAlert = y.getBoolean("sadece-bildirim");
         joinGrace = Math.max(10, y.getInt("giris-bekleme-tik"));
         skipBedrock = y.getBoolean("bedrock-atla");
+        offHandRocketBanned = y.getBoolean("sol-el.fisek-yasak");
         disabledWorlds = new HashSet<>(y.getStringList("kapali-dunyalar"));
         minTps = y.getDouble("en-dusuk-tps");
         packetLimit = Math.max(200, y.getInt("paket-siniri"));
@@ -438,8 +443,9 @@ public final class Settings {
         if (!own.isConfigurationSection("discord")) {
             missing.clear();
         }
-        boolean chat = !own.isSet("yetkili-sohbet");
-        if (missing.isEmpty() && !chat) {
+        List<String> tops = new ArrayList<>(TOPS);
+        tops.removeIf(own::isSet);
+        if (missing.isEmpty() && tops.isEmpty()) {
             return;
         }
         List<String> jar;
@@ -450,10 +456,10 @@ public final class Settings {
         for (String s : missing) {
             next = YamlEditor.addSection(next, "discord", YamlEditor.section(jar, s));
         }
-        if (chat) {
-            next = YamlEditor.append(next, YamlEditor.top(jar, "yetkili-sohbet"));
-            missing.add(0, "yetkili-sohbet");
+        for (String s : tops) {
+            next = YamlEditor.append(next, YamlEditor.top(jar, s));
         }
+        missing.addAll(0, tops);
         new YamlConfiguration().loadFromString(String.join("\n", next));
         Files.write(f, next, StandardCharsets.UTF_8);
         plugin.getLogger().info("config.yml: yeni ayarlar eklendi: " + String.join(", ", new LinkedHashSet<>(missing)));

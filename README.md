@@ -41,6 +41,8 @@ Her düzeyin 65 koruması ayrı ayrı `duzeyler/basit.yml`, `orta.yml`, `zor.yml
 
 Reach, canavar ve end kristali gibi oyuncu olmayan hedeflerde de çalışır. Üç ve daha çok savaş kontrolü aynı oyuncuyu birlikte işaretlerse tek tek sınıra varmaları beklenmez (`birlesik-savas`). Kesin olmayan üç ayrı belirti birikince yetkililere hile kontrolü önerilir.
 
+Sol ele havai fişek almak varsayılan olarak yasaktır (`config.yml` > `sol-el` > `fisek-yasak`).
+
 **Şüphe** kategorisi, Aim A/C ve AutoClicker B kesin kanıt değildir. Varsayılan olarak yalnızca bildirir; ban için kanıt topla.
 
 ## Yasal oyuncuyu nasıl korur

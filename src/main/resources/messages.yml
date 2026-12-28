@@ -1239,6 +1239,9 @@ izleme:
   op-bilinmiyor: "komut görülmedi: bir eklenti ya da ops.json üzerinden verilmiş olabilir"
   saldiri: "{onek}&c&lGiriş saldırısı olabilir: &710 saniyede {adet} yeni hesap. &fDurdurmak için Discord'da /yonet yenihesap"
 
+sol-el:
+  fisek-yasak: "{onek}&cSol eline havai fişek alamazsın."
+
 dondurma:
   cikti: "{onek}&c{oyuncu} dondurulmuşken çıktı. &7Geri girerse donuk kalır."
   girdi: "{onek}&e{oyuncu} geri girdi, hâlâ donuk."

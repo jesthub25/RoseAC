@@ -310,6 +310,12 @@ public class ConfigTest {
         y.loadFromString(String.join("\n", YamlEditor.append(YamlEditor.addSection(Arrays.asList("discord:", "  aktif: true", "x: 1"), "discord", room), top)));
         assertTrue(y.getBoolean("yetkili-sohbet.aktif") && y.getBoolean("discord.yetkili-sohbet.discorddan-oyuna") && y.getBoolean("discord.aktif") && y.getInt("x") == 1);
         assertEquals("#", y.getString("yetkili-sohbet.isaret"));
+        for (String s : Settings.TOPS) {
+            List<String> block = YamlEditor.top(shipped, s);
+            assertTrue(s, block.size() > 2 && block.get(0).startsWith("# "));
+        }
+        y.loadFromString(String.join("\n", YamlEditor.append(Arrays.asList("x: 1"), YamlEditor.top(shipped, "sol-el"))));
+        assertTrue(y.getBoolean("sol-el.fisek-yasak") && y.getInt("x") == 1);
     }
 
     @Test
