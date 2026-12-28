@@ -1331,6 +1331,16 @@ async function main () {
       const shown = () => { const p = target.players.Bot && target.players.Bot.entity; const i = p && p.equipment && p.equipment[1]; return i ? i.name : 'bos' }
       const fkey = () => bot._client.write('block_dig', { status: 6, location: { x: 0, y: 0, z: 0 }, face: 0, sequence: 0 })
       const count = () => bot.inventory.slots.reduce((n, i) => n + (i && i.name === 'firework_rocket' ? i.count : 0), 0)
+      // 1.16 sunucusu iptal edilen tiklamaya onay yollamaz; bot onu sonradan kabul edilmis sayar, gercek istemci saymaz
+      const denied = async (slot, button, mode) => {
+        const send = bot._client.write
+        let action
+        bot._client.write = function (name, data) { if (name === 'window_click') action = data.action; return send.call(this, name, data) }
+        pressed(slot, button, mode)
+        bot._client.write = send
+        await sleep(700)
+        if (!atLeast(17) && action !== undefined) bot._client.emit('transaction', { windowId: 0, action, accepted: false })
+      }
       const told = []
       const hear = m => { if (/Sol eline havai/.test(m)) told.push(m) }
       const setting = async on => {
@@ -1359,8 +1369,7 @@ async function main () {
         await sleep(300)
         pressed(37, 0, 0)
         await sleep(400)
-        pressed(45, 0, 0)
-        await sleep(700)
+        await denied(45, 0, 0)
         ok(shown() === 'bos', 'tiklayarak sol ele fisek konamadi: ' + shown())
         bot.closeWindow(bot.inventory)
         await sleep(700)
@@ -1368,8 +1377,7 @@ async function main () {
         ok(count() === 64 && rocketAt >= 0, `fisekler duruyor: ${count()}`)
         if (rocketAt !== 37 && rocketAt >= 0) await bot.moveSlotItem(rocketAt, 37)
         await sleep(300)
-        pressed(45, 1, 2)
-        await sleep(700)
+        await denied(45, 1, 2)
         ok(shown() === 'bos' && count() === 64, `sayi tusuyla sol ele fisek konamadi: ${shown()}, ${count()}`)
         if (software !== 'folia') {
           run(atLeast(17) ? 'item replace entity Bot weapon.offhand with firework_rocket 5' : 'replaceitem entity Bot weapon.offhand firework_rocket 5')
